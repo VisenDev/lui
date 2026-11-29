@@ -56,7 +56,9 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='lui-lint-') as directory:
         target = Path(directory)
-        for source in sorted((ROOT / 'src').glob('*.lisp')):
+        source_paths = {}
+        for source in sorted((ROOT / 'modules').glob('*/*.lisp')):
+            source_paths[source.name] = str(source.relative_to(ROOT))
             (target / source.name).write_text(normalize(source.read_text()))
         result = subprocess.run([
             'mallet', str(target), '--strict', '--disable', 'no-package-use',
@@ -67,7 +69,7 @@ def main():
             raise SystemExit(result.stderr or result.stdout)
         report = json.loads(result.stdout)
         for file in report:
-            file['file'] = 'src/' + Path(file['file']).name
+            file['file'] = source_paths[Path(file['file']).name]
             for item in file['violations']:
                 print(f"{file['file']}:{item['line']}: {item['severity']}: "
                       f"{item['message']} [{item['rule']}]")

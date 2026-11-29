@@ -27,19 +27,19 @@ export ASDF_OUTPUT_TRANSLATIONS
 
 NATIVE_PLATFORMS := terminal x11 wayland win32 cocoa
 TEST_PLATFORMS := $(NATIVE_PLATFORMS) web web-ecl core native gl
-SOURCES := $(wildcard src/*.lisp examples/*.lisp examples/daw/*.lisp) lui.asd \
+SOURCES := $(wildcard modules/*/*.lisp examples/*.lisp examples/daw/*.lisp) lui.asd \
 	scripts/setup.lisp scripts/build.lisp
 SUFFIX := $(if $(filter win32,$(PLATFORM)),.exe,)
 DEMO := build/bin/demo-$(PLATFORM)$(SUFFIX)
 RETAINED_DEMO := build/bin/retained-demo-$(PLATFORM)$(SUFFIX)
 MANUAL_DEMO := build/bin/manual-demo-$(PLATFORM)$(SUFFIX)
 
-DOC_SOURCES := $(wildcard src/*.lisp examples/*.lisp examples/daw/*.lisp) lui.asd
+DOC_SOURCES := $(wildcard modules/*/*.lisp examples/*.lisp examples/daw/*.lisp) lui.asd
 DOC_DATA := build/docs-data.lisp
 DOC_BIN := build/bin/docs-$(PLATFORM)$(SUFFIX)
 
 .PHONY: retained-demo manual-demo docs docs-html docs-pages test-docs test-terminal-parity help check-platform build demo pdf pdf-demo test test-platform \
-	test-core test-native test-native-clipboard test-fonts test-macos test-executables web-build web-demo terminal-demo loc benchmark benchmark-platform benchmark-retained benchmark-wayland benchmark-wayland-uncapped
+	test-modules test-core test-native test-native-clipboard test-fonts test-macos test-executables web-build web-demo terminal-demo loc benchmark benchmark-platform benchmark-retained benchmark-wayland benchmark-wayland-uncapped
 help:
 	@echo 'make docs                 Build and open the native documentation browser'
 	@echo 'make docs-html            Build standalone build/docs.html with ECL/wasm'
@@ -148,7 +148,7 @@ else
 	xdg-open "$<"
 endif
 
-build/pdf-demo.pdf: examples/pdf-demo.lisp scripts/setup.lisp lui.asd $(wildcard src/*.lisp)
+build/pdf-demo.pdf: examples/pdf-demo.lisp scripts/setup.lisp lui.asd $(wildcard modules/*/*.lisp)
 	@mkdir -p build
 	$(SBCL) $(SBCL_FLAGS) --load examples/pdf-demo.lisp
 
@@ -185,7 +185,7 @@ build/jscl.js: $(JSCL)/dist/jscl.js
 build/docs.html: $(DOC_DATA) $(DOC_SOURCES) scripts/start-docs-web.lisp \
 		scripts/build-web-ecl.sh scripts/build-web-ecl.lisp \
 		scripts/ecl-web-reader.lisp scripts/package-web-ecl.py \
-		src/backend-ecl-emscripten.lisp scripts/ecl-web.c scripts/ecl-web.js \
+		modules/backend/backend-ecl-emscripten.lisp scripts/ecl-web.c scripts/ecl-web.js \
 		examples/web-ecl.html
 	ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" PYTHON="$(PYTHON)" \
 		bash scripts/build-web-ecl.sh docs
@@ -234,7 +234,10 @@ test benchmark: check-platform
 	  else status=$$?; echo "RESULT FAIL platform=$(PLATFORM) exit=$$status"; \
 	    exit "$$status"; fi; } 2>&1 | tee "$$log"
 
-test-core:
+test-modules:
+	$(SBCL) --script tests/modules.lisp
+
+test-core: test-modules
 	@echo '[core] RUN'
 	LUI_TEST=core $(SBCL) $(SBCL_FLAGS) --load scripts/test.lisp
 	@echo '[core] PASS'
@@ -312,8 +315,8 @@ test-executables: build
 
 loc:
 	@mkdir -p build/logs
-	cloc src --by-file --report-file=build/logs/src-loc.txt
-	@cat build/logs/src-loc.txt
+	cloc modules --by-file --report-file=build/logs/modules-loc.txt
+	@cat build/logs/modules-loc.txt
 
 benchmark-wayland-uncapped: export BENCH_UNCAPPED = 1
 benchmark-wayland-uncapped: benchmark-wayland

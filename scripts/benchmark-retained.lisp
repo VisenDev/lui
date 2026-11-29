@@ -226,7 +226,7 @@
                                          :output :string))
           (string-trim '(#\Newline)
                        (uiop:run-program
-                        '("git" "hash-object" "src/17-retained.lisp")
+                        '("git" "hash-object" "modules/retained/17-retained.lisp")
                         :output :string)))
   (format t "CONFIG Qt/Default core-only deterministic text metrics, ~Dx~D, frames=~D warmup=~D samples=~D timer_hz=~D~%"
           *width* *height* *frames* *warmup* *samples* +timer-hz+)

@@ -20,31 +20,32 @@
   (if *docs-p* "scripts/start-docs-web.lisp"
       (or (uiop:getenv "ECL_WEB_APP") "scripts/start-demo.lisp")))
 (defparameter *sources*
-  '("src/01-fn.lisp"
-    "src/02-conditions.lisp"
-    "src/02-key.lisp"
-    "src/03-text.lisp"
-    "src/backend-ecl-emscripten.lisp"
-    "src/04-layout.lisp"
-    "src/05-frame.lisp"
-    "src/06-widgets.lisp"
-    "src/07-palette.lisp"
-    "src/08-toolkit.lisp"
-    "src/09-lui.lisp"
-    "src/10-interaction.lisp"
-    "src/11-glass.lisp"
-    "src/12-motif.lisp"
-    "src/13-macos.lisp"
-    "src/14-qt.lisp"
-    "src/15-garnet.lisp"
-    "src/16-debug.lisp"
-    "src/backend-common.lisp"
-    "src/paint-glass.lisp"
-    "src/paint-motif.lisp"
-    "src/paint-macos.lisp"
-    "src/paint-qt.lisp"
-    "src/paint-garnet.lisp"
-    "src/backend-common-web.lisp"))
+  '("modules/protocols/01-fn.lisp"
+    "modules/protocols/02-conditions.lisp"
+    "modules/protocols/02-key.lisp"
+    "modules/protocols/03-text.lisp"
+    "modules/protocols/04-runtime.lisp"
+    "modules/backend/backend-ecl-emscripten.lisp"
+    "modules/immediate/04-layout.lisp"
+    "modules/immediate/05-frame.lisp"
+    "modules/immediate/06-widgets.lisp"
+    "modules/immediate/07-palette.lisp"
+    "modules/immediate/08-toolkit.lisp"
+    "modules/immediate/09-lui.lisp"
+    "modules/immediate/10-interaction.lisp"
+    "modules/immediate/11-glass.lisp"
+    "modules/immediate/12-motif.lisp"
+    "modules/immediate/13-macos.lisp"
+    "modules/immediate/14-qt.lisp"
+    "modules/immediate/15-garnet.lisp"
+    "modules/immediate/16-debug.lisp"
+    "modules/backend/backend-common.lisp"
+    "modules/immediate/paint-glass.lisp"
+    "modules/immediate/paint-motif.lisp"
+    "modules/immediate/paint-macos.lisp"
+    "modules/immediate/paint-qt.lisp"
+    "modules/immediate/paint-garnet.lisp"
+    "modules/backend/backend-common-web.lisp"))
 (setf *sources*
       (append *sources*
               '("examples/seven-model.lisp" "examples/seven-circles.lisp"
@@ -65,17 +66,18 @@
                    " -O3 -g0"))
 (proclaim '(optimize (speed 3) (debug 0) (space 0) (safety 2)))
 
-(load "src/01-fn.lisp")
-(load "src/02-conditions.lisp")
-(load "src/02-key.lisp")
-(load "src/03-text.lisp")
+(load "modules/protocols/01-fn.lisp")
+(load "modules/protocols/02-conditions.lisp")
+(load "modules/protocols/02-key.lisp")
+(load "modules/protocols/03-text.lisp")
+(load "modules/protocols/04-runtime.lisp")
 (let ((*features* (cons :lui-ecl-host *features*)))
-  (load "src/backend-ecl-emscripten.lisp"))
+  (load "modules/backend/backend-ecl-emscripten.lisp"))
 (load "scripts/ecl-web-reader.lisp")
 
 (defun prepare-source (source)
-  (if (member source '("src/backend-common.lisp"
-                      "src/backend-common-web.lisp") :test #'equal)
+  (if (member source '("modules/backend/backend-common.lisp"
+                      "modules/backend/backend-common-web.lisp") :test #'equal)
       (let ((output (merge-pathnames (file-namestring source) *output*)))
         (with-open-file (in source)
           (with-open-file (out output :direction :output

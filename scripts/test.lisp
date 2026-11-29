@@ -8,7 +8,7 @@
   (cond
     ((string= test "core")
      (asdf:test-system "lui/core")
-     (load "src/backend-host.lisp")
+     (load "modules/backend/backend-host.lisp")
      (load "tests/host.lisp"))
     ((string= test "native")
      (asdf:test-system "lui/native/tests")

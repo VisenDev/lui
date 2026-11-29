@@ -1,5 +1,7 @@
 (defpackage #:%lui.layout
   (:use #:cl #:%lui.fn)
+  (:import-from #:lui.runtime
+                #:object-id)
   (:export #:units #:units-p #:units-count #:resolve-units #:*unit*
            #:resolve-sizing #:resolve-layout-options
            #:sizing-kind #:sizing-value #:sizing-minimum
@@ -29,11 +31,6 @@
            #:element-offset-y #:intersect-boxes #:visible-elements))
 
 (in-package #:%lui.layout)
-
-(deftype object-id ()
-  "An application-defined identity compared with EQUAL. Any Lisp object is valid;
-keep compound IDs stable and do not mutate them after declaration."
-  't)
 
 (deftype point () "An X/Y coordinate pair." '(cons real real))
 (deftype position-mode ()

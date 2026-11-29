@@ -14,7 +14,7 @@
                     (asdf:system-depends-on (asdf:find-system "lui/native")))))
     (assert dependency)
     (assert (not (uiop:featurep (second dependency))))
-    (load "src/backend-common.lisp")
+    (load "modules/backend/backend-common.lisp")
     (assert (not (find-package :org.shirakumo.font-discovery)))
     (assert (not (fboundp (find-symbol "DISCOVER-SYSTEM-FACE" :lui.font)))))
   (format t "Darwin dependency and source exclusion passed (simulated).~%")

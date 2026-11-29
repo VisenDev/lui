@@ -1,5 +1,8 @@
 (defpackage #:lui
   (:use #:cl #:%lui.fn #:%lui.widgets #:%lui.frame)
+  (:import-from #:lui.runtime
+                #:*backend* #:%*default-backend-function* #:register-backend
+                #:available-backends)
   (:import-from #:lui.palette
                 #:palette #:palette-p #:make-palette #:available-palettes
                 #:call-with-palette #:with-palette #:+palette-default+
@@ -85,24 +88,6 @@
            #:%*default-backend-function*))
 (in-package #:lui)
 
-(defvar *backends* (make-hash-table :test 'eq))
-(defvar %*default-backend-function* nil
-  "A thunk that returns default backend when called.")
-(defvar *backend* nil "Default backend override; NIL selects an available backend.")
-(fn (register-backend function) ((name symbol) (runner function))
-  "Install a runner function under NAME; normally called by a backend."
-  (setf (gethash name *backends*) runner))
-
-(fn (available-backends (vector symbol)) ()
-  "Return a vector of backend names registered in this Lisp image."
-  (let ((results (make-array 1 :element-type 'symbol :initial-element nil
-                             :adjustable t :fill-pointer 0)))
-    (maphash (lambda (name runner)
-               (declare (ignore runner))
-               (vector-push-extend name results))
-             *backends*)
-    results))
-
 (fn (run t)
     ((draw function) &key ((backend symbol) *backend*) ((title string) "LUI")
      ((width (or null real)) nil) ((height (or null real)) nil)
@@ -130,21 +115,10 @@ INTERACTIVE NIL renders one frame (useful for tests and terminal snapshots)."
   (let* ((%lui.frame:*context-menu-p* context-menu-p)
          (%lui.frame:*on-close* on-close)
          (%lui.frame:*min-fps* min-fps)
-         (%lui.frame:*max-fps* max-fps)
-         (name (or backend
-                   (and %*default-backend-function*
-                        (funcall %*default-backend-function*))
-                   (loop :for backend :across (available-backends)
-                         :return backend)))
-         (runner (gethash name *backends*)))
-    (unless runner
-      (error '%lui.conditions:configuration-error
-             :setting :backend :value name
-             :operation :run
-             :format-control "Backend ~S is not loaded. Available: ~S"
-             :format-arguments (list name (available-backends))))
-    (funcall runner draw :title title :width width :height height
-             :interactive interactive)))
+         (%lui.frame:*max-fps* max-fps))
+    (lui.runtime:run-backend draw :backend backend :title title
+                             :width width :height height
+                             :interactive interactive)))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defparameter *widget-option-groups*

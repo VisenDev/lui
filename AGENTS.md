@@ -10,7 +10,7 @@ in `AGENTS.md` and application documentation in docstrings and
 
 ## Project constraints and conventions
 
-- Keep `src/` below 10,200 physical lines. Examples, tests, and generated output
+- Keep `modules/` below 10,200 physical lines. Examples, tests, and generated output
   are outside that budget. Prefer simplicity over artificial compression; flag
   any tradeoff that would reduce lines by making the implementation harder to
   understand. `make loc` reports cloc counts; also check physical line totals.
@@ -76,11 +76,20 @@ the change and report material limitations instead of claiming untested support.
 
 ## Source organization
 
+- Sources live in `modules/protocols`, `modules/immediate`, `modules/retained`,
+  and `modules/backend`. `lui/protocols` owns backend-neutral input and runner
+  dispatch; `lui/immediate` loads no platform backend. `lui/core` composes the
+  portable UI. Retained currently builds on immediate; built-in backend systems
+  still require immediate pending extraction of their frame/painting adapters.
+- Backend runners own their update loop and resource lifetime. The shared
+  `lui.runtime:run-backend` dispatcher invokes a registered runner without
+  constructing UI state; `lui:run` supplies immediate-mode scheduling policy.
+
 - Keep portable source files numbered in dependency order (`01-fn.lisp`
   through `17-retained.lisp`). Palette and toolkit support precede the application
   facade in `07-palette.lisp`, `08-toolkit.lisp`, and `09-lui.lisp`.
   The debugger and retained layer remain optional ASDF systems.
-- Keyboard constants live in `src/02-key.lisp` (`lui.key`), loaded before
+- Keyboard constants live in `modules/protocols/02-key.lisp` (`lui.key`), loaded before
   text/frame support. Always qualify keycodes with `lui.key:`; do not use
   or import that package. Keycode constants evaluate to their own symbols.
 - Each core file owns one matching package. Ignore numeric prefixes and
@@ -205,7 +214,7 @@ the change and report material limitations instead of claiming untested support.
   Indexed `dotimes` loops and direct traversal are useful in measured hot paths.
   Fixed polygon vectors use `typed-vector` to avoid expensive generic
   `make-array :initial-contents` traversal while retaining element types.
-- The JSCL-only standard `defstruct` expansion override in `src/01-fn.lisp` omits
+- The JSCL-only standard `defstruct` expansion override in `modules/protocols/01-fn.lisp` omits
   generated constructor/writer slot checks but retains slot metadata and
   initializer checks. It lowers BOA constructor &AUX bindings to LET* because
 JSCL otherwise treats them as keyword arguments. Native Lisp builds use their

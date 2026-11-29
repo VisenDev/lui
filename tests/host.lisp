@@ -4,7 +4,7 @@
 
 ;; No display is needed: exercise the aggregate system's automatic dispatch
 ;; with a registered terminal runner and an isolated backend registry.
-(let ((lui::*backends* (make-hash-table :test 'eq))
+(let ((lui.runtime:%*backends* (make-hash-table :test 'eq))
       (lui:*backend* nil)
       (lui:%*default-backend-function* #'%lui.host::preferred-backend)
       (calls 0))

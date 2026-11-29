@@ -7,7 +7,8 @@
 ;; deliberately an application/extension API, not an inventory of those links.
 ;; Keep public reexports here even when their definitions live in hidden modules.
 (defparameter *public-api*
-  '(("lui"
+  '(("lui.runtime" "RUN-BACKEND")
+    ("lui"
      "LUI-ERROR" "CONFIGURATION-ERROR" "BACKEND-ERROR" "FONT-ERROR"
      "FRAME-STATE-ERROR" "ERROR-OPERATION" "ERROR-SETTING" "ERROR-VALUE"
      "ERROR-BACKEND" "ERROR-FONT-REQUEST"
@@ -218,7 +219,7 @@
   (remove-if (lambda (path)
                (let ((name (pathname-name path)))
                  (char= #\. (char name 0))))
-             (directory "src/*.lisp")))
+             (directory "modules/*/*.lisp")))
 
 (defun collect-entries (&optional (paths (source-files))
                        (policy *public-api*))

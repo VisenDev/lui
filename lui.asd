@@ -1,27 +1,41 @@
 (in-package #:asdf-user)
 
-(defsystem "lui/core"
-  :description "Portable dependency-free immediate-mode UI core"
+(defsystem "lui/protocols"
+  :description "Shared input and backend runtime contracts"
   :version "0.1.0"
   :serial t
-  :components ((:module "src"
+  :components ((:module "modules"
                 :serial t
-                :components ((:file "01-fn")
-                             (:file "02-conditions")
-                             (:file "02-key")
-                             (:file "03-text")
-                             (:file "04-layout")
-                             (:file "05-frame")
-                             (:file "06-widgets")
-                             (:file "07-palette")
-                             (:file "08-toolkit")
-                             (:file "09-lui")
-                             (:file "10-interaction")
-                             (:file "11-glass")
-                             (:file "12-motif")
-                             (:file "13-macos")
-                             (:file "14-qt")
-                             (:file "15-garnet"))))
+                :components ((:file "protocols/01-fn")
+                             (:file "protocols/02-conditions")
+                             (:file "protocols/02-key")
+                             (:file "protocols/03-text")
+                             (:file "protocols/04-runtime")))))
+
+(defsystem "lui/immediate"
+  :description "Portable dependency-free immediate-mode UI core"
+  :version "0.1.0"
+  :depends-on ("lui/protocols")
+  :serial t
+  :components ((:module "modules"
+                :serial t
+                :components ((:file "immediate/04-layout")
+                             (:file "immediate/05-frame")
+                             (:file "immediate/06-widgets")
+                             (:file "immediate/07-palette")
+                             (:file "immediate/08-toolkit")
+                             (:file "immediate/09-lui")
+                             (:file "immediate/10-interaction")
+                             (:file "immediate/11-glass")
+                             (:file "immediate/12-motif")
+                             (:file "immediate/13-macos")
+                             (:file "immediate/14-qt")
+                             (:file "immediate/15-garnet"))))
+  :in-order-to ((test-op (test-op "lui/tests"))))
+
+(defsystem "lui/core"
+  :description "Portable UI composition"
+  :depends-on ("lui/immediate")
   :in-order-to ((test-op (test-op "lui/tests"))))
 
 (defsystem "lui"
@@ -33,13 +47,13 @@
                (:feature :linux "lui/wayland")
                (:feature :windows "lui/win32")
                (:feature (:and :darwin :sbcl) "lui/cocoa"))
-  :components ((:module "src" :components ((:file "backend-host"))))
+  :components ((:module "modules" :components ((:file "backend/backend-host"))))
   :in-order-to ((test-op (test-op "lui/tests"))))
 
 (defsystem "lui/retained"
   :description "Data-driven retained trees over the immediate-mode core"
   :depends-on ("lui/core")
-  :components ((:module "src" :components ((:file "17-retained"))))
+  :components ((:module "modules" :components ((:file "retained/17-retained"))))
   :in-order-to ((test-op (test-op "lui/retained/tests"))))
 
 (defsystem "lui/retained/tests"
@@ -55,7 +69,7 @@
 
 (defsystem "lui/debug"
   :depends-on ("lui/core")
-  :components ((:module "src" :components ((:file "16-debug")))))
+  :components ((:module "modules" :components ((:file "immediate/16-debug")))))
 
 (defsystem "lui/demo"
   :depends-on ("lui/debug")
@@ -117,20 +131,20 @@
   :defsystem-depends-on ("trivial-features")
   :depends-on ("lui/core" "cffi" "zpb-ttf"
                (:feature (:and :linux (:not :darwin)) "font-discovery"))
-  :components ((:module "src"
+  :components ((:module "modules"
                 :serial t
-                :components ((:file "backend-common")
-                             (:file "paint-glass")
-                             (:file "paint-motif")
-                             (:file "paint-macos")
-                             (:file "paint-qt")
-                             (:file "paint-garnet")))))
+                :components ((:file "backend/backend-common")
+                             (:file "immediate/paint-glass")
+                             (:file "immediate/paint-motif")
+                             (:file "immediate/paint-macos")
+                             (:file "immediate/paint-qt")
+                             (:file "immediate/paint-garnet")))))
 
 (defsystem "lui/pdf"
   :description "Render a layout to a single vector PDF page"
   ;; The cl-pdf writer uses EXTENDED-ASCII-P from its parser system.
   :depends-on ("lui/native" "cl-pdf-parser")
-  :components ((:module "src" :components ((:file "backend-pdf"))))
+  :components ((:module "modules" :components ((:file "backend/backend-pdf"))))
   :in-order-to ((test-op (test-op "lui/pdf/tests"))))
 
 (defsystem "lui/pdf/tests"
@@ -142,32 +156,32 @@
 
 (defsystem "lui/x11"
   :depends-on ("lui/gl")
-  :components ((:module "src"
-                :components ((:file "backend-x11")))))
+  :components ((:module "modules"
+                :components ((:file "backend/backend-x11")))))
 
 (defsystem "lui/gl"
   :depends-on ("lui/native")
-  :components ((:module "src"
-                :components ((:file "backend-common-gl")))))
+  :components ((:module "modules"
+                :components ((:file "backend/backend-common-gl")))))
 
 (defsystem "lui/wayland"
   :depends-on ("lui/gl")
-  :components ((:module "src"
-                :components ((:file "backend-wayland")))))
+  :components ((:module "modules"
+                :components ((:file "backend/backend-wayland")))))
 
 (defsystem "lui/win32"
   :depends-on ("lui/native")
-  :components ((:module "src"
-                :components ((:file "backend-win32")))))
+  :components ((:module "modules"
+                :components ((:file "backend/backend-win32")))))
 
 (defsystem "lui/cocoa"
   :depends-on ("lui/gl")
-  :components ((:module "src"
-                :components ((:file "backend-cocoa")))))
+  :components ((:module "modules"
+                :components ((:file "backend/backend-cocoa")))))
 
 (defsystem "lui/terminal"
   :depends-on ("lui/core" (:version "uncursed" "0.7.0"))
-  :components ((:module "src" :components ((:file "backend-terminal"))))
+  :components ((:module "modules" :components ((:file "backend/backend-terminal"))))
   :in-order-to ((test-op (test-op "lui/terminal/tests"))))
 
 (defsystem "lui/terminal/tests"

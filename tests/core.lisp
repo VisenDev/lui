@@ -329,7 +329,7 @@
       (check (equal '(nil nil) (supplied-key)))
       (check (equal '(nil t) (supplied-key :paint nil)))
       (check (stringp (documentation 'typed-example 'function)))
-      (let ((lui::*backends* (make-hash-table :test 'eq))
+      (let ((lui.runtime:%*backends* (make-hash-table :test 'eq))
             (lui::%*default-backend-function* (constantly :terminal))
             (lui:*backend* nil))
         (lui:register-backend :terminal (constantly :terminal))
