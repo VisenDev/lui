@@ -1,11 +1,4 @@
-(defpackage #:lui.macos
-  (:use #:cl)
-  (:import-from #:lui.toolkit #:define-toolkit)
-  (:export #:label #:button #:checkbox #:radio #:slider #:text-field #:panel
-           #:tab
-           #:canvas #:gauge #:list-item #:cell #:*macos-defaults*))
-
-(in-package #:lui.macos)
+(in-package #:lui)
 
 (defvar *macos-defaults*
   '(:panel-options (:padding 2)
@@ -18,6 +11,6 @@
   "Ventura-inspired warm surfaces, rounded controls, subtle borders, and blue accents.
 Bind this plist to customize the surface, ink, and selection colors.")
 
-(define-toolkit :macos *macos-defaults* panel
-                label button tab checkbox radio slider text-field cell
-                list-item gauge canvas)
+(define-toolkit :macos *macos-defaults* macos-panel
+                macos-label macos-button macos-tab macos-checkbox macos-radio macos-slider macos-text-field macos-cell
+                macos-list-item macos-gauge macos-canvas)

@@ -1,8 +1,15 @@
 (defpackage #:%lui.tests.core
-  (:use #:cl #:%lui.fn #:%lui.layout #:%lui.frame #:%lui.tests.support)
+  (:use #:cl #:lui.protocols #:lui #:%lui.tests.support)
   (:export #:run-tests))
 
 (in-package #:%lui.tests.core)
+
+(defmethod backend-run ((name (eql :test-terminal)) draw
+                                       &key title width height interactive)
+  (declare (ignore draw title width height interactive)) name)
+(defmethod backend-run ((name (eql :test-x11)) draw
+                                       &key title width height interactive)
+  (declare (ignore draw title width height interactive)) name)
 
 (fn (typed-example integer) ((value integer))
   "Exercise docstrings and caller declarations."
@@ -28,7 +35,7 @@
   (let ((context (make-test-context)) (other (make-test-context))
         (calls 0) (text (copy-seq "one")))
     (labels ((value (key)
-               (%lui.frame::memoized key (lambda () (incf calls))))
+               (memoized key (lambda () (incf calls))))
              (frame (target &rest keys)
                (with-frame (target 80 36)
                  (dolist (key keys) (value key)))))
@@ -57,7 +64,7 @@
       (frame context '(3))
       (assert (= calls 7))
       (frame context)
-      (assert (zerop (length (%lui.frame::context-memo context))))
+      (assert (zerop (length (context-memo context))))
       ;; There is no indefinitely retained cache outside a building frame.
       (value '(3)) (value '(3))
       (assert (= calls 9)))))
@@ -71,68 +78,68 @@
                                          (incf visits))))))
     (assert (= visits 2))
     (assert (null (multiple-value-list
-                   (%lui.frame::advance-scroll context 0))))
-    (let ((stats (%lui.frame::context-statistics context)))
+                   (advance-scroll context 0))))
+    (let ((stats (context-statistics context)))
       (assert (null (multiple-value-list
-                     (%lui.frame::record-frame-statistics stats 2 0))))
-      (assert (= 1 (%lui.frame::frame-statistics-count stats)))))
+                     (record-frame-statistics stats 2 0))))
+      (assert (= 1 (frame-statistics-count stats)))))
   (values))
 
 (fn (test-conditions (values)) ()
   (let ((failure
           (handler-case
-              (lui:run (lambda () (values)) :backend :missing-test-backend)
-            (lui:configuration-error (condition) condition))))
-    (assert (typep failure 'lui:lui-error))
-    (assert (eq :backend (lui:error-setting failure)))
-    (assert (eq :missing-test-backend (lui:error-value failure)))
-    (assert (eq :run (lui:error-operation failure)))
+              (run (lambda () (values)) :backend :missing-test-backend)
+            (configuration-error (condition) condition))))
+    (assert (typep failure 'lui-error))
+    (assert (eq :backend (error-setting failure)))
+    (assert (eq :missing-test-backend (error-value failure)))
+    (assert (eq :backend-run (error-operation failure)))
     (assert (search "not loaded" (princ-to-string failure))))
   (let ((failure
-          (make-condition 'lui:backend-error :backend :x11
+          (make-condition 'backend-error :backend :x11
                           :operation :open-window
                           :format-control "Cannot open display ~A."
                           :format-arguments '("test"))))
-    (assert (eq :x11 (lui:error-backend failure)))
+    (assert (eq :x11 (error-backend failure)))
     (assert (string= "Cannot open display test." (princ-to-string failure))))
   (values))
 
 (defun test-call-with-scopes ()
-  (let ((toolkit (lui:current-toolkit))
-        (palette (lui.toolkit:toolkit-palette))
-        (scope %lui.frame::*key-scope*))
+  (let ((toolkit (current-toolkit))
+        (palette (toolkit-palette))
+        (scope *key-scope*))
     (assert
      (equal '(1 2)
             (multiple-value-list
-             (lui:call-with-toolkit :motif
+             (call-with-toolkit :motif
                (lambda ()
-                 (assert (eq :motif (lui:current-toolkit)))
-                 (lui:call-with-palette :dark
+                 (assert (eq :motif (current-toolkit)))
+                 (call-with-palette :dark
                    (lambda ()
-                     (lui:call-with-key 42
+                     (call-with-key 42
                        (lambda ()
-                         (assert (= 42 (first %lui.frame::*key-scope*)))
+                         (assert (= 42 (first *key-scope*)))
                          (values 1 2))))))))))
     (assert
      (eq :escaped
          (catch 'scope-exit
-           (lui:with-toolkit (:qt)
-             (lui:with-palette (:light)
-               (lui:with-key :nested (throw 'scope-exit :escaped)))))))
-    (assert (eq toolkit (lui:current-toolkit)))
-    (assert (equal palette (lui.toolkit:toolkit-palette)))
-    (assert (eq scope %lui.frame::*key-scope*)))
+           (with-toolkit (:qt)
+             (with-palette (:light)
+               (with-key :nested (throw 'scope-exit :escaped)))))))
+    (assert (eq toolkit (current-toolkit)))
+    (assert (equal palette (toolkit-palette)))
+    (assert (eq scope *key-scope*)))
   (let ((context (make-test-context)) (calls 0))
-    (assert (eq (lui:call-with-frame context 20 10
+    (assert (eq (call-with-frame context 20 10
                   (lambda () (incf calls)))
                 (context-root context)))
     (assert (= calls 1))
     (assert (eq :escaped
                 (catch 'frame-exit
-                  (lui:call-with-frame context 20 10
+                  (call-with-frame context 20 10
                     (lambda () (throw 'frame-exit :escaped))))))
     (assert (null (context-root context)))
-    (assert (not (%lui.frame::context-building-p context)))
+    (assert (not (context-building-p context)))
     (assert (typep (with-frame (context 20 10)
                      (let ((ignored 1))
                        (declare (ignore ignored))
@@ -211,36 +218,36 @@
   (let ((context (make-test-context)) (x 20) (activated nil))
     (flet ((draw ()
              (setf activated
-                   (lui:button "Manual"
+                   (button "Manual"
                      :id :manual :position :fixed :offset-x x
                      :offset-y 10
                      :width (fixed 20) :height (fixed 5)))))
       (with-frame (context 100 60) (draw))
       (with-frame (context 100 60
-                   :events (list (make-event :kind :press :button :primary
+                   :events (list (event-make :kind :press :button :primary
                                              :x 22 :y 12))) (draw))
       (assert (not activated))
       (with-frame (context 100 60
-                   :events (list (make-event :kind :release :button :primary
+                   :events (list (event-make :kind :release :button :primary
                                              :x 22 :y 12))) (draw))
       (assert activated)
       (setf x 60)
       (with-frame (context 100 60) (draw))
       (let ((*context* context))
         (assert (= 60 (box-x
-                        (element-box (gethash (lui:widget-id :manual)
+                        (element-box (gethash (widget-id :manual)
                                               (context-ids context)))))))
       (with-frame (context 100 60)
-        (lui:column (:id :scroll :scroll-p t :height (fixed 10))
+        (column (:id :scroll :scroll-p t :height (fixed 10))
           (assert (equal '(0 0)
-                         (multiple-value-list (lui:parent-scroll-position))))
-          (lui:label "Tall" :height (fixed 40))))
+                         (multiple-value-list (parent-scroll-position))))
+          (label "Tall" :height (fixed 40))))
       (let ((*context* context)) (scroll-to :scroll 0 5))
       (with-frame (context 100 60)
-        (lui:column (:id :scroll :scroll-p t :height (fixed 10))
+        (column (:id :scroll :scroll-p t :height (fixed 10))
           (assert (equal '(0 5)
-                         (multiple-value-list (lui:parent-scroll-position))))
-          (lui:label "Tall" :height (fixed 40)))))))
+                         (multiple-value-list (parent-scroll-position))))
+          (label "Tall" :height (fixed 40)))))))
 
 (fn test-container-identities ()
   "Keep child IDs local to keyed and anonymous container instances."
@@ -249,14 +256,14 @@
         (current nil))
     (labels ((draw (keys)
                (setf current nil)
-               (lui:table ()
+               (table ()
                  (dolist (key keys)
-                   (lui:table-row (:id key)
-                     (lui:table-cell ()
+                   (table-row (:id key)
+                     (table-cell ()
                        (multiple-value-bind (value changed id)
-                           (lui:button "Value" :id :value)
+                           (button "Value" :id :value)
                          (declare (ignore value changed))
-                         (assert (equal id (lui:widget-id :value)))
+                         (assert (equal id (widget-id :value)))
                          (push (cons key id) current))))))))
       (with-frame (context 80 30) (draw '(1 2)))
       (setf saved current)
@@ -266,19 +273,19 @@
       (assert (not (equal (cdar current) (cdadr current))))
       (with-frame (context 80 30)
         (dotimes (i 2)
-          (lui:with-key i
-            (lui:panel ()
-              (lui:row (:id :row)
-                (lui:column ()
-                  (lui:button "Anonymous"))))))))
+          (with-key i
+            (panel ()
+              (row (:id :row)
+                (column ()
+                  (button "Anonymous"))))))))
     (assert
      (handler-case
          (progn
            (with-frame (context 80 30)
              (dotimes (i 2)
-               (lui:button "Duplicate" :id :same)))
+               (button "Duplicate" :id :same)))
            nil)
-       (lui:configuration-error () t))))
+       (configuration-error () t))))
   (values))
 
 (defun test-default-scroll-panel-id ()
@@ -286,12 +293,12 @@
   (let ((context (make-test-context)))
     (flet ((frame (sibling &optional events)
              (with-frame (context 40 20 :events events)
-               (when sibling (lui:spacer :height (fixed 1)))
-               (lui:panel (:scroll-p t :width (fixed 30) :height (fixed 8))
-                 (lui:label "Tall content" :height (fixed 24))))))
+               (when sibling (spacer :height (fixed 1)))
+               (panel (:scroll-p t :width (fixed 30) :height (fixed 8))
+                 (label "Tall content" :height (fixed 24))))))
       (let* ((first (aref (element-children (frame nil)) 0))
              (id (element-id first))
-             (wheel (make-event :kind :scroll :scroll-mode :immediate
+             (wheel (event-make :kind :scroll :scroll-mode :immediate
                                 :x 1 :y 2 :value 5))
              (second (aref (element-children (frame t (list wheel))) 1))
              (third (aref (element-children (frame t)) 1)))
@@ -316,8 +323,8 @@
     (flet ((check (value)
              (incf checks)
              (assert value () "Check ~D failed." checks)))
-      (check (typep (make-hash-table) 'lui:object-id))
-      (check (typep (make-element) 'lui:object-id))
+      (check (typep (make-hash-table) 'object-id))
+      (check (typep (make-element) 'object-id))
       (check (equal '(7 t (1 "two" :three))
                     (typed-bindings 3 4 1 "two" :three)))
       (check (= (typed-example 2) 3))
@@ -329,33 +336,30 @@
       (check (equal '(nil nil) (supplied-key)))
       (check (equal '(nil t) (supplied-key :paint nil)))
       (check (stringp (documentation 'typed-example 'function)))
-      (let ((lui.runtime:%*backends* (make-hash-table :test 'eq))
-            (lui::%*default-backend-function* (constantly :terminal))
-            (lui:*backend* nil))
-        (lui:register-backend :terminal (constantly :terminal))
-        (lui:register-backend :x11 (constantly :x11))
-        (check (eq :terminal (lui:run #'identity)))
-        (let ((lui:*backend* :x11))
-          (check (eq :x11 (lui:run #'identity)))
-          (check (eq :terminal (lui:run #'identity :backend :terminal)))))
+      (let ((%*default-backend-function* (constantly :test-terminal))
+            (*backend* nil))
+        (check (eq :test-terminal (run #'identity)))
+        (let ((*backend* :test-x11))
+          (check (eq :test-x11 (run #'identity)))
+          (check (eq :test-terminal (run #'identity :backend :test-terminal)))))
       (check (handler-case
-                 (progn (macroexpand-1 '(lui:table-cell (:column-gap 1))) nil)
+                 (progn (macroexpand-1 '(table-cell (:column-gap 1))) nil)
                (error () t)))
       (let ((context (make-test-context))
             (options (list :width (grow) :column-gap 1))
             (calls 0))
         (flet ((draw ()
-                 (lui:table (:options (progn (incf calls) options) :column-gap 2)
-                   (lui:table-row (:id :header)
-                     (lui:table-cell (:column-span 2)
-                       (lui:label "Header")))
-                   (lui:table-row ()
-                     (lui:label "A")
-                     (lui:table-cell ()
+                 (table (:options (progn (incf calls) options) :column-gap 2)
+                   (table-row (:id :header)
+                     (table-cell (:column-span 2)
+                       (label "Header")))
+                   (table-row ()
+                     (label "A")
+                     (table-cell ()
                        (%lui.tests.support::draw-button "Edit" (list :id
                                                                 :edit))))
-                   (lui:table-row () (lui:label "First") (lui:label "B"))
-                   (lui:table-row () (lui:label "C")))))
+                   (table-row () (label "First") (label "B"))
+                   (table-row () (label "C")))))
           (dolist (width '(32 12))
             (setf calls 0)
             (with-frame (context width 12) (draw))
@@ -364,7 +368,7 @@
                           (list (getf options :width) :column-gap 1)))
             (let* ((table (aref (element-children (context-root context)) 0))
                    (rows (element-children table)))
-              (check (eq :header (lui:widget-key (element-id (aref rows 0)))))
+              (check (eq :header (widget-key (element-id (aref rows 0)))))
               (flet ((cell-box (row col)
                        (element-box (aref (element-children (aref rows row))
                           col))))
@@ -460,32 +464,32 @@
       (let ((context (make-test-context))
             (clicked nil))
         (labels ((draw ()
-                   (lui:column (:id :scroll :width (fixed 20) :height
+                   (column (:id :scroll :width (fixed 20) :height
                      (fixed 10)
                                 :padding 2 :scroll-p t)
                      (setf clicked
-                       (lui:with-toolkit (:motif)
+                       (with-toolkit (:motif)
                          (%lui.tests.support::draw-button "Row" (list
                         :id :row :height (fixed 16))))))))
           (with-frame (context 20 10) (draw))
-          (check (eq :default (%lui.widgets:cursor-at context 3 1)))
-          (check (eq :pointer (%lui.widgets:cursor-at context 3 2)))
+          (check (eq :default (cursor-at context 3 1)))
+          (check (eq :pointer (cursor-at context 3 2)))
           (with-frame
               (context 20 10 :events
-                       (list (make-event :kind :scroll :x 3 :y 3 :value 1.5)
-                             (make-event :kind :press :x 3 :y 1)
-                             (make-event :kind :release :x 3 :y 1)))
+                       (list (event-make :kind :scroll :x 3 :y 3 :value 1.5)
+                             (event-make :kind :press :x 3 :y 1)
+                             (event-make :kind :release :x 3 :y 1)))
             (draw))
           (check (not clicked))
-          (check (eq :default (%lui.widgets:cursor-at context 3 1)))
-          (check (eq :default (%lui.widgets:cursor-at context 3 8)))
-          (check (eq :pointer (%lui.widgets:cursor-at context 3 3)))))
+          (check (eq :default (cursor-at context 3 1)))
+          (check (eq :default (cursor-at context 3 8)))
+          (check (eq :pointer (cursor-at context 3 3)))))
       ;; Wrapped height reaches the parent before vertical positioning.
       (let ((context (make-test-context)))
         (with-frame (context 5 10)
-          (lui:column (:width (grow))
-            (lui.glass:label "ab cd ef")
-            (lui.glass:label "next")))
+          (column (:width (grow))
+            (glass-label "ab cd ef")
+            (glass-label "next")))
         (let* ((column (aref (element-children (context-root context)) 0))
                (second (aref (element-children column) 1)))
           (check (= (box-height (element-box column)) 3))
@@ -497,63 +501,63 @@
       ;; Previous-frame hit testing; release requires capture of the same ID.
       (let ((context (make-test-context))
             (clicked nil))
-        (with-frame (context 20 5) (lui:with-toolkit (:glass)
+        (with-frame (context 20 5) (with-toolkit (:glass)
                                      (%lui.tests.support::draw-button "OK"
                                        (list :id :button))))
         (with-frame
             (context 20 5 :events
-                     (list (make-event :kind :press :x 1 :y 0)
-                           (make-event :kind :release :x 1 :y 0)))
-          (setf clicked (lui:with-toolkit (:glass)
+                     (list (event-make :kind :press :x 1 :y 0)
+                           (event-make :kind :release :x 1 :y 0)))
+          (setf clicked (with-toolkit (:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check clicked)
         (with-frame (context 20 5)
-          (setf clicked (lui:with-toolkit (:glass)
+          (setf clicked (with-toolkit (:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check (not clicked))
         (with-frame
             (context 20 5 :events
-                     (list (make-event :kind :press :x 1 :y 0)
-                           (make-event :kind :release :x 19 :y 4)))
-          (setf clicked (lui:with-toolkit (:glass)
+                     (list (event-make :kind :press :x 1 :y 0)
+                           (event-make :kind :release :x 19 :y 4)))
+          (setf clicked (with-toolkit (:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check (not clicked))
         (with-frame
             (context 21 5 :events
-                     (list (make-event :kind :press :x 1 :y 0)
-                           (make-event :kind :release :x 1 :y 0)))
-          (setf clicked (lui:with-toolkit (:glass)
+                     (list (event-make :kind :press :x 1 :y 0)
+                           (event-make :kind :release :x 1 :y 0)))
+          (setf clicked (with-toolkit (:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check (not clicked))
         (with-frame
             (context 21 5 :events
-                     (list (make-event :kind :tab)
-                           (make-event :kind :activate)))
-          (setf clicked (lui:with-toolkit (:glass)
+                     (list (event-make :kind :tab)
+                           (event-make :kind :activate)))
+          (setf clicked (with-toolkit (:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check clicked)
         (with-frame (context 21 5))
-        (check (null (lui:widget-key (context-focus context))))
-        (check (null (lui:widget-key (context-active context))))
+        (check (null (widget-key (context-focus context))))
+        (check (null (widget-key (context-active context))))
         (check (handler-case
                    (progn
                      (with-frame (context 20 5)
-                     (lui:with-toolkit (:glass)
+                     (with-toolkit (:glass)
                        (%lui.tests.support::draw-button "A" (list :id
                                                              :same)))
-                     (lui:with-toolkit (:motif)
+                     (with-toolkit (:motif)
                        (%lui.tests.support::draw-button "B" (list :id
                                                              :same))))
                      nil)
                  (error () t)))
         ;; Aborted frame must not leave stale geometry or prevent the next frame.
         (check (null (context-root context)))
-        (with-frame (context 20 5) (lui:with-toolkit (:motif)
+        (with-frame (context 20 5) (with-toolkit (:motif)
                                      (%lui.tests.support::draw-button "New"
                                        (list :id :new))))
         (check (visible-text-p context "[ New ]")))

@@ -50,8 +50,8 @@ class WebTests(unittest.TestCase):
             const c = document.querySelector('main canvas');
             return c && c.luiApp && c.width > 0;
         }""")
-        self.lisp('''(declaim (special %lui.frame:*context* %lui.frame:*parent*
-          lui:*unit* lui.toolkit:%*toolkit* lui.toolkit:%*toolkit-definition*))''')
+        self.lisp('''(declaim (special lui:*context* lui:*parent*
+          lui:*unit* lui:%*toolkit* lui:%*toolkit-definition*))''')
         self.frames()
 
     def tearDown(self):
@@ -75,39 +75,39 @@ class WebTests(unittest.TestCase):
         self.page.evaluate("s => {window.testCanvas = document.querySelector(s+' canvas');}", host)
         self.lisp('''
           (let* ((app (jscl/ffi:oget #j:window:testCanvas "luiApp"))
-                 (context (lui.session:session-state (lui.web::web-app-context app)))
+                 (context (lui.backend:web-app-context app))
                  (result (jscl/ffi:new #j:Array)))
-            (when (%lui.frame:context-root context)
-              (%lui.layout:walk-elements (%lui.frame:context-root context)
+            (when (lui:context-root context)
+              (lui:walk-elements (lui:context-root context)
                 (lambda (node)
-                  (let ((widget (%lui.layout:element-content node))
-                        (box (%lui.layout:element-box node))
-                        (clip (%lui.layout:element-clip node)))
-                    (when (%lui.widgets:widget-p widget)
+                  (let ((widget (lui:element-content node))
+                        (box (lui:element-box node))
+                        (clip (lui:element-clip node)))
+                    (when (lui:widget-p widget)
                       (let ((item (jscl/ffi:new #j:Object)))
                         (setf
                           (jscl/ffi:oget item "id")
                           (jscl/ffi:jsstring
                             (prin1-to-string
-                              (lui:widget-key (%lui.layout:element-id node))))
+                              (lui:widget-key (lui:element-id node))))
                           (jscl/ffi:oget item "kind")
                           (jscl/ffi:jsstring (string-downcase
-                            (symbol-name (%lui.widgets:widget-kind widget))))
+                            (symbol-name (lui:widget-kind widget))))
                           (jscl/ffi:oget item "text")
-                          (jscl/ffi:jsstring (%lui.widgets:widget-text widget))
+                          (jscl/ffi:jsstring (lui:widget-text widget))
                           (jscl/ffi:oget item "value")
                           (jscl/ffi:jsstring (princ-to-string
-                            (%lui.widgets:widget-value widget)))
-                          (jscl/ffi:oget item "x") (%lui.layout:box-x box)
-                          (jscl/ffi:oget item "y") (%lui.layout:box-y box)
-                          (jscl/ffi:oget item "width") (%lui.layout:box-width box)
-                          (jscl/ffi:oget item "height") (%lui.layout:box-height box)
-                          (jscl/ffi:oget item "clipX") (%lui.layout:box-x clip)
-                          (jscl/ffi:oget item "clipY") (%lui.layout:box-y clip)
+                            (lui:widget-value widget)))
+                          (jscl/ffi:oget item "x") (lui:box-x box)
+                          (jscl/ffi:oget item "y") (lui:box-y box)
+                          (jscl/ffi:oget item "width") (lui:box-width box)
+                          (jscl/ffi:oget item "height") (lui:box-height box)
+                          (jscl/ffi:oget item "clipX") (lui:box-x clip)
+                          (jscl/ffi:oget item "clipY") (lui:box-y clip)
                           (jscl/ffi:oget item "clipWidth")
-                          (%lui.layout:box-width clip)
+                          (lui:box-width clip)
                           (jscl/ffi:oget item "clipHeight")
-                          (%lui.layout:box-height clip))
+                          (lui:box-height clip))
                         ((jscl/ffi:oget result "push") item)))))))
             (setf (jscl/ffi:oget #j:window "testNodes") result)))
         ''')
@@ -151,10 +151,10 @@ class WebTests(unittest.TestCase):
     def fixture(self, body=None, options=""):
         """Mount an isolated visible application; return its host selector."""
         body = body or '''
-          (lui:column (:width (%lui.layout:grow) :gap 8)
+          (lui:column (:width (lui:grow) :gap 8)
             (setf *web-test-value*
-              (lui.glass:text-field :id :fixture :value *web-test-value* :width (%lui.layout:grow)))
-            (when (lui.glass:button "Fixture push" :id :push)
+              (lui:glass-text-field :id :fixture :value *web-test-value* :width (lui:grow)))
+            (when (lui:glass-button "Fixture push" :id :push)
               (incf *web-test-clicks*)))'''
         self.lisp(f'''
           (defvar *web-test-value* "original")
@@ -166,7 +166,7 @@ class WebTests(unittest.TestCase):
                 #j"position:fixed;left:0;top:0;width:500px;height:300px;z-index:10")
           (#j:document:body:appendChild *web-test-host*)
           (defvar *web-test-app*
-            (lui.web:mount *web-test-host*
+            (lui.backend:web-mount *web-test-host*
               (lambda () (incf *web-test-draws*) {body}) {options}))
         ''')
         self.frames()
@@ -176,56 +176,56 @@ class WebTests(unittest.TestCase):
         self.lisp(f'''(setf (jscl/ffi:oget #j:window "testFocus")
           (jscl/ffi:jsstring (prin1-to-string
             (lui:widget-key
-              (%lui.frame:context-focus (lui.session:session-state (lui.web::web-app-context {app}))))))))''')
+              (lui:context-focus (lui.backend:web-app-context {app})))))))''')
         return self.page.evaluate("window.testFocus")
 
     def test_font_caches_preserve_alternating_sizes(self):
         self.lisp('''
-          (let ((font (lui.font:open-font)))
+          (let ((font (lui.protocols:font-open)))
             (unwind-protect
-              (let ((small (%lui.font-native::measure-text font "alpha beta"))
-                    (lines (lui.font:wrap-text font "alpha beta gamma" 100)))
-                (setf (lui.font:font-size font) 32)
-                (assert (> (lui.font:text-width font "alpha beta")
+              (let ((small (lui.backend:native-measure-text font "alpha beta"))
+                    (lines (lui.protocols:font-wrap-text font "alpha beta gamma" 100)))
+                (setf (lui.protocols:font-size font) 32)
+                (assert (> (lui.protocols:font-text-width font "alpha beta")
                            (jscl/ffi:oget small "width")))
-                (lui.font:wrap-text font "alpha beta gamma" 100)
-                (setf (lui.font:font-size font) 16)
-                (assert (eq small (%lui.font-native::measure-text font "alpha beta")))
-                (assert (eq lines (lui.font:wrap-text font "alpha beta gamma" 100))))
-              (lui.font:close-font font)))
+                (lui.protocols:font-wrap-text font "alpha beta gamma" 100)
+                (setf (lui.protocols:font-size font) 16)
+                (assert (eq small (lui.backend:native-measure-text font "alpha beta")))
+                (assert (eq lines (lui.protocols:font-wrap-text font "alpha beta gamma" 100))))
+              (lui.protocols:font-close font)))
         ''')
 
     def test_explicit_page_scroll_on_desktop(self):
         host = self.fixture("""
           (lui:label "Page policy"
-            :height (%lui.layout:fixed 1200))
+            :height (lui:fixed 1200))
         """, options=":scroll-mode :page")
         self.assertGreater(self.page.locator(host).evaluate(
             "host => host.firstElementChild.getBoundingClientRect().height"), 1000)
         self.lisp('''
-          (assert (%lui.frame::context-page-height-p
-                   (lui.session:session-state (lui.web::web-app-context *web-test-app*))))
+          (assert (lui:context-page-height-p
+                   (lui.backend:web-app-context *web-test-app*)))
         ''')
 
     def test_measurement_cache_inputs(self):
         self.lisp('''
-          (let* ((font (lui.font:open-font))
-                 (renderer (lui.draw:make-renderer :font font))
-                 (context (%lui.frame:make-context))
+          (let* ((font (lui.protocols:font-open))
+                 (renderer (lui.protocols:renderer-make :font font))
+                 (context (lui:make-context))
                  (text (copy-seq "alpha beta gamma"))
-                 (widget (%lui.widgets:make-widget :kind :label :text text))
-                 (original (symbol-function 'lui.font:wrap-text))
+                 (widget (lui:make-widget :kind :label :text text))
+                 (original (symbol-function 'lui.protocols:font-wrap-text))
                  (calls 0) (last-height 0))
             (unwind-protect
               (progn
-                (setf (symbol-function 'lui.font:wrap-text)
+                (setf (symbol-function 'lui.protocols:font-wrap-text)
                       (lambda (font text width)
                         (incf calls) (funcall original font text width)))
                 (flet ((frame (width)
-                         (%lui.frame:with-frame (context 300 100)
+                         (lui:with-frame (context 300 100)
                            (setf last-height
                              (nth-value 1
-                               (lui.draw:%measure-widget renderer widget width))))))
+                               (lui:%measure-widget renderer widget width))))))
                   (frame nil) (frame nil)
                   (assert (= calls 1))
                   (let ((height last-height))
@@ -236,18 +236,18 @@ class WebTests(unittest.TestCase):
                   (setf (char text 0) #\\W)
                   (frame 60)
                   (assert (= calls 3))
-                  (setf (%lui.widgets:widget-font-size widget) 24)
+                  (setf (lui:widget-font-size widget) 24)
                   (frame 60)
                   (assert (= calls 4))
-                  (setf (%lui.widgets:widget-font-weight widget) :bold)
+                  (setf (lui:widget-font-weight widget) :bold)
                   (frame 60)
                   (assert (= calls 5))
-                  (setf (%lui.widgets:widget-kind widget) :text-field
-                        (%lui.widgets:widget-value widget) "changed")
+                  (setf (lui:widget-kind widget) :text-field
+                        (lui:widget-value widget) "changed")
                   (frame 60) (frame 60)
                   (assert (= calls 6))))
-              (setf (symbol-function 'lui.font:wrap-text) original)
-              (lui.font:close-font font))))
+              (setf (symbol-function 'lui.protocols:font-wrap-text) original)
+              (lui.protocols:font-close font))))
         ''')
 
     def test_prepainted_page_scroll_does_not_redraw_twice(self):
@@ -265,7 +265,7 @@ class WebTests(unittest.TestCase):
                     style = ("position:fixed;top:0;left:0;width:300px;height:320px;overflow:auto"
                              if embedded else "width:100%")
                     ui.lisp(f'''
-                      (lui.web:unmount (jscl/ffi:oget
+                      (lui.backend:web-unmount (jscl/ffi:oget
                         (#j:document:querySelector #j"main canvas") "luiApp"))
                       ((jscl/ffi:oget (#j:document:querySelector #j"main") "remove"))
                       (defvar *scroll-host* (#j:document:createElement #j"main"))
@@ -273,11 +273,11 @@ class WebTests(unittest.TestCase):
                       (#j:document:body:appendChild *scroll-host*)
                       (defvar *scroll-draws* 0)
                       (defvar *scroll-app*
-                        (lui.web:mount *scroll-host*
+                        (lui.backend:web-mount *scroll-host*
                           (lambda ()
                             (incf *scroll-draws*)
                             (lui:label "Tall page"
-                              :height (%lui.layout:fixed 2400)))
+                              :height (lui:fixed 2400)))
                           :scroll-mode :page :min-fps 0.001))
                     ''')
                     ui.frames()
@@ -308,7 +308,7 @@ class WebTests(unittest.TestCase):
                     page.set_viewport_size({"width": 430, "height": 720})
                     page.wait_for_timeout(150)
                     self.assertGreater(ui.number('*scroll-draws*'), 2)
-                    ui.lisp('(lui.web:unmount *scroll-app*)')
+                    ui.lisp('(lui.backend:web-unmount *scroll-app*)')
                     self.assertEqual(page.locator('main canvas').count(), 0)
                 finally:
                     page.close()
@@ -317,18 +317,18 @@ class WebTests(unittest.TestCase):
         self.lisp('''
           (defvar *custom-label-paints* 0)
           (defvar *custom-label-measures* 0)
-          (lui.toolkit:register-toolkit :test-canvas-labels :parent :glass
+          (lui:register-toolkit :test-canvas-labels :parent :glass
             :paint (lambda (renderer node)
-              (when (eq :label (%lui.widgets:widget-kind
-                                (%lui.layout:element-content node)))
+              (when (eq :label (lui:widget-kind
+                                (lui:element-content node)))
                 (incf *custom-label-paints*)
-                (lui.draw:shape renderer (%lui.layout:element-box node)
+                (lui:shape renderer (lui:element-box node)
                                 0 "#123456" 1)))
             :geometry (lambda (widget)
               (declare (ignore widget))
               (incf *custom-label-measures*)
-              (lui.draw:make-geometry :text-p nil :min-width 123 :min-height 31)))
-          (lui.toolkit:register-toolkit :test-canvas-label-child
+              (lui:make-geometry :text-p nil :min-width 123 :min-height 31)))
+          (lui:register-toolkit :test-canvas-label-child
                                :parent :test-canvas-labels)
         ''')
         host = self.fixture('''
@@ -351,9 +351,9 @@ class WebTests(unittest.TestCase):
         self.assertEqual(color, [18, 52, 86, 255])
 
     def test_palette_and_geometry_reach_native_labels_and_patterns(self):
-        self.lisp('''(lui.toolkit:register-toolkit :inset-labels :parent :glass
+        self.lisp('''(lui:register-toolkit :inset-labels :parent :glass
           :geometry (lambda (widget) (declare (ignore widget))
-                      (lui.draw:make-geometry :left 20 :right 8 :top 10 :bottom 4))
+                      (lui:make-geometry :left 20 :right 8 :top 10 :bottom 4))
           :native-labels t)''')
         host = self.fixture('''
           (lui:with-palette ((lui:make-palette :foreground "#124578" :outline "#cc2288"))
@@ -426,7 +426,7 @@ class WebTests(unittest.TestCase):
         self.frames()
         self.assertEqual(self.number('*web-test-clicks*'), 6)
         expect(scope.get_by_text("Label row", exact=True)).to_have_count(1)
-        self.lisp('(setf *container-disabled* t) (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *container-disabled* t) (lui.backend:web-refresh *web-test-app*)')
         self.frames()
         action = scope.get_by_role("button", name="Action row", exact=True)
         expect(action).to_be_disabled()
@@ -450,17 +450,17 @@ class WebTests(unittest.TestCase):
         action = scope.get_by_role("button", name="Open customer", exact=True)
         expect(action).to_have_count(1)
         action.evaluate("el => window.savedAction = el")
-        self.lisp('(setf *action-name* "Edit customer") (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *action-name* "Edit customer") (lui.backend:web-refresh *web-test-app*)')
         self.frames()
         renamed = scope.get_by_role("button", name="Edit customer", exact=True)
         self.assertTrue(renamed.evaluate("el => el === window.savedAction"))
-        self.lisp('(setf *cover-action* t) (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *cover-action* t) (lui.backend:web-refresh *web-test-app*)')
         self.frames()
         expect(renamed).to_have_count(0)
-        self.lisp('(setf *cover-action* nil) (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *cover-action* nil) (lui.backend:web-refresh *web-test-app*)')
         self.frames()
         expect(renamed).to_have_count(1)
-        self.lisp('(setf *action-name* nil) (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *action-name* nil) (lui.backend:web-refresh *web-test-app*)')
         self.frames()
         expect(scope.get_by_role("button", name=":CUSTOMER", exact=True)).to_have_count(1)
         scope.locator("canvas").focus()
@@ -470,9 +470,9 @@ class WebTests(unittest.TestCase):
 
     def test_native_label_selection_survives_frames_and_copies(self):
         host = self.fixture('''
-          (lui:column (:width (%lui.layout:grow) :gap 8)
-            (lui.glass:label "Selectable native label")
-            (lui.glass:label "Read only and accessible"))''')
+          (lui:column (:width (lui:grow) :gap 8)
+            (lui:glass-label "Selectable native label")
+            (lui:glass-label "Read only and accessible"))''')
         label = self.page.get_by_text("Selectable native label", exact=True)
         expect(label).to_be_visible()
         expect(self.page.get_by_text("Read only and accessible", exact=True)).to_be_visible()
@@ -483,28 +483,28 @@ class WebTests(unittest.TestCase):
         label.dblclick(position={"x": box["width"] * 0.55,
                                  "y": box["height"] / 2})
         self.assertEqual(self.page.evaluate("getSelection().toString()"), "native")
-        self.lisp('(lui.web:refresh *web-test-app*)')
+        self.lisp('(lui.backend:web-refresh *web-test-app*)')
         self.frames()
         self.assertEqual(self.page.evaluate("getSelection().toString()"), "native")
         self.page.context.grant_permissions(["clipboard-read", "clipboard-write"])
         self.page.keyboard.press("Control+c")
         copied = self.page.evaluate("navigator.clipboard.readText()")
         self.assertEqual(copied, "native")
-        self.lisp('(lui.web:unmount *web-test-app*)')
+        self.lisp('(lui.backend:web-unmount *web-test-app*)')
         expect(self.page.locator(host + " > *")).to_have_count(0)
 
     def test_recently_hidden_native_label_reuses_its_dom_node(self):
         self.lisp('(defvar *web-test-show-label* t)')
         self.fixture('''
           (when *web-test-show-label*
-            (lui.glass:label "Briefly hidden label"))''')
+            (lui:glass-label "Briefly hidden label"))''')
         label = self.page.get_by_text("Briefly hidden label", exact=True)
         expect(label).to_be_visible()
         label.evaluate("n => window.savedNativeLabel = n")
-        self.lisp('(setf *web-test-show-label* nil) (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *web-test-show-label* nil) (lui.backend:web-refresh *web-test-app*)')
         self.frames()
         self.assertEqual(self.page.evaluate("window.savedNativeLabel.style.visibility"), "hidden")
-        self.lisp('(setf *web-test-show-label* t) (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *web-test-show-label* t) (lui.backend:web-refresh *web-test-app*)')
         self.frames()
         label = self.page.get_by_text("Briefly hidden label", exact=True)
         expect(label).to_be_visible()
@@ -514,8 +514,8 @@ class WebTests(unittest.TestCase):
         self.lisp('(defvar *web-test-show-first-label* t)')
         self.fixture('''
           (when *web-test-show-first-label*
-            (%lui.widgets:declare-widget :label :glass :first "First label"))
-          (%lui.widgets:declare-widget :label :glass :second "Selected sibling")''')
+            (lui:declare-widget :label :glass :first "First label"))
+          (lui:declare-widget :label :glass :second "Selected sibling")''')
         self.assertEqual(self.page.locator("#test-host span").all_text_contents(),
                          ["First label", "Selected sibling"])
         sibling = self.page.get_by_text("Selected sibling", exact=True)
@@ -525,17 +525,17 @@ class WebTests(unittest.TestCase):
             range.selectNodeContents(node);
             getSelection().addRange(range);
         }""")
-        self.lisp('(setf *web-test-show-first-label* nil) (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *web-test-show-first-label* nil) (lui.backend:web-refresh *web-test-app*)')
         self.frames()
         self.assertEqual(self.page.evaluate("getSelection().toString()"), "Selected sibling")
         self.assertTrue(sibling.evaluate("n => n === window.savedSibling"))
 
     def test_floating_control_covers_native_text(self):
         host = self.fixture('''
-          (lui:column (:width (%lui.layout:fixed 240))
+          (lui:column (:width (lui:fixed 240))
             (lui:label "Under the popup")
             (when (zerop *web-test-clicks*)
-              (when (lui:button "Dismiss" :id :popup :position :absolute :width (%lui.layout:grow))
+              (when (lui:button "Dismiss" :id :popup :position :absolute :width (lui:grow))
                 (incf *web-test-clicks*))))''')
         label = self.page.locator(host).get_by_text("Under the popup", exact=True)
         expect(label).to_have_count(0)
@@ -613,20 +613,20 @@ class WebTests(unittest.TestCase):
             ui = WebTests()
             ui.page = page
             ui.lisp('''
-              (declaim (special %lui.frame:*context* %lui.frame:*parent* lui:*unit*))
-              (lui.web:unmount (jscl/ffi:oget
+              (declaim (special lui:*context* lui:*parent* lui:*unit*))
+              (lui.backend:web-unmount (jscl/ffi:oget
                 (#j:document:querySelector #j"main canvas") "luiApp"))
               ((jscl/ffi:oget (#j:document:querySelector #j"main") "remove"))
               (defvar *web-test-clicks* -1)
               (defvar *web-test-host* (#j:document:createElement #j"main"))
               (#j:document:body:appendChild *web-test-host*)
               (defvar *web-test-app*
-                (lui.web:mount *web-test-host*
+                (lui.backend:web-mount *web-test-host*
                   (lambda ()
-                    (lui:column (:width (%lui.layout:grow))
+                    (lui:column (:width (lui:grow))
                       (dotimes (i 60)
-                        (when (lui.glass:button (format nil "Row ~D" i) :id (list :row i) :height (%lui.layout:fixed 48)
-                                         :width (%lui.layout:grow))
+                        (when (lui:glass-button (format nil "Row ~D" i) :id (list :row i) :height (lui:fixed 48)
+                                         :width (lui:grow))
                           (setf *web-test-clicks* i)))))))''')
             ui.frames()
             page.wait_for_function("document.documentElement.scrollHeight > innerHeight * 2")
@@ -685,18 +685,18 @@ class WebTests(unittest.TestCase):
             ui = WebTests()
             ui.page = page
             ui.lisp('''
-              (declaim (special %lui.frame:*context* %lui.frame:*parent* lui:*unit*))
+              (declaim (special lui:*context* lui:*parent* lui:*unit*))
               (defvar *mobile-port* (#j:document:createElement #j"section"))
               (setf (jscl/ffi:oget *mobile-port* "id") #j"mobile-port"
                     (jscl/ffi:oget *mobile-port* "style" "cssText")
                     #j"position:fixed;top:40px;left:0;width:300px;height:320px;overflow:auto")
               (#j:document:body:appendChild *mobile-port*)
-              (lui.web:mount *mobile-port*
+              (lui.backend:web-mount *mobile-port*
                 (lambda ()
-                  (lui:column (:width (%lui.layout:grow))
+                  (lui:column (:width (lui:grow))
                     (dotimes (i 40)
-                      (lui.glass:label (format nil "Embedded row ~D" i)
-                        :id i :width (%lui.layout:grow) :height (%lui.layout:fixed 48))))))''')
+                      (lui:glass-label (format nil "Embedded row ~D" i)
+                        :id i :width (lui:grow) :height (lui:fixed 48))))))''')
             port = page.locator("#mobile-port")
             label = port.get_by_text("Embedded row 4", exact=True)
             expect(label).to_be_visible()
@@ -782,10 +782,10 @@ class WebTests(unittest.TestCase):
                                        (2, False, False), (2, True, True)]:
             with self.subTest(mode=mode, enabled=enabled):
                 self.lisp(f'''(setf *web-test-clicks* {mode}
-                  (%lui.frame:context-menu-p
-                    (lui.session:session-state (lui.web::web-app-context *web-test-app*)))
+                  (lui:context-menu-p
+                    (lui.backend:web-app-context *web-test-app*))
                   {"t" if enabled else "nil"})
-                  (lui.web:refresh *web-test-app*)''')
+                  (lui.backend:web-refresh *web-test-app*)''')
                 self.frames()
                 for key in ["Shift+F10", "ContextMenu"]:
                     self.click_widget(id=":MENU-FIELD", host=host)
@@ -906,10 +906,10 @@ class WebTests(unittest.TestCase):
         self.frames()
         grid_offset = self.number("""
           (let* ((app (jscl/ffi:oget (#j:document:querySelector #j"main canvas") "luiApp"))
-                 (context (lui.session:session-state (lui.web::web-app-context app)))
+                 (context (lui.backend:web-app-context app))
                  (id (lui:widget-id :seven-grid context)))
-            (%lui.layout:element-scroll-y
-             (gethash id (%lui.frame:context-ids context))))""")
+            (lui:element-scroll-y
+             (gethash id (lui:context-ids context))))""")
         self.assertGreater(grid_offset, 0)
         self.assertEqual(self.page.evaluate("getSelection().toString()"), "Selected: A0")
 
@@ -1074,7 +1074,7 @@ class WebTests(unittest.TestCase):
     def test_application_shortcuts_while_editing(self):
         host = self.fixture(body='''
           (loop :for event :across (lui:events-for :fixture)
-                :when (lui:event-shortcut-p event lui.key:s :primary t)
+                :when (lui:event-shortcut-p event lui.protocols:key-s :primary t)
                   :do (incf *web-test-clicks*))
           (lui:column (:width (lui:grow))
             (setf *web-test-value*
@@ -1116,7 +1116,7 @@ class WebTests(unittest.TestCase):
 
     def test_password_field(self):
         host = self.fixture(body='''(setf *web-test-value*
-          (lui:text-field :id :fixture :value *web-test-value* :password-p t :width (%lui.layout:grow)))''')
+          (lui:text-field :id :fixture :value *web-test-value* :password-p t :width (lui:grow)))''')
         self.replace_text(":FIXTURE", "secret界", host)
         self.assertEqual(self.text_value(":FIXTURE", host), "secret界")
         sink = self.page.locator(host + " textarea")
@@ -1191,8 +1191,8 @@ class WebTests(unittest.TestCase):
         self.page.mouse.move(*point)
         self.page.mouse.down()
         self.frames()
-        self.assertEqual(self.number('''(if (lui:widget-key (%lui.frame:context-active
-          (lui.session:session-state (lui.web::web-app-context *web-test-app*)))) 1 0)'''), 1)
+        self.assertEqual(self.number('''(if (lui:widget-key (lui:context-active
+          (lui.backend:web-app-context *web-test-app*))) 1 0)'''), 1)
         self.page.mouse.move(700, 500)
         self.page.mouse.up()
         self.frames()
@@ -1203,8 +1203,8 @@ class WebTests(unittest.TestCase):
         self.page.mouse.up()
         self.frames()
         self.assertEqual(self.number("*web-test-clicks*"), 0)
-        self.assertEqual(self.number('''(if (lui:widget-key (%lui.frame:context-active
-          (lui.session:session-state (lui.web::web-app-context *web-test-app*)))) 1 0)'''), 0)
+        self.assertEqual(self.number('''(if (lui:widget-key (lui:context-active
+          (lui.backend:web-app-context *web-test-app*))) 1 0)'''), 0)
 
     def test_cursor_feedback_disabled_and_text(self):
         self.hover_widget(text="Disabled")
@@ -1218,11 +1218,11 @@ class WebTests(unittest.TestCase):
 
     def test_scroll_hit_testing_and_wheel(self):
         host = self.fixture('''
-          (lui:column (:id :scroll :width (%lui.layout:grow)
-                            :height (%lui.layout:fixed 280) :scroll-p t)
+          (lui:column (:id :scroll :width (lui:grow)
+                            :height (lui:fixed 280) :scroll-p t)
             (dotimes (i 30)
-              (when (lui.glass:button (format nil "Row ~D" i) :id (list :row i) :height (%lui.layout:fixed 32)
-                                :width (%lui.layout:grow))
+              (when (lui:glass-button (format nil "Row ~D" i) :id (list :row i) :height (lui:fixed 32)
+                                :width (lui:grow))
                 (setf *web-test-clicks* i))))''')
         before = self.widget(text="Row 1", host=host)["y"]
         self.hover_widget(text="Row 1", host=host)
@@ -1263,7 +1263,7 @@ class WebTests(unittest.TestCase):
     def test_refresh_coalesces_and_unmount_stops_work(self):
         self.fixture(options=":min-fps 1 :max-fps 30")
         before = self.number("*web-test-draws*")
-        self.lisp('(dotimes (i 100) (lui.web:refresh *web-test-app*))')
+        self.lisp('(dotimes (i 100) (lui.backend:web-refresh *web-test-app*))')
         self.page.wait_for_timeout(100)
         count = self.number("*web-test-draws*") - before
         self.assertGreaterEqual(count, 1)
@@ -1271,7 +1271,7 @@ class WebTests(unittest.TestCase):
         before = self.number("*web-test-draws*")
         self.page.wait_for_timeout(1100)
         self.assertGreater(self.number("*web-test-draws*"), before)
-        self.lisp('(lui.web:unmount *web-test-app*) (lui.web:unmount *web-test-app*)')
+        self.lisp('(lui.backend:web-unmount *web-test-app*) (lui.backend:web-unmount *web-test-app*)')
         before = self.number("*web-test-draws*")
         self.page.wait_for_timeout(1100)
         self.assertEqual(self.number("*web-test-draws*"), before)
@@ -1279,22 +1279,22 @@ class WebTests(unittest.TestCase):
 
     def test_native_label_color_updates_at_fixed_geometry(self):
         host = self.fixture('''
-          (%lui.widgets:declare-widget :label :glass :tint "Tinted"
+          (lui:declare-widget :label :glass :tint "Tinted"
             :foreground (if (zerop *web-test-clicks*) "#112233" "#445566"))''')
         label = self.page.locator(host).get_by_text("Tinted", exact=True)
         expect(label).to_have_css("color", "rgb(17, 34, 51)")
         before = label.bounding_box()
-        self.lisp('(setf *web-test-clicks* 1) (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *web-test-clicks* 1) (lui.backend:web-refresh *web-test-app*)')
         expect(label).to_have_css("color", "rgb(68, 85, 102)")
         self.assertEqual(label.bounding_box(), before)
 
     def test_font_measurement_changes_solved_geometry(self):
         host = self.fixture('''
-          (%lui.widgets:declare-widget :label :glass :font "iiiiiiii"
+          (lui:declare-widget :label :glass :font "iiiiiiii"
             :font-family (if (zerop *web-test-clicks*)
                              :sans-serif :monospace))''')
         narrow = self.widget(id=":FONT", host=host)["width"]
-        self.lisp('(setf *web-test-clicks* 1) (lui.web:refresh *web-test-app*)')
+        self.lisp('(setf *web-test-clicks* 1) (lui.backend:web-refresh *web-test-app*)')
         self.frames()
         self.assertGreater(self.widget(id=":FONT", host=host)["width"], narrow*1.4)
 

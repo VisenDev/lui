@@ -1,23 +1,14 @@
-(defpackage #:%lui.interaction
-  (:use #:cl #:%lui.fn #:%lui.layout #:%lui.frame)
-  (:import-from #:lui
-                #:key-pressed-p #:text-input-event #:visible-span #:list-index
-                #:reveal-rect #:take-events #:event-targets #:reset-editor
-                #:edit-value)
-  (:export #:key-pressed-p #:text-input-event #:visible-span #:list-index
-           #:reveal-rect #:take-events #:event-targets #:reset-editor
-           #:edit-value))
-(in-package #:%lui.interaction)
+(in-package #:lui)
 
 (fn (key-pressed-p boolean)
-    ((key lui.key:key) &optional ((context context) *context*))
+    ((key key-code) &optional ((context context) *context*))
   "Whether KEY was pressed this frame, regardless of focus or consumption.
 Activation keys retain their key identity alongside their control action."
   (not (null (find key (context-pressed-keys context)))))
 
 (fn (take-events (vector event)) ((id object-id))
   "Return and consume a vector of a control's ordered frame events."
-  (setf id (%lui.frame:widget-id id))
+  (setf id (widget-id id))
   (prog1 (events-for id)
     (setf (gethash id (context-events *context*)) nil)))
 
@@ -29,23 +20,23 @@ ID types are unrestricted and may differ between vector elements."
              (context-events *context*))
     (make-array (length ids) :element-type 'object-id :initial-contents ids)))
 
-(fn (reset-editor %lui.widgets:edit-state) ((id object-id) (text string))
+(fn (reset-editor edit-state) ((id object-id) (text string))
   "Reset owned text and editor state, placing the caret at the end of TEXT.
 ID is a resolved widget ID or a unique declared key."
-  (setf id (lui:widget-id id))
-  (setf (gethash id (%lui.frame:context-values *context*)) text)
+  (setf id (widget-id id))
+  (setf (gethash id (context-values *context*)) text)
   (let ((length (length text)))
     (setf (gethash id (context-state *context*))
-          (%lui.widgets:make-edit-state :cursor length :anchor length))))
+          (make-edit-state :cursor length :anchor length))))
 
 (fn (edit-value string)
     ((id object-id) (text string) &optional
      ((events sequence) (take-events id)))
   "Apply editor events without declaring a widget; preserve caret and kill state."
-  (setf id (lui:widget-id id))
+  (setf id (widget-id id))
   (let* ((state (or (gethash id (context-state *context*))
                     (reset-editor id text)))
-         (next (%lui.widgets:edit-text text state events)))
+         (next (edit-text text state events)))
     (unless (equal text next) (request-frame))
     next))
 
@@ -58,11 +49,11 @@ outside editing. Return an event or NIL; printable input remains text."
         (cond
           ((and code (or (< code 32) (= code 127)))
            (when editing-p
-             (let ((key (if (= code 127) lui.key:backspace
+             (let ((key (if (= code 127) key-backspace
                             ;; else
-                            (%lui.widgets:readline-key
+                            (readline-key
                              (string (code-char (+ code 64))) :control t))))
-               (when key (make-event :kind :key :key key
+               (when key (event-make :kind :key :key key
                                      :modifiers (event-modifiers event))))))
           (t
            (let ((clean (remove-if (lambda (char)
@@ -70,7 +61,7 @@ outside editing. Return an event or NIL; printable input remains text."
                                          (= (char-code char) 127)))
                                    text)))
              (when (plusp (length clean))
-               (make-event :kind :text :value clean))))))
+               (event-make :kind :text :value clean))))))
 
       ;; else
       event))
@@ -83,16 +74,16 @@ outside editing. Return an event or NIL; printable input remains text."
           (min count (1+ (ceiling (- (+ offset viewport) header) size)))))
 
 (fn (list-index (or null integer))
-    ((key lui.key:key) (index integer) (count
+    ((key key-code) (index integer) (count
                                    (integer 0
                                             *)))
   "Move a bounded list selection; return NIL for an unrelated key/empty list."
   (when (plusp count)
     (case key
-      (lui.key:up (max 0 (1- index)))
-      (lui.key:down (min (1- count) (1+ index)))
-      (lui.key:home 0)
-      (lui.key:end (1- count)) (otherwise nil))))
+      (key-up (max 0 (1- index)))
+      (key-down (min (1- count) (1+ index)))
+      (key-home 0)
+      (key-end (1- count)) (otherwise nil))))
 
 (fn (reveal-offset real)
     ((start real) (size real) (offset real) (viewport real) (leading real))
@@ -105,13 +96,13 @@ outside editing. Return an event or NIL; printable input remains text."
     ((viewport box) (top real) (height real) (next-y real) (leading-y real))
   "Expose a rectangle in the outer browser page after its local scroll."
   (let* ((origin (+ (box-y viewport) top (- next-y)))
-         (current (%lui.frame:context-page-top *context*))
+         (current (context-page-top *context*))
          (target (reveal-offset
                   origin height current
-                  (%lui.frame:context-viewport-height *context*) leading-y)))
+                  (context-viewport-height *context*) leading-y)))
     (unless (= target current)
-      (setf (%lui.frame:context-page-top *context*) target
-            (%lui.frame:context-requested-page-top *context*) target)
+      (setf (context-page-top *context*) target
+            (context-requested-page-top *context*) target)
       (request-frame)))
   (values))
 
@@ -128,7 +119,7 @@ outside editing. Return an event or NIL; printable input remains text."
             (next-y (reveal-offset top height y
                                    (box-height viewport) leading-y)))
         ;; Page scrolling and the widget's own viewport are independent.
-        (when (%lui.frame:context-page-height-p *context*)
+        (when (context-page-height-p *context*)
           (reveal-page-rect viewport top height next-y leading-y))
 
         ;; Report only changes to the widget's retained scroll offsets.

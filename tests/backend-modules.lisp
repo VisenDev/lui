@@ -8,12 +8,12 @@
 (let ((updates 0)
       (output (make-string-output-stream)))
   (let ((*standard-output* output))
-    (lui.runtime:run-backend
+    (lui.protocols:backend-open
      (lambda ()
        (incf updates)
-       (assert (= 4 (lui.session:session-width lui.session:*session*)))
-       (assert (= 2 (lui.session:session-height lui.session:*session*)))
-       (let ((cells (lui.session:session-renderer lui.session:*session*)))
+       (assert (= 4 (lui.protocols:backend-width lui.protocols:*active-backend*)))
+       (assert (= 2 (lui.protocols:backend-height lui.protocols:*active-backend*)))
+       (let ((cells (lui.protocols:backend-renderer lui.protocols:*active-backend*)))
          (setf (uncursed::cell-string (aref cells 0 0)) "R")))
      :backend :terminal :width 4 :height 2 :interactive nil))
   (assert (= updates 1))

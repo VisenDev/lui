@@ -1,11 +1,7 @@
 (defpackage #:%lui.tests.daw-files
   (:use #:cl)
-  (:import-from #:%lui.example.daw-state
-    #:session-song #:session-path #:session-dirty-p
-    #:session-pending #:session-pending-path #:session-close-after-save-p
-    #:session-status)
-  (:import-from #:%lui.example.daw-demo
-    #:request-file-action #:resolve-file-confirmation #:resolve-close)
+  (:import-from #:%lui.example.daw-state #:session-song #:session-path #:session-dirty-p #:session-pending #:session-pending-path #:session-close-after-save-p #:session-status)
+  (:import-from #:%lui.example.daw-demo #:request-file-action #:resolve-file-confirmation #:resolve-close)
   (:import-from #:%lui.example.daw-files #:*picker*)
   (:import-from #:%lui.tests.daw #:make-editor-session)
   (:export #:run-tests))
@@ -97,20 +93,20 @@
 (defun test-close (directory)
   "Canceled first-save pickers veto closing; confirmed saves allow it."
   (let* ((context (%lui.tests.support:make-test-context))
-         (%lui.frame:*context* context)
+         (lui:*context* context)
          (session (make-editor-session :dirty-p t :pending :close))
          (path (merge-pathnames "close-save.lisp" directory)))
     (let ((*picker* (lambda (&rest arguments)
                      (declare (ignore arguments)) nil)))
       (resolve-close session :confirm))
     (assert (session-dirty-p session))
-    (assert (not (%lui.frame:accept-close-p context)))
+    (assert (not (lui:accept-close-p context)))
     (assert (not (session-close-after-save-p session)))
     (let ((*picker* (lambda (&rest arguments)
                      (declare (ignore arguments)) path)))
       (resolve-close session :confirm))
     (assert (probe-file path))
-    (assert (%lui.frame:accept-close-p context))
+    (assert (lui:accept-close-p context))
     (assert (not (session-dirty-p session)))))
 
 (defun test-picker-arguments (directory)
@@ -135,7 +131,7 @@
 (defun test-close-overwrite (directory)
   "An overwrite decision during close still allows canceling or retrying."
   (let* ((context (%lui.tests.support:make-test-context))
-         (%lui.frame:*context* context)
+         (lui:*context* context)
          (session (make-editor-session :dirty-p t :pending :close))
          (path (merge-pathnames "project with spaces.lisp" directory))
          (*picker* (lambda (&rest arguments)
@@ -144,12 +140,12 @@
     (assert (eq :save-as (session-pending session)))
     (resolve-file-confirmation session :cancel)
     (assert (session-dirty-p session))
-    (assert (not (%lui.frame:accept-close-p context)))
+    (assert (not (lui:accept-close-p context)))
     (assert (not (session-close-after-save-p session)))
     (resolve-close session :confirm)
     (resolve-file-confirmation session :confirm)
     (assert (not (session-dirty-p session)))
-    (assert (%lui.frame:accept-close-p context))))
+    (assert (lui:accept-close-p context))))
 
 (defun run-tests ()
   "Exercise the DAW file workflow without opening desktop dialogs."

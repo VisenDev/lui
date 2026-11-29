@@ -1,7 +1,4 @@
-(defpackage #:%lui.text
-  (:use #:cl #:%lui.fn)
-  (:export #:wrap-lines))
-(in-package #:%lui.text)
+(in-package #:lui.protocols)
 
 (fn (wrap-lines (vector string)) ((text string) (width (or null real))
                                   (measure function))

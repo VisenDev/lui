@@ -1,5 +1,5 @@
 (defpackage #:%lui.tests.seven.model
-  (:use #:cl #:%lui.fn #:%lui.seven.model)
+  (:use #:cl #:lui.protocols #:%lui.seven.model)
   (:export #:run-tests))
 (in-package #:%lui.tests.seven.model)
 

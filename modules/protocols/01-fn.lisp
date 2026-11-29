@@ -1,8 +1,4 @@
-(defpackage #:%lui.fn
-  (:use #:cl)
-  (:export #:fn #:symbolicate))
-
-(in-package #:%lui.fn)
+(in-package #:lui.protocols)
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defun symbolicate (&rest things)
@@ -85,37 +81,3 @@ For &REST, TYPE describes the collected list, not each supplied argument."
            (declare ,@types)
            ,@declarations
            (the ,return-type (progn ,@body)))))))
-
-#+jscl
-(eval-when (:compile-toplevel :load-toplevel :execute)
-  ;; JSCL emits costly slot checks even for type T. Preserve metadata and
-  ;; initializer expressions, removing only generated constructor/writer checks.
-  ;; JSCL treats &AUX as keywords; lower BOA auxiliary bindings to LET*.
-  (let ((original (macro-function 'defstruct)))
-    (setf (macro-function 'defstruct)
-          (lambda (form environment)
-            (labels ((without-slot-checks (form)
-                       (cond ((atom form) form)
-                             ((eq (car form) 'quote) form)
-                             ((eq (car form) 'defun)
-                              (let* ((args (third form))
-                                     (aux (position '&aux args))
-                                     (body
-                                       (mapcar #'without-slot-checks
-                                               (remove-if
-                                                (lambda (body)
-                                                  (and (consp body)
-                                                       (eq (car body)
-                                                           'check-type)))
-                                                (cdddr form)))))
-                                `(defun ,(second form)
-                                     ,(if aux (subseq args 0 aux) args)
-                                   ,@(if aux
-                                         `((let* ,(subseq args (1+ aux))
-                                             ,@body))
-                                         ;; else
-                                         body))))
-                             (t (mapcar #'without-slot-checks form)))))
-              (without-slot-checks
-                  (macroexpand (funcall original form environment)
-                               environment)))))))

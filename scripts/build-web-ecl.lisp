@@ -20,7 +20,8 @@
   (if *docs-p* "scripts/start-docs-web.lisp"
       (or (uiop:getenv "ECL_WEB_APP") "scripts/start-demo.lisp")))
 (defparameter *sources*
-  '("modules/protocols/01-fn.lisp"
+  '("modules/protocols/package.lisp"
+    "modules/protocols/01-fn.lisp"
     "modules/protocols/02-conditions.lisp"
     "modules/protocols/02-key.lisp"
     "modules/protocols/03-text.lisp"
@@ -29,7 +30,9 @@
     "modules/protocols/06-session.lisp"
     "modules/protocols/07-font.lisp"
     "modules/protocols/08-renderer.lisp"
+    "modules/backend/package.lisp"
     "modules/backend/backend-ecl-emscripten.lisp"
+    "modules/immediate/package.lisp"
     "modules/immediate/04-layout.lisp"
     "modules/immediate/05-frame.lisp"
     "modules/immediate/06-widgets.lisp"
@@ -74,6 +77,7 @@
                    " -O3 -g0"))
 (proclaim '(optimize (speed 3) (debug 0) (space 0) (safety 2)))
 
+(load "modules/protocols/package.lisp")
 (load "modules/protocols/01-fn.lisp")
 (load "modules/protocols/02-conditions.lisp")
 (load "modules/protocols/02-key.lisp")
@@ -84,7 +88,8 @@
 (load "modules/protocols/07-font.lisp")
 (load "modules/protocols/08-renderer.lisp")
 (let ((*features* (cons :lui-ecl-host *features*)))
-  (load "modules/backend/backend-ecl-emscripten.lisp"))
+  (load "modules/backend/package.lisp")
+(load "modules/backend/backend-ecl-emscripten.lisp"))
 (load "scripts/ecl-web-reader.lisp")
 
 (defun prepare-source (source)
@@ -114,7 +119,9 @@
   (dolist (source (append *sources* (list *entry*)))
     (let* ((prepared (prepare-source source))
            (object (merge-pathnames
-                    (make-pathname :name (pathname-name source) :type "o")
+                    (make-pathname :name (substitute #\- #\/
+                                           (subseq source 0 (- (length source) 5)))
+                                   :type "o")
                     *output*)))
       (multiple-value-bind (output warnings failure)
           (compile-file prepared :output-file object :system-p t

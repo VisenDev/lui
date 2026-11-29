@@ -199,7 +199,7 @@
         (lui.retained:label-text *metrics*) (lui:frame-rate-label))
   (lui:with-toolkit (*toolkit*)
     (lui:with-palette (*palette*)
-      (let ((colors (lui.toolkit:toolkit-palette)))
+      (let ((colors (lui:toolkit-palette)))
         (setf (lui.retained:panel-background *tree*)
               (getf colors :window-background
                     (getf colors :background))))

@@ -6,15 +6,15 @@
 (defun find-id (context key &optional value)
   "Find a completed demo widget by its declared key and optional editor value."
   (let ((found nil))
-    (%lui.layout:walk-elements
-     (%lui.frame:context-root context)
+    (lui:walk-elements
+     (lui:context-root context)
      (lambda (node)
-       (let ((widget (%lui.layout:element-content node))
-             (id (%lui.layout:element-id node)))
-         (when (and (%lui.widgets:widget-p widget)
+       (let ((widget (lui:element-content node))
+             (id (lui:element-id node)))
+         (when (and (lui:widget-p widget)
                     (equal key (lui:widget-key id))
                     (or (null value)
-                        (equal value (%lui.widgets:widget-value widget))))
+                        (equal value (lui:widget-value widget))))
            (setf found id)))))
     (assert found)
     found))
@@ -24,18 +24,18 @@
   (let ((expected
           (lui:with-toolkit (toolkit)
             (lui:with-palette (palette)
-              (let ((colors (lui.toolkit:toolkit-palette)))
+              (let ((colors (lui:toolkit-palette)))
                 (getf colors :window-background
                       (getf colors :background)))))))
-    (%lui.layout:walk-elements
-     (%lui.frame:context-root context)
+    (lui:walk-elements
+     (lui:context-root context)
      (lambda (node)
-       (let ((widget (%lui.layout:element-content node)))
-         (when (%lui.widgets:widget-p widget)
-           (assert (eq toolkit (%lui.widgets:widget-style widget)))
-           (when (eq :root (lui:widget-key (%lui.layout:element-id node)))
+       (let ((widget (lui:element-content node)))
+         (when (lui:widget-p widget)
+           (assert (eq toolkit (lui:widget-style widget)))
+           (when (eq :root (lui:widget-key (lui:element-id node)))
              (assert (equal expected
-                            (%lui.widgets:widget-color widget
+                            (lui:widget-color widget
                                                        :background))))))))))
 
 (defun run-tests ()
@@ -50,7 +50,7 @@
                (lui:with-frame (context 100 50 :events events)
                  (funcall draw)))
              (activate (key)
-               (frame (list (%lui.frame:make-event
+               (frame (list (lui.protocols:event-make
                              :kind :activate :id (find-id context key))))
                (frame))
              (has (text)
@@ -71,12 +71,12 @@
         (check-appearance context :qt (intern (string-upcase name) :keyword)))
       (activate :count)
       (assert (has "Clicks: 1"))
-      (frame (list (%lui.frame:make-event
+      (frame (list (lui.protocols:event-make
                     :kind :text :id (find-id context :name) :value "!")))
       (frame)
       (assert (has "Hello, retained world!!"))
       (let ((id (find-id context :note "Note for item 1")))
-        (frame (list (%lui.frame:make-event
+        (frame (list (lui.protocols:event-make
                       :kind :text :id id :value " edited")))
         (activate :toolkit)
         (activate :palette)

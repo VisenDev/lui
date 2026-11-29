@@ -1,11 +1,11 @@
 (defpackage #:%lui.tests.support
-  (:use #:cl #:%lui.fn #:%lui.layout #:%lui.frame #:%lui.widgets)
+  (:use #:cl #:lui.protocols #:lui)
   (:export #:make-test-context #:test-lines #:has-text-p #:visible-text-p
            #:visible-widget-count))
 (in-package #:%lui.tests.support)
 
 (fn (test-lines (vector string)) ((text string) width)
-  (%lui.text:wrap-lines text width
+  (wrap-lines text width
                        (lambda (text start end)
                          (declare (ignore text)) (- end start))))
 
@@ -62,26 +62,26 @@ This checks content and geometry, without asserting any backend's pixel output."
 
 ;; Reuse a declaration site across frames spelled out separately in fixtures.
 (defun draw-button (text &optional options)
-  (lui:button text :options options))
+  (button text :options options))
 (defun draw-tab (text &optional options)
-  (lui:tab text :options options))
+  (tab text :options options))
 (defun draw-cell (text &optional options)
-  (lui:cell text :options options))
+  (cell text :options options))
 (defun draw-list-item (text &optional options)
-  (lui:list-item text :options options))
+  (list-item text :options options))
 (defun draw-checkbox (text &optional options)
-  (lui:checkbox text :options options))
+  (checkbox text :options options))
 (defun draw-radio (choice text &optional options)
-  (lui:radio choice text :options options))
+  (radio choice text :options options))
 (defun draw-slider (&optional options)
-  (lui:slider :options options))
+  (slider :options options))
 (defun draw-text-field (&optional options)
-  (lui:text-field :options options))
+  (text-field :options options))
 (defun draw-gauge (fraction &optional options)
-  (lui:gauge fraction :options options))
+  (gauge fraction :options options))
 (defun draw-canvas (commands &optional options)
-  (lui:canvas commands :options options))
+  (canvas commands :options options))
 (defun draw-searchable-combobox (choices &optional options)
-  (lui:searchable-combobox choices :options options))
+  (searchable-combobox choices :options options))
 (defun draw-date-picker (&optional options)
-  (lui:date-picker :options options))
+  (date-picker :options options))

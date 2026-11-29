@@ -189,17 +189,17 @@
       (let ((id (list :seven-person (%lui.seven.model:person-id person))))
         (when (or (lui:activated-p id)
                   (some (lambda (event)
-                          (and (eq (lui:event-kind event) :press)
-                               (eq (lui:event-button event) :primary)))
+                          (and (eq (lui.protocols:event-kind event) :press)
+                               (eq (lui.protocols:event-button event) :primary)))
                         (lui:events-for id)))
           (select-person state (%lui.seven.model:person-id person) t))))
     (when (and people (person-id-p focus))
       (loop for event across (lui:events-for focus) do
-        (when (eq (lui:event-kind event) :key)
+        (when (eq (lui.protocols:event-kind event) :key)
           (let* ((index (or (position (%lui.seven.model:crud-selected model)
                       people
                                       :key #'%lui.seven.model:person-id) 0))
-                 (next (lui:list-index (lui:event-key event) index (length
+                 (next (lui:list-index (lui.protocols:event-key event) index (length
                       people))))
             (when next
               (select-person state (%lui.seven.model:person-id (nth next
@@ -223,8 +223,8 @@
       (if (and row view)
           (multiple-value-bind (x y) (lui:scroll-position :seven-people)
             (lui:reveal-rect :seven-people x
-                         (+ y (- (lui:box-y row) (lui:box-y view)))
-                         0 (lui:box-height row))
+                         (+ y (- (lui.protocols:box-y row) (lui.protocols:box-y view)))
+                         0 (lui.protocols:box-height row))
             (setf (state-reveal state) nil))
           (lui:request-frame)))))
 
@@ -334,7 +334,7 @@
   (lui:with-toolkit ((state-toolkit state))
     (lui:panel (:id :seven-window :width (lui:grow) :height (lui:grow)
                 :background
-                        (let ((colors (lui.toolkit:toolkit-palette)))
+                        (let ((colors (lui:toolkit-palette)))
                           (getf colors :window-background
                                 (getf colors :background)))
                 :opacity 1 :radius 0 :frost 0

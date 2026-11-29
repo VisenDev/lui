@@ -1,21 +1,7 @@
 (defpackage #:%lui.example.daw-roll
   (:use #:cl)
-  (:import-from #:%lui.example.daw-model
-    #:note #:add-note #:note-at #:note-pitch #:note-start #:note-duration
-    #:note-velocity #:track-notes #:song-beats #:clone-note #:clone-song)
-  (:import-from #:%lui.example.daw-state
-    #:session-song #:session-selected #:session-selection #:session-page
-    #:session-octave #:session-view-bars #:session-snap #:session-tool
-    #:session-duration #:session-velocity #:session-playhead #:session-gesture
-    #:session-cycle-p #:session-cycle-start #:session-cycle-end
-    #:session-status #:current-track #:editable-p #:playing-p
-    #:select-notes #:clear-selection #:delete-selected #:copy-selected
-    #:paste-notes #:duplicate-selected #:quantize-selected #:move-selected
-    #:undo-edit #:redo-edit #:snap-beat #:edit-note
-    #:make-gesture #:gesture-kind #:gesture-beat #:gesture-pitch
-    #:gesture-end-beat #:gesture-end-pitch #:gesture-originals
-    #:gesture-notes #:gesture-changed-p #:commit-gesture #:cancel-gesture
-    #:gesture-frame-width #:gesture-frame-height)
+  (:import-from #:%lui.example.daw-model #:note #:add-note #:note-at #:note-pitch #:note-start #:note-duration #:note-velocity #:track-notes #:song-beats #:clone-note #:clone-song)
+  (:import-from #:%lui.example.daw-state #:session-song #:session-selected #:session-selection #:session-page #:session-octave #:session-view-bars #:session-snap #:session-tool #:session-duration #:session-velocity #:session-playhead #:session-gesture #:session-cycle-p #:session-cycle-start #:session-cycle-end #:session-status #:current-track #:editable-p #:playing-p #:select-notes #:clear-selection #:delete-selected #:copy-selected #:paste-notes #:duplicate-selected #:quantize-selected #:move-selected #:undo-edit #:redo-edit #:snap-beat #:edit-note #:make-gesture #:gesture-kind #:gesture-beat #:gesture-pitch #:gesture-end-beat #:gesture-end-pitch #:gesture-originals #:gesture-notes #:gesture-changed-p #:commit-gesture #:cancel-gesture #:gesture-frame-width #:gesture-frame-height)
   (:export #:draw #:pitch-name #:roll-point #:note-bounds #:handle-event
            #:draw-lane #:track-active-p #:navigate-lane))
 (in-package #:%lui.example.daw-roll)
@@ -52,15 +38,15 @@
 (defun paint-lane (session track index renderer box)
   "Paint the complete song with note previews and a common time scale."
   (declare (values))
-  (let* ((x (lui:box-x box))
-         (y (lui:box-y box))
-         (height (lui:box-height box))
-         (scale (/ (lui:box-width box) (song-beats (session-song session))))
+  (let* ((x (lui.protocols:box-x box))
+         (y (lui.protocols:box-y box))
+         (height (lui.protocols:box-height box))
+         (scale (/ (lui.protocols:box-width box) (song-beats (session-song session))))
          (selected (= index (%lui.example.daw-state:session-track session)))
          (audible (%lui.example.daw-model:audible-p (session-song session) track))
          (color (aref #("#58c49c" "#69a9e9" "#c58ae6" "#e5aa62")
                       (mod index 4))))
-    (rectangle renderer x y (lui:box-width box) height
+    (rectangle renderer x y (lui.protocols:box-width box) height
                (if selected "#263e4d" "#1c2531"))
     (when selected
       (rectangle renderer (+ x (* 4 (session-page session) scale)) y
@@ -71,7 +57,7 @@
     (loop :for beat :from 0 :below (song-beats (session-song session)) :by 4
           :for at := (+ x (* beat scale))
           :do (rectangle renderer at y 1 height "#485767")
-              (lui.draw:paint-text renderer (write-to-string (1+ (/ beat 4)))
+              (lui.protocols:renderer-paint-text renderer (write-to-string (1+ (/ beat 4)))
                                    (+ at 4) (+ y 13) "#aab6c4"))
     (loop :for note :across (track-notes track)
           :do (rectangle renderer (+ x (* (note-start note) scale))
@@ -98,13 +84,13 @@
   (let ((box (lui:previous-box :arrangement-lane)))
     (when box
       (loop :for event :across (lui:events-for :arrangement-lane)
-            :when (and (eq (lui:event-kind event) :press)
-                       (eq (lui:event-button event) :primary))
+            :when (and (eq (lui.protocols:event-kind event) :press)
+                       (eq (lui.protocols:event-button event) :primary))
               :do (navigate-lane
                    session index
                    (* (song-beats (session-song session))
-                      (/ (- (lui:event-x event) (lui:box-x box))
-                         (max 1 (lui:box-width box))))))))
+                      (/ (- (lui.protocols:event-x event) (lui.protocols:box-x box))
+                         (max 1 (lui.protocols:box-width box))))))))
   (values))
 
 (defun pitch-name (pitch)
@@ -119,19 +105,19 @@
 
 (defun beat-width (session box)
   "Pixels per beat in this zoom level."
-  (/ (max 1 (- (lui:box-width box) +keyboard-width+))
+  (/ (max 1 (- (lui.protocols:box-width box) +keyboard-width+))
      (* 4 (session-view-bars session))))
 
 (defun row-height (box)
   "Pixels per semitone, independent of text metrics."
-  (/ (max 1 (- (lui:box-height box) +ruler-height+)) +rows+))
+  (/ (max 1 (- (lui.protocols:box-height box) +ruler-height+)) +rows+))
 
 (defun roll-point (session box x y)
   "Map surface coordinates to continuous beats and MIDI pitch."
   (values (+ (* 4 (session-page session))
-             (/ (- x (lui:box-x box) +keyboard-width+) (beat-width session box)))
+             (/ (- x (lui.protocols:box-x box) +keyboard-width+) (beat-width session box)))
           (+ (base-pitch session) (1- +rows+)
-             (- (floor (- y (lui:box-y box) +ruler-height+)
+             (- (floor (- y (lui.protocols:box-y box) +ruler-height+)
                        (row-height box))))))
 
 (defun note-bounds (session box note)
@@ -142,28 +128,28 @@
          (end (min last (+ (note-start note) (note-duration note))))
          (row (- (+ (base-pitch session) (1- +rows+)) (note-pitch note))))
     (when (and (< start end) (<= 0 row) (< row +rows+))
-      (lui:make-box
-       :x (+ (lui:box-x box) +keyboard-width+
+      (lui.protocols:box-make
+       :x (+ (lui.protocols:box-x box) +keyboard-width+
              (* (- start first) (beat-width session box)) 1)
-       :y (+ (lui:box-y box) +ruler-height+ (* row (row-height box)) 1)
+       :y (+ (lui.protocols:box-y box) +ruler-height+ (* row (row-height box)) 1)
        :width (max 1 (- (* (- end start) (beat-width session box)) 2))
        :height (max 1 (- (row-height box) 2))))))
 
 (defun rectangle (renderer x y width height color &optional (alpha 1))
   "Paint a simple rectangle through LUI's public drawing API."
   (declare (values))
-  (lui.draw:shape renderer
-                  (lui:make-box :x x :y y :width (max 0 width)
+  (lui.protocols:renderer-shape renderer
+                  (lui.protocols:box-make :x x :y y :width (max 0 width)
                                :height (max 0 height)) 0 color alpha)
   (values))
 
 (defun paint-grid (session renderer box)
   "Paint a piano keyboard, bar ruler, alternating keys and snap lines."
   (declare (values))
-  (let ((x (lui:box-x box))
-        (y (lui:box-y box))
-        (width (lui:box-width box))
-        (height (lui:box-height box))
+  (let ((x (lui.protocols:box-x box))
+        (y (lui.protocols:box-y box))
+        (width (lui.protocols:box-width box))
+        (height (lui.protocols:box-height box))
         (beat-width (beat-width session box))
         (row-height (row-height box)))
     (rectangle renderer x y width height "#171d26")
@@ -176,7 +162,7 @@
                    (if black "#1c2531" "#25303e"))
         (rectangle renderer x top (- +keyboard-width+ 2) (1- row-height)
                    (if black "#151b24" "#c8d0d9"))
-        (lui.draw:paint-text renderer (pitch-name pitch) (+ x 9)
+        (lui.protocols:renderer-paint-text renderer (pitch-name pitch) (+ x 9)
                             (+ top (* row-height 0.75))
                             (if black "#aab6c4" "#273341"))))
     (loop :for beat :from 0 :to (* 4 (session-view-bars session))
@@ -187,7 +173,7 @@
                          (cond ((zerop (mod beat 4)) "#748396")
                                ((integerp beat) "#485767") (t "#303b49"))))
     (dotimes (bar (session-view-bars session))
-      (lui.draw:paint-text renderer
+      (lui.protocols:renderer-paint-text renderer
                           (format nil "~D" (+ 1 (session-page session) bar))
                           (+ x +keyboard-width+ 5 (* bar 4 beat-width))
                           (+ y 18) "#d6dfeb")))
@@ -200,22 +186,22 @@
         :for bounds := (note-bounds session box note)
         :when bounds
           :do (let ((selected (find note (session-selection session))))
-                (lui.draw:shape renderer bounds 3
+                (lui.protocols:renderer-shape renderer bounds 3
                                 (if selected "#f5b85d" "#56bda0") 1)
-                (when (and (> (lui:box-width bounds) 38)
-                           (>= (lui:box-height bounds) 16))
-                  (lui.draw:paint-text
+                (when (and (> (lui.protocols:box-width bounds) 38)
+                           (>= (lui.protocols:box-height bounds) 16))
+                  (lui.protocols:renderer-paint-text
                    renderer (pitch-name (note-pitch note))
-                   (+ (lui:box-x bounds) 4) (+ (lui:box-y bounds) 15) "#112c2b"))
-                (rectangle renderer (+ (lui:box-x bounds) 2)
-                           (+ (lui:box-y bounds) (lui:box-height bounds) -3)
-                           (* (- (lui:box-width bounds) 4)
+                   (+ (lui.protocols:box-x bounds) 4) (+ (lui.protocols:box-y bounds) 15) "#112c2b"))
+                (rectangle renderer (+ (lui.protocols:box-x bounds) 2)
+                           (+ (lui.protocols:box-y bounds) (lui.protocols:box-height bounds) -3)
+                           (* (- (lui.protocols:box-width bounds) 4)
                               (/ (note-velocity note) 127)) 2 "#1b665a")
-                (when (> (lui:box-width bounds) 10)
+                (when (> (lui.protocols:box-width bounds) 10)
                   (rectangle renderer
-                             (+ (lui:box-x bounds) (lui:box-width bounds) -5)
-                             (+ (lui:box-y bounds) 4) 1
-                             (- (lui:box-height bounds) 8) "#254a42"))))
+                             (+ (lui.protocols:box-x bounds) (lui.protocols:box-width bounds) -5)
+                             (+ (lui.protocols:box-y bounds) 4) 1
+                             (- (lui.protocols:box-height bounds) 8) "#254a42"))))
   (values))
 
 (defun paint-cursor (session renderer box)
@@ -224,16 +210,16 @@
   (let* ((first (* 4 (session-page session)))
          (last (+ first (* 4 (session-view-bars session))))
          (scale (beat-width session box))
-         (x (+ (lui:box-x box) +keyboard-width+)))
+         (x (+ (lui.protocols:box-x box) +keyboard-width+)))
     (when (session-cycle-p session)
       (let ((start (max first (session-cycle-start session)))
             (end (min last (session-cycle-end session))))
         (when (< start end)
           (rectangle renderer (+ x (* (- start first) scale))
-                     (lui:box-y box) (* (- end start) scale) 4 "#e3ae54"))))
+                     (lui.protocols:box-y box) (* (- end start) scale) 4 "#e3ae54"))))
     (when (<= first (session-playhead session) last)
       (rectangle renderer (+ x (* (- (session-playhead session) first) scale))
-                 (+ (lui:box-y box) 4) 2 (- (lui:box-height box) 4) "#f2d58b"))
+                 (+ (lui.protocols:box-y box) 4) 2 (- (lui.protocols:box-height box) 4) "#f2d58b"))
     (let ((gesture (session-gesture session)))
       (when (and gesture (eq (gesture-kind gesture) :marquee))
         (let* ((start (min (gesture-beat gesture) (gesture-end-beat gesture)))
@@ -241,7 +227,7 @@
                (high (max (gesture-pitch gesture) (gesture-end-pitch gesture)))
                (low (min (gesture-pitch gesture) (gesture-end-pitch gesture))))
           (rectangle renderer (+ x (* (- start first) scale))
-                     (+ (lui:box-y box) +ruler-height+
+                     (+ (lui.protocols:box-y box) +ruler-height+
                         (* (- (+ (base-pitch session) 23) high) (row-height box)))
                      (* (- end start) scale) (* (1+ (- high low)) (row-height box))
                      "#83b8ef" 0.25)))))
@@ -348,69 +334,69 @@
 
 (defun roll-key (session event)
   "Apply exact editor-scoped chords; leave ordinary typing to text fields."
-  (flet ((plain (key) (lui:event-shortcut-p event key))
+  (flet ((plain (key) (lui.protocols:event-shortcut-p event key))
          (primary (key &optional shift)
-           (lui:event-shortcut-p event key :primary t :shift shift)))
+           (lui.protocols:event-shortcut-p event key :primary t :shift shift)))
     (cond
-      ((or (plain lui.key:delete) (plain lui.key:backspace))
+      ((or (plain lui.protocols:key-delete) (plain lui.protocols:key-backspace))
        (delete-selected session))
-      ((plain lui.key:escape)
+      ((plain lui.protocols:key-escape)
        (cancel-gesture session) (clear-selection session))
-      ((plain lui.key:left) (move-selected session (- (session-snap session)) 0))
-      ((plain lui.key:right) (move-selected session (session-snap session) 0))
-      ((plain lui.key:up) (move-selected session 0 1))
-      ((plain lui.key:down) (move-selected session 0 -1))
-      ((primary lui.key:a)
+      ((plain lui.protocols:key-left) (move-selected session (- (session-snap session)) 0))
+      ((plain lui.protocols:key-right) (move-selected session (session-snap session) 0))
+      ((plain lui.protocols:key-up) (move-selected session 0 1))
+      ((plain lui.protocols:key-down) (move-selected session 0 -1))
+      ((primary lui.protocols:key-a)
        (select-notes session (copy-seq (track-notes (current-track session)))))
-      ((primary lui.key:c) (copy-selected session))
-      ((primary lui.key:v) (paste-notes session))
-      ((primary lui.key:d) (duplicate-selected session))
-      ((plain lui.key:q) (quantize-selected session))
-      ((primary lui.key:z t) (redo-edit session))
-      ((primary lui.key:z) (undo-edit session))
-      ((lui:event-shortcut-p event lui.key:y :control t) (redo-edit session))
-      ((plain lui.key:space) :toggle-play))))
+      ((primary lui.protocols:key-c) (copy-selected session))
+      ((primary lui.protocols:key-v) (paste-notes session))
+      ((primary lui.protocols:key-d) (duplicate-selected session))
+      ((plain lui.protocols:key-q) (quantize-selected session))
+      ((primary lui.protocols:key-z t) (redo-edit session))
+      ((primary lui.protocols:key-z) (undo-edit session))
+      ((lui.protocols:event-shortcut-p event lui.protocols:key-y :control t) (redo-edit session))
+      ((plain lui.protocols:key-space) :toggle-play))))
 
 (defun handle-event (session box event)
   "Route right-click removal, captured drags, cancellation and editor keys."
   (when (and (editable-p session)
-             (member (lui:event-kind event) '(:key :text)))
+             (member (lui.protocols:event-kind event) '(:key :text)))
     (when (session-gesture session) (cancel-gesture session))
     (return-from handle-event (roll-key session event)))
-  (when (eq (lui:event-kind event) :cancel)
+  (when (eq (lui.protocols:event-kind event) :cancel)
     (cancel-gesture session))
   (when (and (editable-p session) box)
     (multiple-value-bind (beat pitch)
-        (roll-point session box (lui:event-x event) (lui:event-y event))
-      (let ((kind (lui:event-kind event)))
+        (roll-point session box (lui.protocols:event-x event) (lui.protocols:event-y event))
+      (let ((kind (lui.protocols:event-kind event)))
         (cond
           ((and (eq kind :press) (<= 0 pitch 127)
-                (>= (lui:event-y event) (+ (lui:box-y box) +ruler-height+))
-                (< (lui:event-x event) (+ (lui:box-x box) +keyboard-width+)))
+                (>= (lui.protocols:event-y event) (+ (lui.protocols:box-y box) +ruler-height+))
+                (< (lui.protocols:event-x event) (+ (lui.protocols:box-x box) +keyboard-width+)))
            (select-notes session
              (remove-if-not (lambda (note) (= pitch (note-pitch note)))
                             (track-notes (current-track session)))))
           ((and (eq kind :press)
-                (< (lui:event-y event) (+ (lui:box-y box) +ruler-height+)))
+                (< (lui.protocols:event-y event) (+ (lui.protocols:box-y box) +ruler-height+)))
            (unless (playing-p session)
              (setf (session-playhead session)
                    (max 0 (min (song-beats (session-song session))
                                (snap-beat session beat))))))
           ((and (eq kind :press) (<= 0 pitch 127)
-                (>= (lui:event-x event) (+ (lui:box-x box) +keyboard-width+))
+                (>= (lui.protocols:event-x event) (+ (lui.protocols:box-x box) +keyboard-width+))
                 (<= 0 beat) (< beat (song-beats (session-song session))))
            (lui:focus-widget :piano-roll)
            (cancel-gesture session)
-           (if (eq (lui:event-button event) :secondary)
+           (if (eq (lui.protocols:event-button event) :secondary)
                (let ((note (note-at (current-track session) pitch beat)))
                  (when note (single-selection session note)
                             (delete-selected session)))
                ;; else
                (begin-note-gesture session box beat pitch)))
           ((and (eq kind :move) (session-gesture session)
-                (lui:event-dragging-p event))
+                (lui.protocols:event-dragging-p event))
            (update-note-gesture session beat (max 0 (min 127 pitch))))
-          ((and (eq kind :release) (eq (lui:event-button event) :primary)
+          ((and (eq kind :release) (eq (lui.protocols:event-button event) :primary)
                 (session-gesture session))
            (update-note-gesture session beat (max 0 (min 127 pitch)))
            (commit-gesture session))))))
@@ -434,8 +420,8 @@
                 (if note (single-selection session note)
                     (edit-note session pitch beat)))
               (loop :for event :across (lui:events-for id)
-                    :when (and note (eq (lui:event-kind event) :press)
-                               (eq (lui:event-button event) :secondary))
+                    :when (and note (eq (lui.protocols:event-kind event) :press)
+                               (eq (lui.protocols:event-button event) :secondary))
                       :do (single-selection session note)
                           (delete-selected session))))))))
   (values))

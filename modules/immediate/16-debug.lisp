@@ -1,11 +1,4 @@
-(defpackage #:lui.debug
-  (:use #:cl #:%lui.fn #:lui #:%lui.layout #:%lui.frame #:%lui.widgets)
-  (:import-from #:lui.toolkit #:toolkit-defaults)
-  (:export #:set-debugger-enabled #:debugger-enabled-p #:debugger-state
-           #:make-debugger-state
-           #:debugger-state-open-p
-           #:debugger-state-selected #:debugger-state-width))
-(in-package #:lui.debug)
+(in-package #:lui)
 
 (defstruct entry node key (depth 0 :type integer))
 (defstruct debugger-state
@@ -99,7 +92,7 @@
                        ((clipped-p node) " [clipped]") (t "")))
          (*print-level* 2)
          (*print-length* 4))
-    (%lui.frame:memoized
+    (memoized
      (list :caption kind name status *package* #-jscl *print-case*
            *print-base*
            *print-radix* #-jscl *print-pretty* *print-circle* *readtable*)
@@ -107,9 +100,9 @@
 
 (fn (sizing-label string) ((rule sizing))
   "Format a sizing policy's kind, value, and bounds for inspection."
-  (format nil "~A ~A [~A, ~A]" (%lui.layout:sizing-kind rule)
-          (%lui.layout:sizing-value rule) (%lui.layout:sizing-minimum rule)
-          (or (%lui.layout:sizing-maximum rule) "none")))
+  (format nil "~A ~A [~A, ~A]" (sizing-kind rule)
+          (sizing-value rule) (sizing-minimum rule)
+          (or (sizing-maximum rule) "none")))
 
 (fn (property-atom t) ((value t))
   "Keep short printable atoms and replace other objects in list previews."
@@ -164,9 +157,9 @@
   "Declare a titled group of property name/value rows within WIDTH."
   (let ((accent (getf (toolkit-defaults) :accent "#258bff")))
     (row (:id title :width (grow) :gap (units 0.5f0))
-      (lui:label "—" :width (fixed (units 2)) :font-size 14
+      (label "—" :width (fixed (units 2)) :font-size 14
         :foreground accent)
-      (lui:label title :width (grow) :font-size 14 :font-weight :bold
+      (label title :width (grow) :font-size 14 :font-weight :bold
         :foreground accent)))
   (dolist (pair pairs)
     (when pair
@@ -180,10 +173,10 @@
                                                     ;; else
                                                     (resolve-units
                                                      (units 1)))))))
-        (lui:label (concatenate 'string (first pair) ":")
+        (label (concatenate 'string (first pair) ":")
           :width (if stacked (grow) (fixed (units 13)))
           :font-size 14 :font-weight :bold)
-        (lui:label (property-text (second pair))
+        (label (property-text (second pair))
           :width (grow) :font-size 14
           :font-weight :normal))))
   (values))
@@ -260,7 +253,7 @@
          (node-id (element-id node))
          (container (plusp (length (element-children node))))
          (focused (and node-id (equal node-id (context-focus *context*)))))
-    (lui:label (caption node)
+    (label (caption node)
       :width (grow) :font-size 14 :font-weight :bold)
     (properties "Geometry" width
                 (list "Bounds" (box-label (element-box node)))
@@ -302,7 +295,7 @@
            :id (id name) :position :absolute :offset-x (box-x box)
            :offset-y (box-y box) :width (fixed (box-width box))
            :height (fixed (box-height box))
-           :content (make-widget :kind :highlight :style (lui:current-toolkit)
+           :content (make-widget :kind :highlight :style (current-toolkit)
                                  :background "#ffb347"
                                  :accent accent :opacity opacity)))))
 
@@ -351,7 +344,7 @@
     ;; Only branches can collapse; leaves reserve the same control width.
     (if (plusp (length (element-children node)))
       (when
-        (lui:list-item
+        (list-item
                (if (gethash key
                             (debugger-state-collapsed state))
                    "+"
@@ -372,7 +365,7 @@
 
     ;; Selecting a new row reveals details; selecting it again closes them.
     (when
-      (lui:list-item
+      (list-item
         (caption node)
         :id (id :row key)
         :width (grow)
@@ -389,7 +382,7 @@
 
 (fn (tree (values)) ((state debugger-state) (width real))
   "Declare only the visible debugger tree rows while preserving tree scroll extent."
-  (lui:panel (:id (id :tree) :width (grow) :height (grow)
+  (panel (:id (id :tree) :width (grow) :height (grow)
               :scroll-p t :padding (units 1) :opacity 1
               :radius 0 :frost 0)
     (let* ((rows (debugger-state-rows state))
@@ -398,7 +391,7 @@
            (viewport (previous-box (id :tree)))
            (height (if viewport (box-height viewport)
                        ;; else
-                       (/ (%lui.frame:context-viewport-height
+                       (/ (context-viewport-height
                            *context*) 2)))
            (offset (reveal-selection
                     state rows step height
@@ -440,8 +433,8 @@
                          (member (event-kind event) '(:move :release)))
                     (and (eq (event-kind event) :key)
                          (member (event-key event)
-                                 '(lui.key:left lui.key:right
-                                   lui.key:home lui.key:end))))
+                                 '(key-left key-right
+                                   key-home key-end))))
             (case (event-kind event)
               (:press
                (setf (debugger-state-grab state) (- (event-x event) (- window
@@ -454,10 +447,10 @@
                  (setf (debugger-state-grab state) nil)))
               (:key
                (case (event-key event)
-                 (lui.key:left (incf width (resolve-units (units 2))))
-                 (lui.key:right (decf width (resolve-units (units 2))))
-                 (lui.key:home (setf width minimum))
-                 (lui.key:end (setf width
+                 (key-left (incf width (resolve-units (units 2))))
+                 (key-right (decf width (resolve-units (units 2))))
+                 (key-home (setf width minimum))
+                 (key-end (setf width
                                     maximum))
                  (otherwise nil))) (otherwise nil))
             (setf width (min maximum (max minimum width))
@@ -475,17 +468,17 @@
     (emit (make-element
            :id (id :resize) :interactive-p t :pointer-focus-p t
            :position :absolute
-           :offset-y (%lui.frame:context-page-top *context*)
+           :offset-y (context-page-top *context*)
            :offset-x (max 0 (- (context-width *context*) width (/ size 2)))
            :width (fixed size) :height (fixed
-                                        (%lui.frame:context-viewport-height
+                                        (context-viewport-height
                                          *context*))
            :content (apply #'make-widget :kind :splitter
-                           :style (lui:current-toolkit)
+                           :style (current-toolkit)
                            :value (/ width
                                      (max 1 (context-width *context*)))
                            :text "Debugger width"
-                           (lui.toolkit:toolkit-defaults))))))
+                           (toolkit-defaults))))))
 
 (fn (details-height real) ((state debugger-state) (maximum (real 0 *)))
   "Resolve the selected-node details height within the debugger pane."
@@ -512,8 +505,8 @@
                          (member (event-kind event) '(:move :release)))
                     (and (eq (event-kind event) :key)
                          (member (event-key event)
-                                 '(lui.key:up lui.key:down
-                                   lui.key:home lui.key:end))))
+                                 '(key-up key-down
+                                   key-home key-end))))
             (case (event-kind event)
               (:press
                (setf (debugger-state-details-grab state) (cons (event-y
@@ -527,10 +520,10 @@
                  (setf (debugger-state-details-grab state) nil)))
               (:key
                (case (event-key event)
-                 (lui.key:up (incf height (resolve-units (units 2))))
-                 (lui.key:down (decf height (resolve-units (units 2))))
-                 (lui.key:home (setf height maximum))
-                 (lui.key:end (setf height 0))
+                 (key-up (incf height (resolve-units (units 2))))
+                 (key-down (decf height (resolve-units (units 2))))
+                 (key-home (setf height maximum))
+                 (key-end (setf height 0))
                  (otherwise nil)))
               (otherwise nil))
 
@@ -559,7 +552,7 @@
                          :value
                          (/ height
                             (max 1
-                              (%lui.frame:context-viewport-height *context*)))
+                              (context-viewport-height *context*)))
                          (toolkit-defaults)))))
 
 (fn (debugger-header-height real) ((header element) (width real))
@@ -588,14 +581,14 @@
     (row (:width (grow) :gap (units 0.5f0)
           :cross-align
                  :center)
-      (lui:label "Properties" :width (grow))
-      (lui:button
+      (label "Properties" :width (grow))
+      (button
         "×"
         :id (id :close-details)
         :width (fixed (units 5))
         :font-size 14
         :accessible-name "Close details"))
-    (lui:panel (:id (id :details)
+    (panel (:id (id :details)
                 :width (grow) :height (grow)
                 :scroll-p t :padding (units 1)
                 :gap (if (context-text-mode-p
@@ -610,27 +603,27 @@
 (fn (debugger (or null element)) ((state debugger-state) (width real))
   "Declare the debugger overlay, tree, resize controls, and optional details."
   (when (activated-p (id :close-details)) (close-details state))
-  (lui:panel (:id (id :debugger) :interactive-p t
+  (panel (:id (id :debugger) :interactive-p t
               :keyboard-focus-p nil :position :absolute
-              :offset-y (%lui.frame:context-page-top *context*)
+              :offset-y (context-page-top *context*)
               :offset-x (- (context-width *context*) width)
               :width (fixed width)
-              :height (fixed (%lui.frame:context-viewport-height
+              :height (fixed (context-viewport-height
                                       *context*))
               :padding (units 1) :gap (units 0.5f0) :opacity 1
               :radius 0 :frost 0)
     (let ((header nil))
       (row (:id (id :header) :width (grow) :gap (units 0.5f0))
         (setf header *parent*)
-        (lui:label "Layout debugger" :width (grow))
-        (when (lui:button "Close" :id (id :close))
+        (label "Layout debugger" :width (grow))
+        (when (button "Close" :id (id :close))
           (setf (debugger-state-open-p state) nil)
           (request-frame)))
       (let* ((header-height
               (debugger-header-height
                header (- width (resolve-units (units 2)))))
              ;; Root/tree padding, three gaps and the divider also need room.
-             (maximum (max 0 (- (%lui.frame:context-viewport-height
+             (maximum (max 0 (- (context-viewport-height
                                  *context*) header-height
                                  (resolve-units (units 6.5f0)))))
              (height (details-height state maximum)))
@@ -641,7 +634,7 @@
           (cond (node
                  (details-divider height)
                  (debugger-property-pane node width height))
-                (t (lui:label "Select a tree row for properties."
+                (t (label "Select a tree row for properties."
                      :width (grow) :font-size
                                        14))))))))
 
@@ -652,7 +645,7 @@
   (when (and (debugger-state-open-p state) (null previous)) (request-frame))
   (when (and (debugger-state-open-p state) previous)
     (snapshot state previous)
-    (lui:with-toolkit (toolkit)
+    (with-toolkit (toolkit)
       (let* ((hover (widget-key (context-hover *context*)))
              (key (when (and (consp hover) (eq (first hover) :lui.debug)
                              (member (second hover) '(:row :collapse)))

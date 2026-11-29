@@ -1,24 +1,17 @@
-(defpackage #:lui.pdf
-  (:use #:cl #:%lui.fn #:lui.session #:lui.runtime #:lui.geometry #:lui.renderer)
-  (:export #:render-pdf #:*pdf-output*))
-
-(in-package #:lui.pdf)
+(in-package #:lui.backend)
 
 (defvar *pdf-output* #p"lui.pdf" "Destination used by the :PDF backend of lui:RUN.")
 
-(fn (pdf-renderer renderer) ((font lui.font:font))
-  "Create renderer callbacks that emit vector paths into the current PDF page."
-  (let (clip)
-    (make-renderer
-     :font font
-     :clip (lambda (box) (setf clip box))
-     :polygons
-     (lambda (contours color alpha)
+(defstruct (pdf-renderer (:include renderer) (:constructor pdf-make-pdf-renderer) (:copier pdf-copy-pdf-renderer)) (clip nil :type (or null box)))
+(defmethod renderer-clip ((renderer pdf-renderer) box)
+  (setf (pdf-renderer-clip renderer) box))
+(defmethod renderer-polygons ((renderer pdf-renderer) contours color alpha)
+
        (when (plusp (length contours))
          (pdf:with-saved-state
-             (when clip
-               (pdf:basic-rect (box-x clip) (box-y clip)
-                               (box-width clip) (box-height clip))
+             (when (pdf-renderer-clip renderer)
+               (pdf:basic-rect (box-x (pdf-renderer-clip renderer)) (box-y (pdf-renderer-clip renderer))
+                               (box-width (pdf-renderer-clip renderer)) (box-height (pdf-renderer-clip renderer)))
                (pdf:clip-path)
                (pdf:end-path-no-op))
            (let ((rgba (color-components color alpha)))
@@ -32,20 +25,22 @@
                          (aref points i) :do
                          (pdf:line-to (car point) (cdr point)))
                    (pdf:close-path)))
-           (pdf:fill-path)))))))
+           (pdf:fill-path))))
 
-(fn (render-pdf pathname) ((draw function) pathname &key ((width real) 612)
+
+(fn (render-pdf pathname) ((draw function) pathname &key ((kind symbol) *backend-kind*)
+                                                      ((width real) 612)
                                                       ((height real) 792)
                                                       ((title string) "LUI")
                                                       (background "#1f2430"))
   "Render DRAW once to PATHNAME and return the pathname. Sizes are PDF points."
   (assert (and (plusp width) (plusp height)))
   (let ((*unit* 8))
-    (let ((font (lui.font:open-font)))
+    (let ((font (font-open)))
       (unwind-protect
-           (let* ((renderer (pdf-renderer font))
-                  (context (make-session renderer)))
-             (update-session context width height draw)
+           (let* ((renderer (pdf-make-pdf-renderer :font font))
+                  (context (backend-create kind renderer)))
+             (backend-update context width height draw)
              (pdf:with-document (:title title)
                (pdf:with-page
                    (:bounds (make-array 4 :element-type 'real
@@ -58,10 +53,10 @@
                     (aref rgba 0) (aref rgba 1) (aref rgba 2)))
                  (pdf:basic-rect 0 0 width height)
                  (pdf:fill-path)
-                 (paint-session renderer context))
+                 (backend-draw context renderer))
                (pdf:write-document (pathname pathname)))
              (pathname pathname))
-        (lui.font:close-font font)))))
+        (font-close font)))))
 
 (fn (run-pdf pathname) ((draw function) &key title width height interactive)
   "Run the application once through the PDF backend using its configured output path."
@@ -69,4 +64,6 @@
   (render-pdf draw *pdf-output* :title title :width (or width 612)
               :height (or height 792)))
 
-(register-backend :pdf #'run-pdf)
+(defmethod backend-run ((name (eql :pdf)) draw &key title width height (interactive t))
+  (run-pdf draw :title title :width width :height height :interactive interactive))
+(pushnew :pdf *backend-names*)

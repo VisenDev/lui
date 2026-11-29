@@ -1,346 +1,324 @@
-(defpackage #:lui.key
-  (:use)
-  (:export #:key #:key->char #:char->key
-           #:quote #:comma #:minus #:period #:slash #:zero #:one #:two
-           #:three #:four #:five #:six #:seven #:eight #:nine #:semicolon
-           #:equal #:a #:b #:c #:d #:e #:f #:g #:h #:i #:j #:k #:l #:m #:n
-           #:o #:p #:q #:r #:s #:t #:u #:v #:w #:x #:y #:z #:left-bracket
-           #:backslash #:right-bracket #:backtick #:space #:escape #:enter
-           #:tab #:backspace #:insert #:delete #:right #:left #:down #:up
-           #:page-up #:page-down #:home #:end #:caps-lock #:scroll-lock
-           #:num-lock #:print-screen #:pause #:f1 #:f2 #:f3 #:f4 #:f5 #:f6
-           #:f7 #:f8 #:f9 #:f10 #:f11 #:f12 #:left-shift #:right-shift
-           #:left-control #:right-control #:left-alt #:right-alt
-           #:left-super #:right-super #:left-meta #:right-meta #:left-hyper
-           #:right-hyper #:kb-menu #:keypad-0 #:keypad-1 #:keypad-2
-           #:keypad-3 #:keypad-4 #:keypad-5 #:keypad-6 #:keypad-7 #:keypad-8
-           #:keypad-9 #:keypad-decimal #:keypad-divide #:keypad-multiply
-           #:keypad-subtract #:keypad-add #:keypad-enter #:keypad-equal
-           #:shift-left #:shift-right #:shift-home #:shift-end #:word-left
-           #:word-right #:shift-word-left #:shift-word-right #:select-all
-           #:copy #:paste #:kill-end #:kill-start #:kill-word
-           #:kill-word-forward #:yank #:transpose #:backward))
-(in-package #:lui.key)
+(in-package #:lui.protocols)
 
 ;; Keyboard names follow CLGFW; each constant evaluates to its own symbol.
-(cl:defconstant quote 'lui.key:quote
+(cl:defconstant key-quote 'key-quote
   "The QUOTE key.")
-(cl:defconstant comma 'lui.key:comma
+(cl:defconstant key-comma 'key-comma
   "The COMMA key.")
-(cl:defconstant minus 'lui.key:minus
+(cl:defconstant key-minus 'key-minus
   "The MINUS key.")
-(cl:defconstant period 'lui.key:period
+(cl:defconstant key-period 'key-period
   "The PERIOD key.")
-(cl:defconstant slash 'lui.key:slash
+(cl:defconstant key-slash 'key-slash
   "The SLASH key.")
-(cl:defconstant zero 'lui.key:zero
+(cl:defconstant key-zero 'key-zero
   "The ZERO key.")
-(cl:defconstant one 'lui.key:one
+(cl:defconstant key-one 'key-one
   "The ONE key.")
-(cl:defconstant two 'lui.key:two
+(cl:defconstant key-two 'key-two
   "The TWO key.")
-(cl:defconstant three 'lui.key:three
+(cl:defconstant key-three 'key-three
   "The THREE key.")
-(cl:defconstant four 'lui.key:four
+(cl:defconstant key-four 'key-four
   "The FOUR key.")
-(cl:defconstant five 'lui.key:five
+(cl:defconstant key-five 'key-five
   "The FIVE key.")
-(cl:defconstant six 'lui.key:six
+(cl:defconstant key-six 'key-six
   "The SIX key.")
-(cl:defconstant seven 'lui.key:seven
+(cl:defconstant key-seven 'key-seven
   "The SEVEN key.")
-(cl:defconstant eight 'lui.key:eight
+(cl:defconstant key-eight 'key-eight
   "The EIGHT key.")
-(cl:defconstant nine 'lui.key:nine
+(cl:defconstant key-nine 'key-nine
   "The NINE key.")
-(cl:defconstant semicolon 'lui.key:semicolon
+(cl:defconstant key-semicolon 'key-semicolon
   "The SEMICOLON key.")
-(cl:defconstant equal 'lui.key:equal
+(cl:defconstant key-equal 'key-equal
   "The EQUAL key.")
-(cl:defconstant a 'lui.key:a
+(cl:defconstant key-a 'key-a
   "The A key.")
-(cl:defconstant b 'lui.key:b
+(cl:defconstant key-b 'key-b
   "The B key.")
-(cl:defconstant c 'lui.key:c
+(cl:defconstant key-c 'key-c
   "The C key.")
-(cl:defconstant d 'lui.key:d
+(cl:defconstant key-d 'key-d
   "The D key.")
-(cl:defconstant e 'lui.key:e
+(cl:defconstant key-e 'key-e
   "The E key.")
-(cl:defconstant f 'lui.key:f
+(cl:defconstant key-f 'key-f
   "The F key.")
-(cl:defconstant g 'lui.key:g
+(cl:defconstant key-g 'key-g
   "The G key.")
-(cl:defconstant h 'lui.key:h
+(cl:defconstant key-h 'key-h
   "The H key.")
-(cl:defconstant i 'lui.key:i
+(cl:defconstant key-i 'key-i
   "The I key.")
-(cl:defconstant j 'lui.key:j
+(cl:defconstant key-j 'key-j
   "The J key.")
-(cl:defconstant k 'lui.key:k
+(cl:defconstant key-k 'key-k
   "The K key.")
-(cl:defconstant l 'lui.key:l
+(cl:defconstant key-l 'key-l
   "The L key.")
-(cl:defconstant m 'lui.key:m
+(cl:defconstant key-m 'key-m
   "The M key.")
-(cl:defconstant n 'lui.key:n
+(cl:defconstant key-n 'key-n
   "The N key.")
-(cl:defconstant o 'lui.key:o
+(cl:defconstant key-o 'key-o
   "The O key.")
-(cl:defconstant p 'lui.key:p
+(cl:defconstant key-p 'key-p
   "The P key.")
-(cl:defconstant q 'lui.key:q
+(cl:defconstant key-q 'key-q
   "The Q key.")
-(cl:defconstant r 'lui.key:r
+(cl:defconstant key-r 'key-r
   "The R key.")
-(cl:defconstant s 'lui.key:s
+(cl:defconstant key-s 'key-s
   "The S key.")
-(cl:defconstant t 'lui.key:t
+(cl:defconstant key-t 'key-t
   "The T key.")
-(cl:defconstant u 'lui.key:u
+(cl:defconstant key-u 'key-u
   "The U key.")
-(cl:defconstant v 'lui.key:v
+(cl:defconstant key-v 'key-v
   "The V key.")
-(cl:defconstant w 'lui.key:w
+(cl:defconstant key-w 'key-w
   "The W key.")
-(cl:defconstant x 'lui.key:x
+(cl:defconstant key-x 'key-x
   "The X key.")
-(cl:defconstant y 'lui.key:y
+(cl:defconstant key-y 'key-y
   "The Y key.")
-(cl:defconstant z 'lui.key:z
+(cl:defconstant key-z 'key-z
   "The Z key.")
-(cl:defconstant left-bracket 'lui.key:left-bracket
+(cl:defconstant key-left-bracket 'key-left-bracket
   "The LEFT-BRACKET key.")
-(cl:defconstant backslash 'lui.key:backslash
+(cl:defconstant key-backslash 'key-backslash
   "The BACKSLASH key.")
-(cl:defconstant right-bracket 'lui.key:right-bracket
+(cl:defconstant key-right-bracket 'key-right-bracket
   "The RIGHT-BRACKET key.")
-(cl:defconstant backtick 'lui.key:backtick
+(cl:defconstant key-backtick 'key-backtick
   "The BACKTICK key.")
-(cl:defconstant space 'lui.key:space
+(cl:defconstant key-space 'key-space
   "The SPACE key.")
-(cl:defconstant escape 'lui.key:escape
+(cl:defconstant key-escape 'key-escape
   "The ESCAPE key.")
-(cl:defconstant enter 'lui.key:enter
+(cl:defconstant key-enter 'key-enter
   "The ENTER key.")
-(cl:defconstant tab 'lui.key:tab
+(cl:defconstant key-tab 'key-tab
   "The TAB key.")
-(cl:defconstant backspace 'lui.key:backspace
+(cl:defconstant key-backspace 'key-backspace
   "The BACKSPACE key.")
-(cl:defconstant insert 'lui.key:insert
+(cl:defconstant key-insert 'key-insert
   "The INSERT key.")
-(cl:defconstant delete 'lui.key:delete
+(cl:defconstant key-delete 'key-delete
   "The DELETE key.")
-(cl:defconstant right 'lui.key:right
+(cl:defconstant key-right 'key-right
   "The RIGHT key.")
-(cl:defconstant left 'lui.key:left
+(cl:defconstant key-left 'key-left
   "The LEFT key.")
-(cl:defconstant down 'lui.key:down
+(cl:defconstant key-down 'key-down
   "The DOWN key.")
-(cl:defconstant up 'lui.key:up
+(cl:defconstant key-up 'key-up
   "The UP key.")
-(cl:defconstant page-up 'lui.key:page-up
+(cl:defconstant key-page-up 'key-page-up
   "The PAGE-UP key.")
-(cl:defconstant page-down 'lui.key:page-down
+(cl:defconstant key-page-down 'key-page-down
   "The PAGE-DOWN key.")
-(cl:defconstant home 'lui.key:home
+(cl:defconstant key-home 'key-home
   "The HOME key.")
-(cl:defconstant end 'lui.key:end
+(cl:defconstant key-end 'key-end
   "The END key.")
-(cl:defconstant caps-lock 'lui.key:caps-lock
+(cl:defconstant key-caps-lock 'key-caps-lock
   "The CAPS-LOCK key.")
-(cl:defconstant scroll-lock 'lui.key:scroll-lock
+(cl:defconstant key-scroll-lock 'key-scroll-lock
   "The SCROLL-LOCK key.")
-(cl:defconstant num-lock 'lui.key:num-lock
+(cl:defconstant key-num-lock 'key-num-lock
   "The NUM-LOCK key.")
-(cl:defconstant print-screen 'lui.key:print-screen
+(cl:defconstant key-print-screen 'key-print-screen
   "The PRINT-SCREEN key.")
-(cl:defconstant pause 'lui.key:pause
+(cl:defconstant key-pause 'key-pause
   "The PAUSE key.")
-(cl:defconstant f1 'lui.key:f1
+(cl:defconstant key-f1 'key-f1
   "The F1 key.")
-(cl:defconstant f2 'lui.key:f2
+(cl:defconstant key-f2 'key-f2
   "The F2 key.")
-(cl:defconstant f3 'lui.key:f3
+(cl:defconstant key-f3 'key-f3
   "The F3 key.")
-(cl:defconstant f4 'lui.key:f4
+(cl:defconstant key-f4 'key-f4
   "The F4 key.")
-(cl:defconstant f5 'lui.key:f5
+(cl:defconstant key-f5 'key-f5
   "The F5 key.")
-(cl:defconstant f6 'lui.key:f6
+(cl:defconstant key-f6 'key-f6
   "The F6 key.")
-(cl:defconstant f7 'lui.key:f7
+(cl:defconstant key-f7 'key-f7
   "The F7 key.")
-(cl:defconstant f8 'lui.key:f8
+(cl:defconstant key-f8 'key-f8
   "The F8 key.")
-(cl:defconstant f9 'lui.key:f9
+(cl:defconstant key-f9 'key-f9
   "The F9 key.")
-(cl:defconstant f10 'lui.key:f10
+(cl:defconstant key-f10 'key-f10
   "The F10 key.")
-(cl:defconstant f11 'lui.key:f11
+(cl:defconstant key-f11 'key-f11
   "The F11 key.")
-(cl:defconstant f12 'lui.key:f12
+(cl:defconstant key-f12 'key-f12
   "The F12 key.")
-(cl:defconstant left-shift 'lui.key:left-shift
+(cl:defconstant key-left-shift 'key-left-shift
   "The LEFT-SHIFT key.")
-(cl:defconstant right-shift 'lui.key:right-shift
+(cl:defconstant key-right-shift 'key-right-shift
   "The RIGHT-SHIFT key.")
-(cl:defconstant left-control 'lui.key:left-control
+(cl:defconstant key-left-control 'key-left-control
   "The LEFT-CONTROL key.")
-(cl:defconstant right-control 'lui.key:right-control
+(cl:defconstant key-right-control 'key-right-control
   "The RIGHT-CONTROL key.")
-(cl:defconstant left-alt 'lui.key:left-alt
+(cl:defconstant key-left-alt 'key-left-alt
   "The LEFT-ALT key.")
-(cl:defconstant right-alt 'lui.key:right-alt
+(cl:defconstant key-right-alt 'key-right-alt
   "The RIGHT-ALT key.")
-(cl:defconstant left-super 'lui.key:left-super
+(cl:defconstant key-left-super 'key-left-super
   "The LEFT-SUPER key.")
-(cl:defconstant right-super 'lui.key:right-super
+(cl:defconstant key-right-super 'key-right-super
   "The RIGHT-SUPER key.")
-(cl:defconstant left-meta 'lui.key:left-meta
+(cl:defconstant key-left-meta 'key-left-meta
   "The LEFT-META key.")
-(cl:defconstant right-meta 'lui.key:right-meta
+(cl:defconstant key-right-meta 'key-right-meta
   "The RIGHT-META key.")
-(cl:defconstant left-hyper 'lui.key:left-hyper
+(cl:defconstant key-left-hyper 'key-left-hyper
   "The LEFT-HYPER key.")
-(cl:defconstant right-hyper 'lui.key:right-hyper
+(cl:defconstant key-right-hyper 'key-right-hyper
   "The RIGHT-HYPER key.")
-(cl:defconstant kb-menu 'lui.key:kb-menu
+(cl:defconstant key-kb-menu 'key-kb-menu
   "The KB-MENU key.")
-(cl:defconstant keypad-0 'lui.key:keypad-0
+(cl:defconstant key-keypad-0 'key-keypad-0
   "The KEYPAD-0 key.")
-(cl:defconstant keypad-1 'lui.key:keypad-1
+(cl:defconstant key-keypad-1 'key-keypad-1
   "The KEYPAD-1 key.")
-(cl:defconstant keypad-2 'lui.key:keypad-2
+(cl:defconstant key-keypad-2 'key-keypad-2
   "The KEYPAD-2 key.")
-(cl:defconstant keypad-3 'lui.key:keypad-3
+(cl:defconstant key-keypad-3 'key-keypad-3
   "The KEYPAD-3 key.")
-(cl:defconstant keypad-4 'lui.key:keypad-4
+(cl:defconstant key-keypad-4 'key-keypad-4
   "The KEYPAD-4 key.")
-(cl:defconstant keypad-5 'lui.key:keypad-5
+(cl:defconstant key-keypad-5 'key-keypad-5
   "The KEYPAD-5 key.")
-(cl:defconstant keypad-6 'lui.key:keypad-6
+(cl:defconstant key-keypad-6 'key-keypad-6
   "The KEYPAD-6 key.")
-(cl:defconstant keypad-7 'lui.key:keypad-7
+(cl:defconstant key-keypad-7 'key-keypad-7
   "The KEYPAD-7 key.")
-(cl:defconstant keypad-8 'lui.key:keypad-8
+(cl:defconstant key-keypad-8 'key-keypad-8
   "The KEYPAD-8 key.")
-(cl:defconstant keypad-9 'lui.key:keypad-9
+(cl:defconstant key-keypad-9 'key-keypad-9
   "The KEYPAD-9 key.")
-(cl:defconstant keypad-decimal 'lui.key:keypad-decimal
+(cl:defconstant key-keypad-decimal 'key-keypad-decimal
   "The KEYPAD-DECIMAL key.")
-(cl:defconstant keypad-divide 'lui.key:keypad-divide
+(cl:defconstant key-keypad-divide 'key-keypad-divide
   "The KEYPAD-DIVIDE key.")
-(cl:defconstant keypad-multiply 'lui.key:keypad-multiply
+(cl:defconstant key-keypad-multiply 'key-keypad-multiply
   "The KEYPAD-MULTIPLY key.")
-(cl:defconstant keypad-subtract 'lui.key:keypad-subtract
+(cl:defconstant key-keypad-subtract 'key-keypad-subtract
   "The KEYPAD-SUBTRACT key.")
-(cl:defconstant keypad-add 'lui.key:keypad-add
+(cl:defconstant key-keypad-add 'key-keypad-add
   "The KEYPAD-ADD key.")
-(cl:defconstant keypad-enter 'lui.key:keypad-enter
+(cl:defconstant key-keypad-enter 'key-keypad-enter
   "The KEYPAD-ENTER key.")
-(cl:defconstant keypad-equal 'lui.key:keypad-equal
+(cl:defconstant key-keypad-equal 'key-keypad-equal
   "The KEYPAD-EQUAL key.")
-(cl:defconstant shift-left 'lui.key:shift-left
+(cl:defconstant key-shift-left 'key-shift-left
   "The SHIFT-LEFT key command.")
-(cl:defconstant shift-right 'lui.key:shift-right
+(cl:defconstant key-shift-right 'key-shift-right
   "The SHIFT-RIGHT key command.")
-(cl:defconstant shift-home 'lui.key:shift-home
+(cl:defconstant key-shift-home 'key-shift-home
   "The SHIFT-HOME key command.")
-(cl:defconstant shift-end 'lui.key:shift-end
+(cl:defconstant key-shift-end 'key-shift-end
   "The SHIFT-END key command.")
-(cl:defconstant word-left 'lui.key:word-left
+(cl:defconstant key-word-left 'key-word-left
   "The WORD-LEFT key command.")
-(cl:defconstant word-right 'lui.key:word-right
+(cl:defconstant key-word-right 'key-word-right
   "The WORD-RIGHT key command.")
-(cl:defconstant shift-word-left 'lui.key:shift-word-left
+(cl:defconstant key-shift-word-left 'key-shift-word-left
   "The SHIFT-WORD-LEFT key command.")
-(cl:defconstant shift-word-right 'lui.key:shift-word-right
+(cl:defconstant key-shift-word-right 'key-shift-word-right
   "The SHIFT-WORD-RIGHT key command.")
-(cl:defconstant select-all 'lui.key:select-all
+(cl:defconstant key-select-all 'key-select-all
   "The SELECT-ALL key command.")
-(cl:defconstant copy 'lui.key:copy
+(cl:defconstant key-copy 'key-copy
   "The COPY key command.")
-(cl:defconstant kill-end 'lui.key:kill-end
+(cl:defconstant key-kill-end 'key-kill-end
   "The KILL-END key command.")
-(cl:defconstant kill-start 'lui.key:kill-start
+(cl:defconstant key-kill-start 'key-kill-start
   "The KILL-START key command.")
-(cl:defconstant kill-word 'lui.key:kill-word
+(cl:defconstant key-kill-word 'key-kill-word
   "The KILL-WORD key command.")
-(cl:defconstant kill-word-forward 'lui.key:kill-word-forward
+(cl:defconstant key-kill-word-forward 'key-kill-word-forward
   "The KILL-WORD-FORWARD key command.")
-(cl:defconstant yank 'lui.key:yank
+(cl:defconstant key-yank 'key-yank
   "The YANK key command.")
-(cl:defconstant transpose 'lui.key:transpose
+(cl:defconstant key-transpose 'key-transpose
   "The TRANSPOSE key command.")
 
-(cl:defconstant backward 'lui.key:backward
+(cl:defconstant key-backward 'key-backward
   "Reverse keyboard focus traversal.")
 
-(cl:defconstant paste 'lui.key:paste
+(cl:defconstant key-paste 'key-paste
   "Paste text from the system clipboard.")
 
-(cl:deftype key ()
+(cl:deftype key-code ()
   "A keyboard key or semantic editor command, independent of the backend."
   '(cl:member
-    lui.key:quote lui.key:comma lui.key:minus lui.key:period lui.key:slash
-    lui.key:zero lui.key:one lui.key:two lui.key:three lui.key:four
-    lui.key:five lui.key:six lui.key:seven lui.key:eight lui.key:nine
-    lui.key:semicolon lui.key:equal lui.key:a lui.key:b lui.key:c lui.key:d
-    lui.key:e lui.key:f lui.key:g lui.key:h lui.key:i lui.key:j lui.key:k
-    lui.key:l lui.key:m lui.key:n lui.key:o lui.key:p lui.key:q lui.key:r
-    lui.key:s lui.key:t lui.key:u lui.key:v lui.key:w lui.key:x lui.key:y
-    lui.key:z lui.key:left-bracket lui.key:backslash lui.key:right-bracket
-    lui.key:backtick lui.key:space lui.key:escape lui.key:enter lui.key:tab
-    lui.key:backspace lui.key:insert lui.key:delete lui.key:right
-    lui.key:left lui.key:down lui.key:up lui.key:page-up lui.key:page-down
-    lui.key:home lui.key:end lui.key:caps-lock lui.key:scroll-lock
-    lui.key:num-lock lui.key:print-screen lui.key:pause lui.key:f1 lui.key:f2
-    lui.key:f3 lui.key:f4 lui.key:f5 lui.key:f6 lui.key:f7 lui.key:f8
-    lui.key:f9 lui.key:f10 lui.key:f11 lui.key:f12 lui.key:left-shift
-    lui.key:right-shift lui.key:left-control lui.key:right-control
-    lui.key:left-alt lui.key:right-alt lui.key:left-super lui.key:right-super
-    lui.key:left-meta lui.key:right-meta lui.key:left-hyper
-    lui.key:right-hyper lui.key:kb-menu lui.key:keypad-0 lui.key:keypad-1
-    lui.key:keypad-2 lui.key:keypad-3 lui.key:keypad-4 lui.key:keypad-5
-    lui.key:keypad-6 lui.key:keypad-7 lui.key:keypad-8 lui.key:keypad-9
-    lui.key:keypad-decimal lui.key:keypad-divide lui.key:keypad-multiply
-    lui.key:keypad-subtract lui.key:keypad-add lui.key:keypad-enter
-    lui.key:keypad-equal lui.key:shift-left lui.key:shift-right
-    lui.key:shift-home lui.key:shift-end lui.key:word-left lui.key:word-right
-    lui.key:shift-word-left lui.key:shift-word-right lui.key:select-all
-    lui.key:copy lui.key:paste lui.key:kill-end lui.key:kill-start
-    lui.key:kill-word lui.key:kill-word-forward lui.key:yank lui.key:transpose lui.key:backward))
+    key-quote key-comma key-minus key-period key-slash
+    key-zero key-one key-two key-three key-four
+    key-five key-six key-seven key-eight key-nine
+    key-semicolon key-equal key-a key-b key-c key-d
+    key-e key-f key-g key-h key-i key-j key-k
+    key-l key-m key-n key-o key-p key-q key-r
+    key-s key-t key-u key-v key-w key-x key-y
+    key-z key-left-bracket key-backslash key-right-bracket
+    key-backtick key-space key-escape key-enter key-tab
+    key-backspace key-insert key-delete key-right
+    key-left key-down key-up key-page-up key-page-down
+    key-home key-end key-caps-lock key-scroll-lock
+    key-num-lock key-print-screen key-pause key-f1 key-f2
+    key-f3 key-f4 key-f5 key-f6 key-f7 key-f8
+    key-f9 key-f10 key-f11 key-f12 key-left-shift
+    key-right-shift key-left-control key-right-control
+    key-left-alt key-right-alt key-left-super key-right-super
+    key-left-meta key-right-meta key-left-hyper
+    key-right-hyper key-kb-menu key-keypad-0 key-keypad-1
+    key-keypad-2 key-keypad-3 key-keypad-4 key-keypad-5
+    key-keypad-6 key-keypad-7 key-keypad-8 key-keypad-9
+    key-keypad-decimal key-keypad-divide key-keypad-multiply
+    key-keypad-subtract key-keypad-add key-keypad-enter
+    key-keypad-equal key-shift-left key-shift-right
+    key-shift-home key-shift-end key-word-left key-word-right
+    key-shift-word-left key-shift-word-right key-select-all
+    key-copy key-paste key-kill-end key-kill-start
+    key-kill-word key-kill-word-forward key-yank key-transpose key-backward))
 
 ;; US-layout character tables; text input itself remains Unicode.
 (cl:declaim (cl:type cl:simple-string *characters* *shifted-characters*)
-            (cl:type (cl:vector key) *character-keys*))
+            (cl:type (cl:vector key-code) *character-keys*))
 (cl:defparameter *characters*
   "abcdefghijklmnopqrstuvwxyz0123456789',-./;=[\\]` ")
 (cl:defparameter *shifted-characters*
   "ABCDEFGHIJKLMNOPQRSTUVWXYZ)!@#$%^&*(\"<_>?:+{|}~ ")
 (cl:defparameter *character-keys*
-  (cl:make-array 48 :element-type 'key :initial-contents
-    '(lui.key:a lui.key:b lui.key:c lui.key:d lui.key:e lui.key:f lui.key:g
-      lui.key:h lui.key:i lui.key:j lui.key:k lui.key:l lui.key:m
-      lui.key:n lui.key:o lui.key:p lui.key:q lui.key:r lui.key:s
-      lui.key:t lui.key:u lui.key:v lui.key:w lui.key:x lui.key:y
-      lui.key:z lui.key:zero lui.key:one lui.key:two lui.key:three
-      lui.key:four lui.key:five lui.key:six lui.key:seven lui.key:eight
-      lui.key:nine lui.key:quote lui.key:comma lui.key:minus
-      lui.key:period lui.key:slash lui.key:semicolon lui.key:equal
-      lui.key:left-bracket lui.key:backslash lui.key:right-bracket
-      lui.key:backtick lui.key:space)))
+  (cl:make-array 48 :element-type 'key-code :initial-contents
+    '(key-a key-b key-c key-d key-e key-f key-g
+      key-h key-i key-j key-k key-l key-m
+      key-n key-o key-p key-q key-r key-s
+      key-t key-u key-v key-w key-x key-y
+      key-z key-zero key-one key-two key-three
+      key-four key-five key-six key-seven key-eight
+      key-nine key-quote key-comma key-minus
+      key-period key-slash key-semicolon key-equal
+      key-left-bracket key-backslash key-right-bracket
+      key-backtick key-space)))
 
-(%lui.fn:fn (key->char (cl:or cl:null cl:character))
-    ((key key))
+(fn (key-to-char (cl:or cl:null cl:character))
+    ((key-code key-code))
   "Return the unshifted US-layout character for KEY, or NIL."
-  (cl:let ((index (cl:position key *character-keys*)))
+  (cl:let ((index (cl:position key-code *character-keys*)))
     (cl:cond (index (cl:char *characters* index))
-             ((cl:eq key lui.key:escape) (cl:code-char 27)))))
+             ((cl:eq key-code key-escape) (cl:code-char 27)))))
 
-(%lui.fn:fn (char->key
-             (cl:values (cl:or cl:null key) cl:&optional key key key))
+(fn (key-from-char
+             (cl:values (cl:or cl:null key-code) cl:&optional key-code key-code key-code))
     ((char cl:character))
   "Return a US-layout key and modifier, or NIL for an unmapped character.
 Ambiguous control characters also return an alternate key/modifier pair."
@@ -349,19 +327,19 @@ Ambiguous control characters also return an alternate key/modifier pair."
     (cl:cond
       (plain (cl:values (cl:aref *character-keys* plain)))
       (shifted
-       (cl:values (cl:aref *character-keys* shifted) lui.key:left-shift))
+       (cl:values (cl:aref *character-keys* shifted) key-left-shift))
       (cl:t
        (cl:case (cl:char-code char)
-         ((10 13) (cl:values lui.key:enter))
-         (9 (cl:values lui.key:tab))
-         (8 (cl:values lui.key:backspace))
-         (27 (cl:values lui.key:escape))
-         (0 (cl:values lui.key:two lui.key:left-control))
-         (28 (cl:values lui.key:backslash lui.key:left-control
-                        lui.key:four lui.key:left-control))
-         (29 (cl:values lui.key:right-bracket lui.key:left-control
-                        lui.key:five lui.key:left-control))
-         (30 (cl:values lui.key:six lui.key:left-control))
-         (31 (cl:values lui.key:minus lui.key:left-control
-                        lui.key:seven lui.key:left-control))
+         ((10 13) (cl:values key-enter))
+         (9 (cl:values key-tab))
+         (8 (cl:values key-backspace))
+         (27 (cl:values key-escape))
+         (0 (cl:values key-two key-left-control))
+         (28 (cl:values key-backslash key-left-control
+                        key-four key-left-control))
+         (29 (cl:values key-right-bracket key-left-control
+                        key-five key-left-control))
+         (30 (cl:values key-six key-left-control))
+         (31 (cl:values key-minus key-left-control
+                        key-seven key-left-control))
          (cl:otherwise cl:nil))))))

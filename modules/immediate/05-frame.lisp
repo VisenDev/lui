@@ -1,58 +1,4 @@
-(defpackage #:%lui.frame
-  (:use #:cl #:%lui.fn #:%lui.layout)
-  (:import-from #:lui.runtime
-                #:event #:make-event #:copy-event
-                #:event-kind #:event-x #:event-y #:event-id
-                #:event-value #:event-key #:event-button #:event-clicks
-                #:event-dragging-p #:event-buttons #:event-scroll-mode
-                #:event-modifiers
-                #:*event-modifiers* #:modifier-mask #:modified-character-key
-                #:clipboard-shortcut-key
-                #:event-shortcut-p)
-  (:export #:*min-fps* #:*max-fps* #:contains-p #:context-after-layout
-           #:context-ids #:context-page-height-p #:context-page-top
-           #:context-modal #:context-modal-declared-p #:context-modal-focus
-           #:context-messages #:context-message-draw #:modal-member-p
-           #:context-pointer-press #:context-popups
-           #:context-popup-input #:context-floating-path #:focus-next
-           #:context-requested-page-top #:context-viewport-height
-           #:frame-width #:frame-height #:text-mode-p #:focused-widget
-           #:focus-visible-p #:page-scroll-p #:page-scroll-position
-           #:viewport-height #:scroll-page-to #:previous-frame-box
-           #:frame-rate-limit #:set-frame-rate-limit
-           #:frame-rate-label #:frame-wait #:hit #:limit-frame-rate #:memoized
-           #:pointer-cancel-p
-           #:context #:make-context #:context-root #:context-focus
-           #:context-focus-input #:context-active #:context-measure
-           #:*context* #:*parent*
-    #:with-frame #:with-key #:widget-key #:widget-id #:focus-widget
-    #:call-with-frame #:call-with-key #:call-site-id #:context-values
-           #:event #:event-kind #:event-x #:event-y #:event-id
-           #:event-value #:event-key #:event-button #:event-clicks
-           #:event-dragging-p #:event-buttons #:event-scroll-mode
-           #:context-events #:context-pressed-keys #:events-for
-           #:container-options #:previous-box
-           #:context-state #:context-width #:context-height #:emit
-           #:activated-p #:activated-ids #:record-activation
-           #:make-event #:begin-frame #:end-frame #:context-hover #:hovered-p
-           #:context-previous-root #:context-activated
-           #:context-focus-visible-p #:frame-time #:request-frame
-           #:context-next-frame #:context-time #:parent-scroll-position
-           #:scroll-position #:scroll-to
-           #:pending-input-context #:context-overlay #:context-overlay-state
-           #:context-tabs-handled-p #:context-text-mode-p
-           #:context-copy #:context-paste #:context-posted-events
-           #:*context-menu-input* #:context-default-menu
-           #:cancel-pointer-capture
-           #:context-menu-p #:context-popup-draw #:*context-menu-p*
-           #:context-input-handler #:context-selection
-           #:*event-modifiers* #:modifier-mask #:modified-character-key
-           #:clipboard-shortcut-key
-           #:event-modifiers
-           #:event-shortcut-p #:*on-close* #:context-on-close
-           #:context-close-requested-p #:request-close #:accept-close-p))
-
-(in-package #:%lui.frame)
+(in-package #:lui)
 
 (defvar *on-close* nil)
 
@@ -82,7 +28,10 @@
   (frames 0 :type integer)
   (start nil :type (or null real)))
 
-(defstruct context
+(defstruct (context (:include backend
+                         (min-fps *min-fps*)
+                         (max-fps *max-fps*)
+                         (on-close *on-close*)))
   "Per-window frame state: completed tree, focus, events, editing, and scrolling.
 The backend supplies measurement, clipboard, and optional input callbacks.
 PASTE receives a one-argument text receiver and may complete asynchronously.
@@ -104,8 +53,6 @@ the current input event, or next frame when posted outside input routing."
   (after-layout nil :type list)
   (tabs-handled-p nil :type boolean)
   (previous-root nil :type (or null element))
-  (width 0 :type real)
-  (height 0 :type real)
   (viewport-height 0 :type real)
   page-height-p (page-top 0 :type real) requested-page-top
   (copy nil :type (or null function))
@@ -113,18 +60,12 @@ the current input event, or next frame when posted outside input routing."
   (posted-events nil :type list)
   (menu-p *context-menu-p* :type boolean)
   (default-menu nil :type (or null function))
-  (on-close *on-close* :type (or null function))
-  (close-requested-p nil :type boolean)
   (popup-draw nil :type (or null function))
   (input-handler nil :type (or null function))
   selection
   focus-input
   last-click
-  (min-fps *min-fps* :type real)
-  (max-fps *max-fps* :type (or null real))
   (statistics (make-frame-statistics) :type frame-statistics)
-  (time 0 :type real)
-  (next-frame nil :type (or null real))
   (focus nil :type object-id)
   (focus-visible-p nil :type boolean)
   (hover nil :type object-id)
@@ -132,7 +73,7 @@ the current input event, or next frame when posted outside input routing."
   (values (make-hash-table :test 'equal) :type hash-table)
   (state (make-hash-table :test 'equal) :type hash-table)
   (regions (make-hash-table :test 'equal) :type hash-table)
-  (pressed-keys #() :type (vector lui.key:key))
+  (pressed-keys #() :type (vector key-code))
   (events (make-hash-table :test 'equal) :type hash-table)
   (scroll (make-hash-table :test 'equal) :type hash-table)
   (scroll-motion nil :type (or null scroll-motion))
@@ -149,22 +90,17 @@ the current input event, or next frame when posted outside input routing."
 (defvar *context*)
 
 (fn (request-close (values)) ()
-  "Request closing the current window at the next backend frame boundary.
-The RUN :ON-CLOSE callback may veto this request. Call from DRAW or ON-CLOSE;
-this is not a cross-thread dispatch API."
-  (setf (context-close-requested-p *context*) t)
-  (request-frame)
+  "Queue a guarded close request for the current window."
+  (backend-request-close *context*)
   (values))
 
-(fn (accept-close-p boolean)
-    ((context context) &optional ((native-request boolean) nil))
-  "Consume a pending close request, consulting the window's application guard."
-  (when (or native-request (context-close-requested-p context))
-    (setf (context-close-requested-p context) nil)
-    (let ((*context* context))
-      (request-frame)
-      (or (null (context-on-close context))
-          (not (null (funcall (context-on-close context))))))))
+(fn (accept-close-p boolean) ((context context) &optional ((requested boolean) nil))
+  "Consult the shared backend close policy with the UI context active."
+  (backend-close-p context requested))
+
+(defmethod backend-close-p :around ((context context) &optional requested)
+  (declare (ignore requested))
+  (let ((*context* context)) (call-next-method)))
 (setf (documentation '*context* 'variable)
       "Dynamically bound context for the drawing function currently building a frame.")
 
@@ -199,7 +135,7 @@ this is not a cross-thread dispatch API."
          (id (list :lui-widget-id site *key-scope* key
                    (parent-identity-scope))))
     (when (gethash id (context-ids *context*))
-      (error '%lui.conditions:configuration-error
+      (error 'configuration-error
              :operation :declare-widget :setting :id :value key
              :format-control
              (if (eq key site)
@@ -257,7 +193,7 @@ this is not a cross-thread dispatch API."
             (setf local-found id))))
       table)
     (when (if local-found local-ambiguous ambiguous)
-      (error '%lui.conditions:configuration-error
+      (error 'configuration-error
         :operation :widget-id :setting :id :value key
         :format-control "Ambiguous widget key ~S; use a resolved ID."
         :format-arguments (list key)))
@@ -341,7 +277,7 @@ use the third value returned by a widget instead. IDs are local to CONTEXT."
 
 (fn (layout-clock real) ()
   "High-resolution elapsed-time clock in milliseconds."
-  #+jscl ((jscl/ffi:oget (jscl::%js-vref "performance") "now"))
+  #+jscl ((lui.backend:ecl-oget (jscl::%js-vref "performance") "now"))
   #-jscl (* 1000 (/ (get-internal-real-time)
                     internal-time-units-per-second)))
 
@@ -387,42 +323,26 @@ use the third value returned by a widget instead. IDs are local to CONTEXT."
 Wayland also disables EGL swap pacing; the display system may still throttle.
 Browsers remain subject to their animation-frame scheduling."
   (when (and maximum (< maximum (context-min-fps *context*)))
-    (error '%lui.conditions:configuration-error
+    (error 'configuration-error
            :setting :max-fps :value maximum :operation :set-frame-rate-limit
            :format-control "The active FPS limit must be at least MIN-FPS."))
   (setf (context-max-fps *context*) maximum)
   (values))
 
-(fn (frame-wait real)
-    ((context context) &optional ((urgent (or boolean list)) nil)
-     ((now real) (/ (get-internal-real-time) internal-time-units-per-second)))
-  "Return seconds until the next allowed frame, honoring idle and active limits."
-  (let* ((start (context-time context))
-         (maximum (context-max-fps context))
-         (first (+ start (if maximum (/ 1 maximum) 0)))
-         (idle (+ start (/ 1 (context-min-fps context))))
-         (due (min idle (or (context-next-frame context) idle))))
-    (max 0 (- (if urgent first (max first due)) now))))
+(fn (frame-wait real) ((context context) &optional ((urgent (or boolean list)) nil)
+                      ((now real) (/ (get-internal-real-time) internal-time-units-per-second)))
+  "Return the shared backend frame deadline."
+  (backend-wait context urgent now))
 
 #-jscl
 (fn (limit-frame-rate (values)) ((context context))
-  (let ((remaining (frame-wait context t)))
-    (when (plusp remaining) (sleep remaining)))
+  "Wait until the shared active frame deadline."
+  (backend-limit-rate context)
   (values))
 
 (fn (request-frame real) (&optional ((delay real) 0))
   "Request another frame after DELAY seconds; earliest request wins."
-  (assert (>= delay 0))
-  ;; Some implementations return epoch-sized clocks. Single-float addition
-  ;; would discard sub-minute delays there, so compute deadlines in doubles.
-  (let ((deadline #+jscl (+ (frame-time) delay)
-                  #-jscl (+ (coerce (frame-time) 'double-float)
-                            (coerce delay 'double-float))))
-    (setf (context-next-frame *context*)
-          (if (context-next-frame *context*)
-              (min deadline (context-next-frame *context*))
-              ;; else
-              deadline))))
+  (backend-request-frame *context* delay))
 
 (fn (contains-p boolean) ((bounds box) (x real) (y real))
   "Test whether X/Y lies inside BOUNDS, excluding its right and bottom edges."
@@ -460,11 +380,11 @@ Browsers remain subject to their animation-frame scheduling."
     (cond
       ((null modal) nil)
       ((and (eq (event-kind event) :key) (eq (event-key event)
-                                             lui.key:escape))
+                                             key-escape))
        (push event (gethash (element-id modal) (context-events context)))
        t)
       ((eq (event-kind event) :tab)
-       (focus-next context (eq (event-key event) lui.key:backward))
+       (focus-next context (eq (event-key event) key-backward))
        (setf (context-focus-visible-p context) t)
        t)
       (t
@@ -533,7 +453,7 @@ Native key translators use this to interpret a key after a batched click or Tab.
               :for event := (elt events event-index) :do
               (case (event-kind event)
                 (:tab (focus-next
-                       predicted (eq (event-key event) lui.key:backward)))
+                       predicted (eq (event-key event) key-backward)))
                 (:press
                  (let* ((id (hit predicted (event-x event) (event-y event)))
                         (node (gethash id (context-ids predicted))))
@@ -685,7 +605,7 @@ ID types are unrestricted and may differ between vector elements."
   "Notify the captured widget before abandoning its active pointer gesture."
   (when (context-active context)
     (let ((id (context-active context)))
-      (push (make-event :kind :cancel :id id :buttons 0)
+      (push (event-make :kind :cancel :id id :buttons 0)
             (gethash id (context-events context))))
     (setf (context-active context) nil
           (context-last-click context) nil
@@ -731,7 +651,7 @@ ID types are unrestricted and may differ between vector elements."
        (setf (context-active context) nil)))
     (:tab
      (setf (context-focus-visible-p context) t)
-     (focus-next context (eq (event-key event) lui.key:backward)))
+     (focus-next context (eq (event-key event) key-backward)))
     (:key (setf (context-focus-visible-p context) t))
     (:activate
      (let ((id (or (event-id event) (context-focus context))))
@@ -743,7 +663,7 @@ ID types are unrestricted and may differ between vector elements."
                                                                    boolean))
   "Route EVENT against completed geometry and enqueue it for its owning widget."
   (when (event-id event)
-    (setf event (copy-event event)
+    (setf event (event-copy event)
       (event-id event) (widget-id (event-id event) context)))
   ;; Open popups may consume navigation before normal focus and activation.
   (when (and (context-popup-input context)
@@ -855,7 +775,7 @@ clock, redraw deadline, declarations, and per-frame activation state."
   (clrhash (context-events context))
   ;; Preserve key identity independently of routing and event consumption.
   (setf (context-pressed-keys context)
-        (map '(vector lui.key:key) #'event-key
+        (map '(vector key-code) #'event-key
              (remove-if-not
               (lambda (event)
                 (and (member (event-kind event) '(:key :activate))
@@ -893,7 +813,7 @@ Return NODE. Interactive and scrolling nodes require unique, non-NIL IDs."
   (when (element-interactive-p node) (assert (element-id node)))
   (when (element-id node)
     (when (gethash (element-id node) (context-ids *context*))
-      (error '%lui.conditions:configuration-error
+      (error 'configuration-error
         :operation :declare-widget :setting :id
         :value (widget-key (element-id node))
         :format-control "Duplicate widget ID in the same container: ~S."

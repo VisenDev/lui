@@ -1,11 +1,6 @@
 (defpackage #:%lui.tests.daw
   (:use #:cl)
-  (:import-from #:%lui.example.daw-model
-    #:make-song #:make-track #:demo-song #:song-tracks #:song-tempo
-    #:track-notes #:track-muted-p #:track-solo-p #:track-volume #:audible-p
-    #:note-pitch #:note-start #:note-duration #:note-velocity
-    #:add-note #:note-at #:make-recorder #:midi-event #:finish-recording
-    #:render-wav #:save-song #:load-song)
+  (:import-from #:%lui.example.daw-model #:make-song #:make-track #:demo-song #:song-tracks #:song-tempo #:track-notes #:track-muted-p #:track-solo-p #:track-volume #:audible-p #:note-pitch #:note-start #:note-duration #:note-velocity #:add-note #:note-at #:make-recorder #:midi-event #:finish-recording #:render-wav #:save-song #:load-song)
   (:export #:run-tests #:test-native-midi #:make-editor-session #:editor-song #:read-pcm))
 (in-package #:%lui.tests.daw)
 
@@ -82,11 +77,11 @@
 (defun find-key (context key)
   "Find a public declared widget key for real activation routing."
   (let ((found nil))
-    (%lui.layout:walk-elements
-     (%lui.frame:context-root context)
+    (lui:walk-elements
+     (lui:context-root context)
      (lambda (node)
-       (when (equal key (lui:widget-key (%lui.layout:element-id node)))
-         (setf found (%lui.layout:element-id node)))))
+       (when (equal key (lui:widget-key (lui:element-id node)))
+         (setf found (lui:element-id node)))))
     (assert found)
     found))
 
@@ -98,7 +93,7 @@
                (lui:with-frame (context 110 65 :events events)
                  (%lui.example.daw-demo:draw session)))
              (activate (key)
-               (frame (list (%lui.frame:make-event
+               (frame (list (lui.protocols:event-make
                              :kind :activate :id (find-key context key))))
                (frame)))
       (frame)
@@ -120,8 +115,8 @@
   "A failed final read must release MIDI and preserve Save/Discard/Cancel."
   (let* ((session (make-editor-session))
          (context (%lui.tests.support:make-test-context))
-         (%lui.frame:*context* context))
-    (setf (%lui.frame:context-on-close context)
+         (lui:*context* context))
+    (setf (lui:context-on-close context)
           (lambda () (%lui.example.daw-demo:request-session-close session)))
     (unwind-protect
          (progn
@@ -130,7 +125,7 @@
                      79 3 1/2)
            (%lui.example.daw-demo:start-recording session)
            (cffi:foreign-funcall "lui_test_fail_read" :void)
-           (assert (not (%lui.frame:accept-close-p context t)))
+           (assert (not (lui:accept-close-p context t)))
            (assert (eq :close (%lui.example.daw-state:session-pending session)))
            (assert (%lui.example.daw-state:session-dirty-p session))
            (assert (null (%lui.example.daw-demo:session-midi session)))
@@ -140,14 +135,14 @@
                            (%lui.example.daw-demo:session-status session)))
            (lui:with-frame (context 110 65)
              (%lui.example.daw-demo:draw session))
-           (assert (%lui.frame:context-modal context))
+           (assert (lui:context-modal context))
            (%lui.example.daw-demo:resolve-close session :cancel)
            (assert (%lui.example.daw-state:session-dirty-p session))
-           (assert (not (%lui.frame:accept-close-p context t)))
+           (assert (not (lui:accept-close-p context t)))
            (setf (%lui.example.daw-demo:session-path session)
                  "build/daw-midi-close-test")
            (%lui.example.daw-demo:resolve-close session :confirm)
-           (assert (%lui.frame:accept-close-p context))
+           (assert (lui:accept-close-p context))
            (let ((loaded (load-song "build/daw-midi-close-test.lisp")))
              (assert (= 1/2 (note-duration
                              (note-at (aref (song-tracks loaded) 0) 79 3))))))

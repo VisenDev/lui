@@ -16,15 +16,15 @@
                             :while (and c (not (find c " ()"))
                                         (not (find c '(#\Newline #\Tab))))
                             :do (write-char (read-char stream) out)))))
-          `(%lui.ecl-emscripten:global ,path)))))
+          `(lui.backend:ecl-global ,path)))))
 
 (defun normalize (form)
   (cond ((atom form) form)
         ((eq (car form) 'quote) form)
         ((and (consp (car form))
               (member (caar form)
-                      '(%lui.ecl-emscripten:oget %lui.ecl-emscripten:global)))
-         `(%lui.ecl-emscripten:invoke ,(normalize (car form))
+                      '(lui.backend:ecl-oget lui.backend:ecl-global)))
+         `(lui.backend:ecl-invoke ,(normalize (car form))
                              ,@(mapcar #'normalize (cdr form))))
         (t (mapcar #'normalize form))))
 

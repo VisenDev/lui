@@ -1,6 +1,6 @@
 (load "scripts/setup.lisp")
 (asdf:load-system "lui/pdf")
-(asdf:load-system "lui/immediate")
+(asdf:load-system "lui/graphics")
 
 (defpackage #:%lui.pdf-demo
   (:use #:cl)
@@ -60,7 +60,7 @@
 
 (defun main (&optional (pathname #p"build/pdf-demo.pdf"))
   (ensure-directories-exist pathname)
-  (lui.pdf:render-pdf #'make-document pathname
+  (lui.backend:render-pdf #'make-document pathname :kind :immediate
                       :title "Fieldnotes weekly project brief"
                       :width 612 :height 792 :background "#f4f7fb"))
 

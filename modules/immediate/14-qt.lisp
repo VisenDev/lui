@@ -1,11 +1,4 @@
-(defpackage #:lui.qt
-  (:use #:cl)
-  (:import-from #:lui.toolkit #:define-toolkit)
-  (:export #:label #:button #:checkbox #:radio #:slider #:text-field #:panel
-           #:tab
-           #:canvas #:gauge #:list-item #:cell #:*qt-defaults*))
-
-(in-package #:lui.qt)
+(in-package #:lui)
 
 (defvar *qt-defaults*
   '(:panel-options (:padding 2)
@@ -14,6 +7,6 @@
   "Qt Fusion-inspired neutral controls with fine raised edges and blue focus.
 Bind this plist to customize the surface, ink, and selection colors.")
 
-(define-toolkit :qt *qt-defaults* panel
-                label button tab checkbox radio slider text-field cell
-                list-item gauge canvas)
+(define-toolkit :qt *qt-defaults* qt-panel
+                qt-label qt-button qt-tab qt-checkbox qt-radio qt-slider qt-text-field qt-cell
+                qt-list-item qt-gauge qt-canvas)

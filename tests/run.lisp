@@ -5,7 +5,8 @@
 
 ;; Source-loading runner for implementations without a configured ASDF registry.
 
-(dolist (file '("modules/protocols/01-fn.lisp"
+(dolist (file '("modules/protocols/package.lisp"
+    "modules/protocols/01-fn.lisp"
                 "modules/protocols/02-conditions.lisp"
                 "modules/protocols/02-key.lisp"
                 "modules/protocols/03-text.lisp"
@@ -14,7 +15,8 @@
     "modules/protocols/06-session.lisp"
     "modules/protocols/07-font.lisp"
     "modules/protocols/08-renderer.lisp"
-                "modules/immediate/04-layout.lisp"
+                "modules/immediate/package.lisp"
+    "modules/immediate/04-layout.lisp"
                 "modules/immediate/05-frame.lisp"
                 "modules/immediate/06-widgets.lisp"
                 "modules/immediate/07-palette.lisp"
@@ -64,6 +66,7 @@
 (load "tests/seven-cells.lisp")
 (%lui.tests.seven.cells:run-tests)
 
+(load "modules/retained/package.lisp")
 (load "modules/retained/17-retained.lisp")
 (load "tests/retained.lisp")
 (%lui.tests.retained:run-tests)

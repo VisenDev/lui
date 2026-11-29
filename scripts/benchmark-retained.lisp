@@ -20,7 +20,7 @@
 (defstruct fixture
   (kind :labels :type keyword)
   (mode :immediate :type keyword)
-  (context (%lui.tests.support:make-test-context) :type %lui.frame:context)
+  (context (%lui.tests.support:make-test-context) :type lui:context)
   (texts (make-array 0 :element-type 'string) :type (vector string))
   (leaves (make-array 0 :element-type 'lui.retained:node)
           :type (vector lui.retained:node))
@@ -121,7 +121,7 @@
           (setf (aref (fixture-texts fixture) slot) text)
           (setf (lui.retained:label-text
                  (aref (fixture-leaves fixture) slot)) text))))
-  (let ((lui:*unit* 1))
+  (let ((lui.protocols:*unit* 1))
     (lui:with-frame ((fixture-context fixture) *width* *height*)
       (lui:with-toolkit (:qt)
         (lui:with-palette (:default)
@@ -132,22 +132,22 @@
 
 (defun box-data (box)
   "Collect geometry for untimed parity checks."
-  (list (%lui.layout:box-x box) (%lui.layout:box-y box)
-        (%lui.layout:box-width box) (%lui.layout:box-height box)))
+  (list (lui.protocols:box-x box) (lui.protocols:box-y box)
+        (lui.protocols:box-width box) (lui.protocols:box-height box)))
 
 (defun snapshot (fixture)
   "Compare all solved content and clips, excluding opaque identity shapes."
   (let ((result nil))
-    (%lui.layout:walk-elements
-     (%lui.frame:context-root (fixture-context fixture))
+    (lui:walk-elements
+     (lui:context-root (fixture-context fixture))
      (lambda (element)
-       (let ((widget (%lui.layout:element-content element)))
-         (push (list (box-data (%lui.layout:element-box element))
-                     (box-data (%lui.layout:element-clip element))
-                     (when (%lui.widgets:widget-p widget)
-                       (list (%lui.widgets:widget-kind widget)
-                             (%lui.widgets:widget-text widget)
-                             (%lui.widgets:widget-value widget)))) result))))
+       (let ((widget (lui:element-content element)))
+         (push (list (box-data (lui:element-box element))
+                     (box-data (lui:element-clip element))
+                     (when (lui:widget-p widget)
+                       (list (lui:widget-kind widget)
+                             (lui:widget-text widget)
+                             (lui:widget-value widget)))) result))))
     (nreverse result)))
 
 (defconstant +timer-hz+

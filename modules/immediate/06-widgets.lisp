@@ -1,28 +1,4 @@
-(defpackage #:%lui.widgets
-  (:use #:cl #:%lui.fn #:%lui.layout #:%lui.frame)
-  (:import-from #:lui.runtime #:horizontal-selection-key #:readline-key)
-  (:export #:*base-palette* #:muted-ink #:palette-color
-           #:widget-center-text-p #:widget-icon
-           #:widget #:widget-p #:widget-kind #:widget-style #:widget-text
-           #:widget-color #:widget-palette #:widget-foreground
-           #:widget-background #:widget-radius
-           #:widget-frost #:widget-terminal-border
-           #:widget-terminal-text #:declare-panel #:declare-widget
-           #:value-widget
-           #:scrollbar-thumb #:make-widget
-           #:widget-display-value #:widget-password-p
-           #:widget-value #:widget-minimum #:widget-maximum #:widget-step
-           #:widget-font-size #:widget-font-family #:widget-font-weight
-           #:widget-opacity #:widget-accent
-           #:widget-disabled-p #:widget-orientation #:widget-accessible-name
-           #:widget-popup-kind #:widget-expanded-p
-           #:widget-painter
-           #:edit-state #:edit-state-cursor
-           #:edit-state-anchor #:make-edit-state #:edit-text #:readline-key
-           #:horizontal-selection-key
-           #:text-field-focused-p #:activation-focused-p #:cursor-at))
-
-(in-package #:%lui.widgets)
+(in-package #:lui)
 
 (fn (muted-ink string) ((foreground string) (background string))
   "Soften a foreground color against its surface for secondary text."
@@ -157,8 +133,8 @@ An optional terminal-label callback overrides the standard kind-based label."
 (fn (tab-arrow-p boolean) ((event event))
   "Recognize directional keyboard input used to navigate a tab group."
   (and (eq (event-kind event) :key)
-       (not (null (member (event-key event) '(lui.key:left lui.key:right
-                                              lui.key:home lui.key:end))))))
+       (not (null (member (event-key event) '(key-left key-right
+                                              key-home key-end))))))
 
 (fn (interactive-tab-p boolean) ((node element))
   "Recognize enabled tabs that participate in their parent's keyboard group."
@@ -172,10 +148,10 @@ An optional terminal-label callback overrides the standard kind-based label."
                               :key #'element-id :test #'equal) 0))
          (count (length tabs))
          (next (ecase (event-key event)
-                 (lui.key:home 0)
-                 (lui.key:end (1- count))
-                 (lui.key:left (mod (1- index) count))
-                 (lui.key:right (mod (1+ index) count))))
+                 (key-home 0)
+                 (key-end (1- count))
+                 (key-left (mod (1- index) count))
+                 (key-right (mod (1+ index) count))))
          (target (element-id (aref tabs next))))
     ;; A batch of arrows leaves only its final destination activated.
     (loop :for node :across tabs
@@ -248,7 +224,7 @@ Most applications should use the public LUI controls."
 
   ;; Capture the resolved presentation and the context's text measurer.
   (let ((measure (or (context-measure *context*)
-                     (error '%lui.conditions:configuration-error
+                     (error 'configuration-error
                             :setting :text-measurer :value nil
                             :operation :declare-widget
                             :format-control "A backend text measurer is required.")))
@@ -308,7 +284,7 @@ Most applications should use the public LUI controls."
   "Find the focused widget in the previous completed layout, or return NIL."
   (when (context-root context)
     (let ((node (gethash (context-focus context)
-                         (%lui.frame:context-ids context))))
+                         (context-ids context))))
       (when node (element-content node)))))
 
 (fn (text-field-focused-p boolean) ((context context))
@@ -351,7 +327,7 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
         (lambda (node)
           (let ((widget (element-content node)))
             (when (and (widget-p widget)
-                       (%lui.frame:contains-p (element-clip node) x y))
+                       (contains-p (element-clip node) x y))
               ;; Later nodes are painted above earlier nodes.
               (setf cursor (widget-cursor widget)))))))
     cursor))
@@ -409,9 +385,9 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
     (let ((killed (subseq text start end)))
       (setf (edit-state-kill state)
             (if (member (edit-state-last-command state)
-                        '(lui.key:kill-end lui.key:kill-start
-                          lui.key:kill-word
-                          lui.key:kill-word-forward))
+                        '(key-kill-end key-kill-start
+                          key-kill-word
+                          key-kill-word-forward))
                 (if backward
                     (concatenate 'string killed (edit-state-kill state))
                     ;; else
@@ -438,67 +414,67 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
   (values))
 
 (fn (editor-motion-p boolean)
-    ((text string) (state edit-state) (key lui.key:key)
+    ((text string) (state edit-state) (key key-code)
      (start integer) (end integer))
   "Apply a caret-motion KEY and report whether it was handled."
   (let ((cursor (edit-state-cursor state)))
     (flet ((move-to (position &optional extend)
              (move-editor-cursor text state position extend)))
       (case key
-        (lui.key:left (move-to (if (< start end) start (1- cursor))))
-        (lui.key:right (move-to (if (< start end) end (1+ cursor))))
-        (lui.key:shift-left (move-to (1- cursor) t))
-        (lui.key:shift-right (move-to (1+ cursor) t))
-        (lui.key:home (move-to (line-start text cursor)))
-        (lui.key:end (move-to (line-end text cursor)))
-        (lui.key:shift-home (move-to (line-start text cursor) t))
-        (lui.key:shift-end (move-to (line-end text cursor) t))
-        (lui.key:up (move-editor-line text state -1))
-        (lui.key:down (move-editor-line text state 1))
-        ((lui.key:word-left lui.key:shift-word-left)
+        (key-left (move-to (if (< start end) start (1- cursor))))
+        (key-right (move-to (if (< start end) end (1+ cursor))))
+        (key-shift-left (move-to (1- cursor) t))
+        (key-shift-right (move-to (1+ cursor) t))
+        (key-home (move-to (line-start text cursor)))
+        (key-end (move-to (line-end text cursor)))
+        (key-shift-home (move-to (line-start text cursor) t))
+        (key-shift-end (move-to (line-end text cursor) t))
+        (key-up (move-editor-line text state -1))
+        (key-down (move-editor-line text state 1))
+        ((key-word-left key-shift-word-left)
          (move-to (word-position text cursor -1)
-                  (eq key lui.key:shift-word-left)))
-        ((lui.key:word-right lui.key:shift-word-right)
+                  (eq key key-shift-word-left)))
+        ((key-word-right key-shift-word-right)
          (move-to (word-position text cursor 1)
-                  (eq key lui.key:shift-word-right)))
-        (lui.key:select-all
+                  (eq key key-shift-word-right)))
+        (key-select-all
          (setf (edit-state-anchor state) 0
                (edit-state-cursor state) (length text)))
         (otherwise (return-from editor-motion-p nil)))))
   t)
 
 (fn (edit-text-key string)
-    ((text string) (state edit-state) (key lui.key:key)
+    ((text string) (state edit-state) (key key-code)
      (start integer) (end integer))
   "Apply a text-editing KEY, preserving kill accumulation and caret movement."
   (when (editor-motion-p text state key start end)
     (return-from edit-text-key text))
   (let ((cursor (edit-state-cursor state)))
     (case key
-      (lui.key:backspace
+      (key-backspace
        (when (= start end) (setf start (max 0 (1- cursor))))
        (setf text (replace-editor-selection text state start end "")))
-      (lui.key:delete
+      (key-delete
        (when (= start end) (setf end (min (length text) (1+ cursor))))
        (setf text (replace-editor-selection text state start end "")))
-      (lui.key:kill-end
+      (key-kill-end
        (when (= start end)
          (setf end (line-end text cursor))
          (when (and (< end (length text)) (= cursor end)) (incf end)))
        (setf text (kill-editor-selection text state start end nil)))
-      (lui.key:kill-start
+      (key-kill-start
        (when (= start end) (setf start (line-start text cursor)))
        (setf text (kill-editor-selection text state start end t)))
-      (lui.key:kill-word
+      (key-kill-word
        (when (= start end) (setf start (word-position text cursor -1 t)))
        (setf text (kill-editor-selection text state start end t)))
-      (lui.key:kill-word-forward
+      (key-kill-word-forward
        (when (= start end) (setf end (word-position text cursor 1)))
        (setf text (kill-editor-selection text state start end nil)))
-      (lui.key:yank
+      (key-yank
        (setf text (replace-editor-selection
                    text state start end (edit-state-kill state))))
-      (lui.key:transpose
+      (key-transpose
        (when (and (plusp cursor) (> (length text) 1))
          (let ((right (min cursor (1- (length text)))))
            (setf text (copy-seq text))
@@ -561,10 +537,10 @@ Events include semantic Readline keys, text insertion, and replacement changes."
                               (box-width box)))))))
             (:key
              (case (event-key event)
-               ((lui.key:right lui.key:up) (incf value step) (setf edited t))
-               ((lui.key:left lui.key:down) (decf value step) (setf edited t))
-               (lui.key:home (setf value minimum edited t))
-               (lui.key:end (setf value maximum edited t))
+               ((key-right key-up) (incf value step) (setf edited t))
+               ((key-left key-down) (decf value step) (setf edited t))
+               (key-home (setf value minimum edited t))
+               (key-end (setf value maximum edited t))
                (otherwise nil)))
             (otherwise nil)))
     (max minimum
@@ -637,21 +613,21 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
          (height (min (box-height track)
                       (max (* 2 (box-width track))
                            (* (box-height track) (/ viewport extent))))))
-    (make-box :x (box-x track) :width (box-width track) :height height
+    (box-make :x (box-x track) :width (box-width track) :height height
               :y (+ (box-y track)
                     (* (- (box-height track) height)
                        (/ offset (max 1 (- extent viewport))))))))
 
 (fn (scrollbar-key-offset (or null real))
-    ((key lui.key:key) (offset real) (page real) (limit real))
+    ((key key-code) (offset real) (page real) (limit real))
   "Return the offset requested by a scrollbar key, or NIL if unhandled."
   (case key
-    ((lui.key:up lui.key:left) (- offset (max 1 (/ page 10))))
-    ((lui.key:down lui.key:right) (+ offset (max 1 (/ page 10))))
-    (lui.key:page-up (- offset page))
-    (lui.key:page-down (+ offset page))
-    (lui.key:home 0)
-    (lui.key:end limit)
+    ((key-up key-left) (- offset (max 1 (/ page 10))))
+    ((key-down key-right) (+ offset (max 1 (/ page 10))))
+    (key-page-up (- offset page))
+    (key-page-down (+ offset page))
+    (key-home 0)
+    (key-end limit)
     (otherwise nil)))
 
 (fn (scrollbar-input t) ((id object-id) (owner object-id))
@@ -715,7 +691,7 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
            (width (scroll-gutter owner))
            (height (max 0 (- (box-height bounds) (* 2 padding))))
            (widget (element-content owner))
-           (box (make-box :x (- (box-right bounds)
+           (box (box-make :x (- (box-right bounds)
                                 padding width)
                           :y (+ (box-y bounds) padding)
                           :width width :height height))
@@ -774,5 +750,5 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
         (let ((id (list :lui.scrollbar (element-id node))))
           (scrollbar-input id (element-id node))
           (push (lambda () (decorate-scrollbar node id))
-                (%lui.frame:context-after-layout *context*))))
+                (context-after-layout *context*))))
       (emit node))))

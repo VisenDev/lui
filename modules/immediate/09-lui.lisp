@@ -1,91 +1,3 @@
-(defpackage #:lui
-  (:use #:cl #:%lui.fn #:%lui.widgets #:%lui.frame)
-  (:import-from #:lui.runtime
-                #:*backend* #:%*default-backend-function* #:register-backend
-                #:available-backends)
-  (:import-from #:lui.palette
-                #:palette #:palette-p #:make-palette #:available-palettes
-                #:call-with-palette #:with-palette #:+palette-default+
-                #:+palette-light+ #:+palette-dark+ #:+palette-ocean+
-                #:+palette-forest+)
-  (:import-from #:lui.toolkit
-                #:register-toolkit #:toolkit-defaults #:define-toolkit
-                #:current-toolkit #:call-with-toolkit #:with-toolkit
-                #:control #:%*toolkit* #:%*toolkit-definition* #:%find-toolkit
-                #:%override #:%without-option)
-  (:import-from #:%lui.conditions
-                #:lui-error #:configuration-error #:backend-error #:font-error
-                #:frame-state-error #:error-operation #:error-setting
-                #:error-value
-                #:error-backend #:error-font-request)
-  (:import-from #:%lui.layout
-                #:units #:units-p #:units-count #:resolve-units #:*unit*
-                #:position-mode
-                #:object-id #:point #:contour #:contours #:sizing #:fit #:grow
-                #:fixed #:percent #:box
-                #:make-box #:box-x #:box-y #:box-width #:box-height
-                #:element-box
-                #:element-content)
-  (:import-from #:%lui.frame
-                #:frame-rate-limit #:set-frame-rate-limit
-           #:frame-rate-label #:frame-width #:frame-height #:text-mode-p
-           #:focused-widget #:focus-visible-p #:events-for #:page-scroll-p
-           #:page-scroll-position #:viewport-height #:scroll-page-to
-           #:previous-frame-box
-                #:call-with-frame #:call-with-key
-                #:with-frame #:frame-time #:request-frame
-                #:previous-box
-                #:parent-scroll-position #:scroll-position #:scroll-to
-                #:activated-p #:activated-ids
-                #:hovered-p
-                #:event #:event-kind #:event-x #:event-y #:event-id
-                #:event-value
-                #:event-key #:event-button #:event-buttons #:event-clicks
-                #:event-dragging-p #:event-modifiers #:event-shortcut-p
-                #:request-close)
-  (:import-from #:%lui.widgets
-                #:declare-widget #:widget-text)
-  ;; Application controls and layout live here; specialized APIs are exported
-  ;; by their owning font, drawing, debugger, and backend packages.
-  (:export
-           #:frame-rate-limit #:set-frame-rate-limit
-           #:frame-rate-label #:frame-width #:frame-height #:text-mode-p
-           #:focused-widget #:focus-visible-p #:events-for #:page-scroll-p
-           #:page-scroll-position #:viewport-height #:scroll-page-to
-           #:previous-frame-box #:measure-label
-           #:lui-error #:configuration-error #:backend-error #:font-error
-           #:frame-state-error #:error-operation #:error-setting
-           #:error-value #:error-backend #:error-font-request
-           #:key-pressed-p #:text-input-event #:visible-span #:list-index
-           #:reveal-rect #:take-events #:event-targets #:reset-editor
-           #:edit-value #:position-mode
-           #:object-id #:point #:contour #:contours #:sizing #:fit #:grow
-           #:fixed #:percent #:box #:make-box #:box-x #:box-y #:box-width
-           #:box-height #:element-box #:element-content #:row #:column
-           #:with-frame #:frame-time #:request-frame #:previous-box
-           #:parent-scroll-position #:scroll-position #:scroll-to
-           #:activated-p #:activated-ids #:hovered-p #:event #:event-kind
-           #:event-x #:event-y #:event-id #:event-value #:event-key
-           #:event-button #:event-buttons #:event-clicks #:event-dragging-p
-           #:event-modifiers #:event-shortcut-p #:request-close
-           #:declare-widget #:widget-text #:run #:register-backend
-           #:available-backends #:units #:units-p #:units-count
-           #:resolve-units
-           #:*backend* #:call-with-frame
-           #:call-with-key #:call-with-toolkit #:call-with-palette #:*unit*
-           #:with-toolkit #:with-palette #:widget-color #:current-toolkit
-           #:available-palettes #:palette #:palette-p #:make-palette
-           #:+palette-default+ #:+palette-light+ #:+palette-dark+
-           #:+palette-ocean+ #:+palette-forest+ #:control #:table
-           #:table-row #:table-cell #:with-key #:widget-key #:widget-id
-           #:focus-widget #:panel #:label #:spacer #:hr #:vr #:button
-           #:tab #:checkbox #:radio #:slider #:text-field #:cell
-           #:list-item #:gauge #:spinner #:canvas #:date-picker
-           #:searchable-combobox
-           #:popup #:confirm
-           #:menu-bar #:menu #:menu-item #:floating-expander
-           #:default-context-menu #:%context-menu-at-p #:%context-menu-focus-p
-           #:%*default-backend-function*))
 (in-package #:lui)
 
 (fn (run t)
@@ -112,21 +24,13 @@ Double-click selects words; triple-click selects newline-delimited paragraphs.
 INTERACTIVE NIL renders one frame (useful for tests and terminal snapshots)."
   (assert (< 0 min-fps))
   (assert (or (null max-fps) (<= min-fps max-fps)))
-  (let ((lui.session:*options* (list :min-fps min-fps :max-fps max-fps
-                                    :on-close on-close))
-        (lui.session:*client* (or lui.session:*client*
-                                 %lui.session:*graphics-client*))
-        (%lui.frame:*context-menu-p* context-menu-p)
-        (%lui.frame:*on-close* on-close)
-        (%lui.frame:*min-fps* min-fps)
-        (%lui.frame:*max-fps* max-fps))
-    (let ((result (lui.runtime:run-backend
-                   draw :backend backend :title title
-                   :width width :height height :interactive interactive)))
-      (if (typep result 'lui.session:session)
-          (lui.session:session-state result)
-          ;; else
-          result))))
+  (let ((*backend-options*
+          (list :min-fps min-fps :max-fps max-fps :on-close on-close))
+        (*backend-kind* :immediate)
+        (*context-menu-p* context-menu-p))
+    (backend-open draw :backend backend :title title
+                             :width width :height height :interactive interactive)))
+
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defparameter *widget-option-groups*
@@ -174,27 +78,27 @@ Return activation and resolved ID as two values, ignoring BODY values.
          ,@body))))
 
 (fn (container-result (values boolean object-id))
-    ((node %lui.layout:element))
+    ((node element))
   "Return this container's activation and resolved ID after declaring its body.
 Clickable containers use release activation and keyboard focus. Interactive
 children take precedence; activation never bubbles. Disabled containers block
 ancestor clicks while leaving their children enabled. Body values are ignored."
-  (let ((id (%lui.layout:element-id node))
+  (let ((id (element-id node))
         (widget (element-content node)))
-    (when (%lui.layout:element-clickable-p node)
-      (setf (%lui.layout:element-focus-color node)
+    (when (element-clickable-p node)
+      (setf (element-focus-color node)
             (if (widget-p widget) (widget-accent widget)
                 ;; else
-                (palette-color (lui.toolkit:toolkit-palette) :accent))))
-    (values (and (%lui.layout:element-clickable-p node)
-                 (%lui.layout:element-interactive-p node)
+                (palette-color (toolkit-palette) :accent))))
+    (values (and (element-clickable-p node)
+                 (element-interactive-p node)
                  (activated-p id)) id)))
 
 (define-widget-options row (&body) (placement flow focus activation) (gap)
   "Lay out BODY horizontally. Child identities are scoped to this container;
 use a distinct :ID or WITH-KEY scope for each repeated instance."
   `(let ((*parent* (emit
-                   (apply #'%lui.layout:make-element :direction :row
+                   (apply #'make-element :direction :row
                           (container-options ',(gensym "ROW")
                                              ,options)))))
      ,@body
@@ -204,7 +108,7 @@ use a distinct :ID or WITH-KEY scope for each repeated instance."
   "Lay out BODY vertically. Child identities are scoped to this container;
 use a distinct :ID or WITH-KEY scope for each repeated instance."
   `(let ((*parent* (emit
-                   (apply #'%lui.layout:make-element :direction :column
+                   (apply #'make-element :direction :column
                           (container-options ',(gensym "COLUMN")
                                              ,options)))))
      ,@body
@@ -217,10 +121,10 @@ Graphical padding defaults to the toolkit's :panel-options (2 for built-ins),
 keeping child backgrounds inside the border. Explicit :padding overrides it.
 The call site supplies a stable ID, including for scrolling panels.
 Use a distinct :ID or WITH-KEY scope for each repeated instance."
-  `(let ((%lui.frame:*parent*
-          (%lui.widgets:declare-panel
+  `(let ((*parent*
+          (declare-panel
            %*toolkit*
-           (append (%lui.frame:container-options
+           (append (container-options
                     ',(gensym "PANEL") ,options)
                    (toolkit-defaults
                     %*toolkit*
@@ -319,8 +223,8 @@ Width determines wrapping."
 Use :width (grow) in a row or :height (grow) in a column to push siblings apart.
 Fixed dimensions reserve a specific amount; :padding adds space on every side.
 The default size is zero. For padding around children, use ROW or COLUMN."
-  `(%lui.frame:emit
-    (apply #'%lui.layout:make-element
+  `(emit
+    (apply #'make-element
            (container-options ',(gensym "SPACER") ,options))))
 
 (define-control hr (id) ()
@@ -370,11 +274,11 @@ The default size is zero. For padding around children, use ROW or COLUMN."
     (gap column-gap)
   "Lay out TABLE-ROWs with shared content-sized columns.
 :GAP separates rows; :COLUMN-GAP separates columns. Accepts layout options."
-  `(let ((%lui.frame:*parent*
-          (%lui.frame:emit
-           (apply #'%lui.layout:make-element
+  `(let ((*parent*
+          (emit
+           (apply #'make-element
                   :direction :column :table-p t
-                  (%lui.frame:container-options
+                  (container-options
                    ',(gensym "TABLE") ,options)))))
      ,@body
      (container-result *parent*)))
@@ -383,10 +287,10 @@ The default size is zero. For padding around children, use ROW or COLUMN."
     ()
   "Declare a table row.
 Each direct child occupies one column by default. TABLE sets the gaps."
-  `(let ((%lui.frame:*parent*
-          (%lui.frame:emit
-           (apply #'%lui.layout:make-element :direction :row
-                  (%lui.frame:container-options
+  `(let ((*parent*
+          (emit
+           (apply #'make-element :direction :row
+                  (container-options
                    ',(gensym "TABLE-ROW") ,options)))))
      ,@body
      (container-result *parent*)))
@@ -396,22 +300,22 @@ Each direct child occupies one column by default. TABLE sets the gaps."
   "Group widgets in a table cell.
 :PADDING insets the cell contents; :GAP separates its children.
 :COLUMN-SPAN defaults to one. Height grows and content clips by default."
-  `(let ((%lui.frame:*parent*
-          (%lui.frame:emit
-           (apply #'%lui.layout:make-element :direction :column
-                  (append (%lui.frame:container-options
+  `(let ((*parent*
+          (emit
+           (apply #'make-element :direction :column
+                  (append (container-options
                            ',(gensym "TABLE-CELL") ,options)
-                          (list :height (%lui.layout:grow) :clip-p t))))))
+                          (list :height (grow) :clip-p t))))))
      ,@body
      (container-result *parent*)))
 
 (define-control cell (id text) (selected-p)
   "Display a compact grid cell. Use :selected-p to mark the active cell."
   (selectable :cell style id text options
-              (list* :background (%lui.widgets:palette-color palette
+              (list* :background (palette-color palette
                                                              :cell-background
                                                              "#ffffff")
-                     :foreground (%lui.widgets:palette-color palette
+                     :foreground (palette-color palette
                                                              :cell-foreground
                                                              "#202430")
                      defaults)))
@@ -474,7 +378,7 @@ No timer is retained after the spinner disappears from the frame."
          (append options defaults)))
 
 ;; Toolkit-local convenience macros expand to the application controls above.
-;; The registry and this extension symbol are owned by LUI.TOOLKIT.
+;; The registry and this extension symbol are owned by LUI.
 (defmacro define-toolkit (name defaults panel-name &rest names)
   "Register NAME and define toolkit-local widget macros with the LUI signatures."
   (let ((functions '(label button tab checkbox radio slider text-field cell
@@ -518,12 +422,12 @@ No timer is retained after the spinner disappears from the frame."
     (make-array count :element-type '(cons integer string) :initial-contents
                 (nreverse matches))))
 
-(fn (anchored-popup %lui.layout:element)
-    ((id object-id) (anchor %lui.layout:element) (options list)
+(fn (anchored-popup element)
+    ((id object-id) (anchor element) (options list)
      &key ((side (member :below :right)) :below)
      ((content-width-p boolean) nil))
   "Declare a floating popup whose geometry is constrained to ANCHOR."
-  (let ((*parent* (%lui.layout:make-element)))
+  (let ((*parent* (make-element)))
     (let ((pane
            (declare-panel
             %*toolkit*
@@ -532,10 +436,10 @@ No timer is retained after the spinner disappears from the frame."
                          :scrollbar-p nil :clip-p t :interactive-p t
                          :keyboard-focus-p nil :padding (units 1))
                     (toolkit-defaults)))))
-      (setf (%lui.layout:element-popup-anchor pane) anchor
-            (%lui.layout:element-popup-side pane) side
-            (%lui.layout:element-popup-content-width-p pane) content-width-p)
-      (push pane (%lui.frame:context-popups *context*))
+      (setf (element-popup-anchor pane) anchor
+            (element-popup-side pane) side
+            (element-popup-content-width-p pane) content-width-p)
+      (push pane (context-popups *context*))
       pane)))
 
 (fn (dialog-buttons (member nil :confirm :cancel :alternate))
@@ -584,10 +488,10 @@ No timer is retained after the spinner disappears from the frame."
            :value id :format-control "Declare only one confirmation per frame."))
   (let* ((previous (context-modal *context*))
          (opening (not (and previous
-                            (equal id (%lui.layout:element-id previous)))))
-         (*parent* (%lui.layout:make-element))
+                            (equal id (element-id previous)))))
+         (*parent* (make-element))
          (surface
-           (emit (%lui.layout:make-element
+           (emit (make-element
                   :id id :position :fixed
                   :width (fixed (context-width *context*))
                   :height (fixed (context-viewport-height *context*))
@@ -598,7 +502,7 @@ No timer is retained after the spinner disappears from the frame."
     (let ((*parent* surface))
       (setf answer (dialog-body id text title confirm-label cancel-label
                                alternate-label)))
-    (when (some (lambda (event) (eq (event-key event) lui.key:escape))
+    (when (some (lambda (event) (eq (event-key event) key-escape))
                 (events-for id))
       (setf answer :cancel))
 
@@ -640,7 +544,7 @@ TITLE, CONFIRM-LABEL, and CANCEL-LABEL are strings. This is an in-window overlay
   (unless (or (context-modal-declared-p *context*)
               (let ((modal (context-modal *context*)))
                 (and modal
-                     (eq modal (gethash (%lui.layout:element-id modal)
+                     (eq modal (gethash (element-id modal)
                                         (context-ids *context*))))))
     (let ((pending (first (context-messages *context*))))
       (when (and pending (funcall pending))
@@ -713,12 +617,12 @@ frame for the same error. Closing the window discards its pending messages."
   (not (null (position id (context-floating-path context) :test #'equal))))
 
 (fn (forget-floating-pane (values))
-    ((context context) (pane %lui.layout:element))
+    ((context context) (pane element))
   "Remove identities from a closed pane, including children declared after closing."
-  (%lui.layout:walk-elements pane
+  (walk-elements pane
     (lambda (node)
-      (when (%lui.layout:element-id node)
-        (remhash (%lui.layout:element-id node) (context-ids context)))))
+      (when (element-id node)
+        (remhash (element-id node) (context-ids context)))))
   (values))
 
 (fn (discard-floating-popups (values)) ((context context))
@@ -727,14 +631,14 @@ frame for the same error. Closing the window discards its pending messages."
         (kept nil))
     ;; Parents are declared first; their removal also invalidates child anchors.
     (dolist (pane (reverse (context-popups context)))
-      (let* ((id (%lui.layout:element-id pane))
-             (anchor (%lui.layout:element-popup-anchor pane))
+      (let* ((id (element-id pane))
+             (anchor (element-popup-anchor pane))
              (closed (and (consp id) (consp (cdr id))
                            (eq (second id) :floating-popup)
                            (not (find (first id) path :test #'equal)))))
         (if (or closed
                 (and anchor
-                     (not (gethash (%lui.layout:element-id anchor)
+                     (not (gethash (element-id anchor)
                                    (context-ids context)))))
             (forget-floating-pane context pane)
 
@@ -803,14 +707,14 @@ frame for the same error. Closing the window discards its pending messages."
   (let ((ids (make-array 0 :element-type 'object-id
                          :adjustable t :fill-pointer 0)))
     (when (context-root context)
-      (%lui.layout:walk-elements (context-root context)
+      (walk-elements (context-root context)
         (lambda (node)
           (let ((state (floating-state-for context
-                                          (%lui.layout:element-id node))))
+                                          (element-id node))))
             (when (and state (floating-state-menu-p state)
                        (null (floating-state-parent state))
                        (equal group (floating-state-group state))
-                       (%lui.layout:element-interactive-p node))
+                       (element-interactive-p node))
               (vector-push-extend (floating-state-id state) ids))))))
     ids))
 
@@ -835,13 +739,13 @@ frame for the same error. Closing the window discards its pending messages."
          (index (position (context-focus context) items :test #'equal)))
     (if (zerop count)
         (setf (floating-state-focus-edge state)
-              (if (member key '(lui.key:up lui.key:end)) :last :first))
+              (if (member key '(key-up key-end)) :last :first))
 
         ;; else
         (let ((next (case key
-                      (lui.key:home 0)
-                      (lui.key:end (1- count))
-                      (lui.key:up (if index (mod (1- index) count) (1-
+                      (key-home 0)
+                      (key-end (1- count))
+                      (key-up (if index (mod (1- index) count) (1-
                                                                     count)))
                       (otherwise (if index (mod (1+ index) count) 0)))))
           (setf (context-focus context) (aref items next))))
@@ -862,8 +766,8 @@ frame for the same error. Closing the window discards its pending messages."
           (context-focus-visible-p context) t)
     (focus-next context backward
       (lambda (node)
-        (let ((owner (floating-owner context (%lui.layout:element-id node))))
-          (and owner (not (equal root (%lui.layout:element-id node)))))))
+        (let ((owner (floating-owner context (element-id node))))
+          (and owner (not (equal root (element-id node)))))))
     (close-floating context 0 nil))
   (values))
 
@@ -877,15 +781,15 @@ frame for the same error. Closing the window discards its pending messages."
       (return-from menu-key-input nil))
 
     (case key
-      ((lui.key:up lui.key:down lui.key:home lui.key:end)
+      ((key-up key-down key-home key-end)
        (navigate-menu-items context owner key) t)
-      (lui.key:left
+      (key-left
        (if (> depth 1)
            (close-floating context (1- depth))
            ;; else
            (cycle-root-menu context -1))
        t)
-      (lui.key:right
+      (key-right
        (if (and trigger (floating-state-parent trigger))
            (open-floating context trigger :first)
            ;; else
@@ -899,15 +803,15 @@ frame for the same error. Closing the window discards its pending messages."
         (depth (length (context-floating-path context))))
     (cond
       ;; All expanders can open from their focused trigger.
-      ((and trigger (member key '(lui.key:up lui.key:down lui.key:right))
+      ((and trigger (member key '(key-up key-down key-right))
             (not (floating-open-p context (floating-state-id trigger))))
-       (open-floating context trigger (if (eq key lui.key:up) :last :first))
+       (open-floating context trigger (if (eq key key-up) :last :first))
        t)
 
       ((zerop depth) nil)
 
       ;; Escape closes one level even when the pane contains ordinary controls.
-      ((eq key lui.key:escape)
+      ((eq key key-escape)
        (close-floating context (1- depth))
        t)
 
@@ -923,8 +827,8 @@ frame for the same error. Closing the window discards its pending messages."
         (some (lambda (key)
                 (let ((node (gethash key (context-ids context))))
                   (and node
-                       (%lui.frame:contains-p
-                        (%lui.layout:element-clip node) x y))))
+                       (contains-p
+                        (element-clip node) x y))))
               (list id (floating-popup-id id)))))
 
 (fn (dismiss-hovered-floating (values))
@@ -942,7 +846,7 @@ frame for the same error. Closing the window discards its pending messages."
 (fn (floating-pointer-move (values)) ((context context) (event event))
   "Switch open menus on hover and keep focus aligned with the pointed item."
   (dismiss-hovered-floating context event)
-  (let* ((id (%lui.frame:hit context (event-x event) (event-y event)))
+  (let* ((id (hit context (event-x event) (event-y event)))
          (trigger (floating-state-for context id))
          (owner (floating-owner context id)))
     (cond
@@ -970,7 +874,7 @@ frame for the same error. Closing the window discards its pending messages."
     (when (plusp (length (context-floating-path context)))
       (case (event-kind event)
         (:tab
-         (tab-from-floating context (eq (event-key event) lui.key:backward))
+         (tab-from-floating context (eq (event-key event) key-backward))
          (return-from floating-input nil))
         (:cancel (close-floating context 0))
         (:scroll
@@ -994,19 +898,19 @@ frame for the same error. Closing the window discards its pending messages."
         :unless (member key '(:open-on-hover-p :popup-width :popup-height))
           :append (list key value)))
 
-(fn (floating-items (vector object-id)) ((pane %lui.layout:element))
+(fn (floating-items (vector object-id)) ((pane element))
   "Collect enabled focusable content without entering detached child popups."
   (let ((items (make-array 0 :element-type 'object-id
                            :adjustable t :fill-pointer 0)))
-    (%lui.layout:walk-elements pane
+    (walk-elements pane
       (lambda (node)
-        (when (and (%lui.layout:element-interactive-p node)
-                   (%lui.layout:element-keyboard-focus-p node))
-          (vector-push-extend (%lui.layout:element-id node) items))))
+        (when (and (element-interactive-p node)
+                   (element-keyboard-focus-p node))
+          (vector-push-extend (element-id node) items))))
     items))
 
 (fn (finish-floating-pane (values))
-    ((state floating-state) (pane %lui.layout:element))
+    ((state floating-state) (pane element))
   "Retain keyboard targets and reveal the focused item after declaring a pane."
   (let ((items (floating-items pane))
         (edge (floating-state-focus-edge state)))
@@ -1019,7 +923,7 @@ frame for the same error. Closing the window discards its pending messages."
 
     ;; Keyboard navigation must expose rows beyond a constrained popup height.
     (when (find (context-focus *context*) items :test #'equal)
-      (setf (%lui.layout:element-popup-reveal pane)
+      (setf (element-popup-reveal pane)
             (gethash (context-focus *context*) (context-ids *context*)))))
   (values))
 
@@ -1077,7 +981,7 @@ frame for the same error. Closing the window discards its pending messages."
               ((not (floating-open-p context id))
                (setf (context-popup-draw context) nil))
               (show
-               (emit (%lui.layout:make-element
+               (emit (make-element
                       :id id :interactive-p t :keyboard-focus-p nil
                       :position :fixed :offset-x x :offset-y y
                       :width (fixed 1) :height (fixed 1)))
@@ -1101,37 +1005,37 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
   (values))
 
 (fn (context-menu-path list)
-    ((node %lui.layout:element) (x real) (y real))
+    ((node element) (x real) (y real))
   "Find the topmost deepest hit and its ancestors, including passive widgets."
   ;; Children may paint outside an unclipped parent's own box.
-  (let ((children (%lui.layout:element-children node)))
+  (let ((children (element-children node)))
     (loop :for i :downfrom (1- (length children)) :to 0
           :for path := (context-menu-path (aref children i) x y)
           :when path :do (return-from context-menu-path
                           (append path (list node)))))
-  (when (contains-p (%lui.layout:element-clip node) x y) (list node)))
+  (when (contains-p (element-clip node) x y) (list node)))
 
 (fn (context-menu-focus-path list)
-    ((node %lui.layout:element) (id object-id))
+    ((node element) (id object-id))
   "Resolve keyboard invocation from the focused owner, not a child at its center."
-  (when (equal id (%lui.layout:element-id node))
+  (when (equal id (element-id node))
     (return-from context-menu-focus-path (list node)))
-  (loop :for child :across (%lui.layout:element-children node)
+  (loop :for child :across (element-children node)
         :for path := (context-menu-focus-path child id)
         :when path :return (append path (list node))))
 
 (fn (enabled-menu-path list) ((path list))
   "Stop ancestor fallback at disabled widgets without disabling their children."
-  (loop :for node :in path :until (%lui.layout:element-disabled-p node)
+  (loop :for node :in path :until (element-disabled-p node)
         :collect node))
 
-(fn (context-menu-owner (values (or null %lui.layout:element)
+(fn (context-menu-owner (values (or null element)
                                (or null function)))
     ((context context) (event event) (path list))
   "Resolve nearest explicit menu, suppression, then the widget default provider."
   (setf path (enabled-menu-path path))
   (dolist (node path)
-    (let ((menu (%lui.layout:element-context-menu node)))
+    (let ((menu (element-context-menu node)))
       (unless (eq menu :default)
         (return-from context-menu-owner
           (values (when menu node)
@@ -1147,7 +1051,7 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
   "Inspect explicit menu policy without invoking a default provider."
   (when (context-menu-p context)
     (dolist (node (enabled-menu-path path))
-      (let ((menu (%lui.layout:element-context-menu node)))
+      (let ((menu (element-context-menu node)))
         (unless (eq menu :default)
           (return-from configured-context-menu-p (functionp menu))))))
   nil)
@@ -1171,15 +1075,15 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
   "Refresh the owner callback and dismiss a removed, disabled or suppressed owner."
   (let ((node (gethash id (context-ids context))))
     (when (and (context-menu-p context) node
-               (not (%lui.layout:element-disabled-p node))
+               (not (element-disabled-p node))
                (context-menu-focus-path
                 (or (context-modal context) (context-root context)) id)
-               (%lui.layout:element-context-menu node)
-               (or default (functionp (%lui.layout:element-context-menu node)))
+               (element-context-menu node)
+               (or default (functionp (element-context-menu node)))
                (equal modal (when (context-modal context)
-                              (%lui.layout:element-id (context-modal context)))))
+                              (element-id (context-modal context)))))
       (let ((*default-context-menu* default)
-            (draw (%lui.layout:element-context-menu node)))
+            (draw (element-context-menu node)))
         (if (eq draw :default)
             (default-context-menu)
             ;; else
@@ -1189,8 +1093,8 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
 (fn (context-menu-key-p boolean) ((event event))
   "Recognize standard keyboard context-menu invocation."
   (and (eq (event-kind event) :key)
-       (or (eq (event-key event) lui.key:kb-menu)
-           (event-shortcut-p event lui.key:f10 :shift t))))
+       (or (eq (event-key event) key-kb-menu)
+           (event-shortcut-p event key-f10 :shift t))))
 
 (fn (%context-menu-input boolean) ((context context) (event event))
   "Open a menu through shared routing rather than widget-specific mouse handlers."
@@ -1200,7 +1104,7 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
                       (eq (event-button event) :secondary))))
     (let* ((focus (when (context-menu-key-p event)
                     (gethash (context-focus context) (context-ids context))))
-           (box (when focus (%lui.layout:element-box focus)))
+           (box (when focus (element-box focus)))
            (x (if box (+ (box-x box) (/ (box-width box) 2)) (event-x event)))
            (y (if box (+ (box-y box) (/ (box-height box) 2)) (event-y event)))
            (root (or (context-modal context) (context-root context)))
@@ -1215,10 +1119,10 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
           (context-menu-owner context event path)
         (when owner
           (let ((*context* context)
-                (id (%lui.layout:element-id owner))
-                (widget (%lui.layout:element-content owner))
+                (id (element-id owner))
+                (widget (element-content owner))
                 (modal (when (context-modal context)
-                         (%lui.layout:element-id (context-modal context)))))
+                         (element-id (context-modal context)))))
             (cancel-pointer-capture context)
             (with-toolkit ((if (widget-p widget) (widget-style widget)
                               (current-toolkit)))
@@ -1333,7 +1237,7 @@ and return values match FLOATING-EXPANDER; hover opening defaults to true."
          (*menu-bar* id)
          (defaults (toolkit-defaults %*toolkit* :menu-bar))
          (border (getf defaults :border-p))
-         (appearance (lui.toolkit:%without-option :border-p defaults))
+         (appearance (%without-option :border-p defaults))
          (layout (append (list :id id :direction :row)
                          (widget-options options)
                          (when border appearance)
@@ -1341,9 +1245,9 @@ and return values match FLOATING-EXPANDER; hover opening defaults to true."
          (*parent* (if border
                        (declare-panel %*toolkit* layout)
                        ;; else
-                       (%lui.frame:emit
-                        (apply #'%lui.layout:make-element
-                         (%lui.layout:resolve-layout-options layout))))))
+                       (emit
+                        (apply #'make-element
+                         (resolve-layout-options layout))))))
     (call-with-key id draw))
   (values))
 
@@ -1380,7 +1284,7 @@ width and support button-style pointer and keyboard activation.
 
 (fn (combobox-popup (values))
     ((id object-id) (matches (vector (cons integer string)))
-     (index (or null integer)) (anchor %lui.layout:element)
+     (index (or null integer)) (anchor element)
      (reveal (or null event)))
   "Declare the filtered combobox choices with stable source-index IDs."
   (let* ((pane (anchored-popup (list id :popup) anchor nil))
@@ -1391,26 +1295,26 @@ width and support button-style pointer and keyboard activation.
                                (car
                                 match))
           :do (%list-item row-id (cdr match)
-                         (list :width (%lui.layout:grow) :selected-p
+                         (list :width (grow) :selected-p
                            (eql i
                              index)))
-          (let ((row (gethash row-id (%lui.frame:context-ids *context*))))
-            (setf (%lui.layout:element-keyboard-focus-p row) nil)
+          (let ((row (gethash row-id (context-ids *context*))))
+            (setf (element-keyboard-focus-p row) nil)
             (when (and reveal (eql index i))
-              (setf (%lui.layout:element-popup-reveal pane) row)))))
+              (setf (element-popup-reveal pane) row)))))
   (values))
 
 (fn (completion-navigation-p boolean) ((event event))
   "Recognize up/down keyboard events that navigate completion choices."
   (and (eq :key (event-kind event))
-       (not (null (member (event-key event) '(lui.key:up lui.key:down))))))
+       (not (null (member (event-key event) '(key-up key-down))))))
 
 (fn (completion-next-index (or null integer))
     ((matches sequence) (index (or null integer)) (last integer)
      (event event))
   "Advance the highlighted completion index, retaining NIL for an empty result set."
   (when (plusp (length matches))
-    (if (eq lui.key:down (event-key event))
+    (if (eq key-down (event-key event))
         (min last (1+ (or index -1)))
         ;; else
         (max 0 (1- (or index (1+ last)))))))
@@ -1418,7 +1322,7 @@ width and support button-style pointer and keyboard activation.
 (fn (combobox-completion (or null string))
     ((id object-id) (state combobox-state) (text string) (choices sequence)
      (limit (integer 1 *)) (events (vector event))
-     (anchor %lui.layout:element))
+     (anchor element))
   "Apply autocomplete navigation or selection to the combobox editor state."
   (let ((navigate (find-if #'completion-navigation-p events)))
     (unless (or navigate (combobox-state-open-p state))
@@ -1435,10 +1339,10 @@ width and support button-style pointer and keyboard activation.
         (case (event-kind event)
           (:key
            (case (event-key event)
-             ((lui.key:up lui.key:down)
+             ((key-up key-down)
               (setf (combobox-state-open-p state) t
                     index (completion-next-index matches index last event)))
-             (lui.key:escape (setf (combobox-state-open-p state) nil))
+             (key-escape (setf (combobox-state-open-p state) nil))
              (otherwise nil)))
 
           (:activate
@@ -1479,10 +1383,10 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                                                                (context-focus
                                                                 *context*))))
          (events (events-for id))
-         (press (%lui.frame:context-pointer-press *context*))
+         (press (context-pointer-press *context*))
          (popup-box (previous-box (list id :popup)))
          (edited (%text-field id text (%without-option :max-results options)))
-         (anchor (gethash id (%lui.frame:context-ids *context*)))
+         (anchor (gethash id (context-ids *context*)))
          (result (if (string= edited text) value edited)))
     (check-type limit (integer 1 *))
 
@@ -1495,7 +1399,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                                                   state) nil
                                                   (combobox-state-highlight
                                                    state) nil))
-          ((and press (not (and popup-box (%lui.frame:contains-p popup-box
+          ((and press (not (and popup-box (contains-p popup-box
                                                                  (event-x
                                                                   press)
                                                                  (event-y
@@ -1513,7 +1417,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
         (when choice
           (setf result choice (edit-state-anchor state) (length choice)
                 (edit-state-cursor state) (length choice))
-          (let ((widget (%lui.layout:element-content anchor)))
+          (let ((widget (element-content anchor)))
             (when (and (widget-p widget) (eq :text-field (widget-kind
                                                           widget)))
               (setf (widget-value widget) choice)))
@@ -1618,10 +1522,10 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
         (loop :for event :across (events-for focus) :do
               (let ((step (and (eq (event-kind event) :key)
                                (case (event-key event)
-                                 (lui.key:left -1)
-                                 (lui.key:right 1)
-                                 (lui.key:up -7)
-                                 (lui.key:down 7)
+                                 (key-left -1)
+                                 (key-right 1)
+                                 (key-up -7)
+                                 (key-down 7)
                                  (otherwise nil)))))
                 (when step
                   (multiple-value-bind (y m next)
@@ -1639,12 +1543,12 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
     ((id object-id) (state picker-state) (year integer) (month integer)
      (months boolean))
   "Declare month/year navigation and update the picker state when activated."
-  (row (:width (%lui.layout:grow))
+  (row (:width (grow))
     (when (calendar-item (list id :month-menu)
                          (format nil "~A ~4,'0D ▼"
                                  (aref *month-names* (1-
                                                       month)) year)
-                         :width (%lui.layout:grow) :font-weight :bold)
+                         :width (grow) :font-weight :bold)
       (setf (picker-state-months-p state) (not months)))
     (dolist (step '(-1 1))
       (multiple-value-bind (y m) (shift-month year month (* step (if months
@@ -1656,7 +1560,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                                           :next-month))
                              (if (minusp step) "↑" "↓") :font-size 19
                              :center-text-p t
-                             :width (%lui.layout:fixed (if
+                             :width (fixed (if
                                                        (context-text-mode-p
                                                         *context*) 3
                                                            ;; else
@@ -1672,14 +1576,14 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
     ((id object-id) (state picker-state) (month integer))
   "Declare the month chooser and switch back to the day grid after selection."
   (dotimes (r 4)
-    (row (:id r :width (%lui.layout:grow))
+    (row (:id r :width (grow))
       (dotimes (c 3)
         (let ((m (+ 1 (* r 3) c)))
           (when (calendar-item (list id :month m) (subseq (aref
                                                            *month-names* (1-
                                                                           m))
                                                           0 3)
-                               :width (%lui.layout:percent (/ 1 3))
+                               :width (percent (/ 1 3))
                                :selected-p (= m month))
             (setf (picker-state-month state) m (picker-state-months-p
                                                 state) nil))))))
@@ -1692,10 +1596,10 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
   (let* ((year (picker-state-year state))
          (month (picker-state-month state))
          (months (picker-state-months-p state))
-         (width (%lui.layout:percent (/ 1 7)))
+         (width (percent (/ 1 7)))
          (palette (toolkit-defaults))
          (foreground (getf palette :foreground "#ffffff"))
-         (muted (%lui.widgets:muted-ink
+         (muted (muted-ink
                  foreground (getf palette :background "#303040")))
          (ink (getf palette :accent foreground)))
 
@@ -1709,13 +1613,13 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
         (calendar-month-grid id state month)
         ;; else
         (let ((start (calendar-start year month)))
-          (row (:width (%lui.layout:grow))
+          (row (:width (grow))
             (loop :for name :across "SMTWTFS"
                   :for index :from 0
                   :do (row (:id index :width width :align :center)
                         (%label nil (string name) (list :font-size 13)))))
           (dotimes (week 6)
-            (row (:id week :width (%lui.layout:grow))
+            (row (:id week :width (grow))
               (dotimes (column 7)
                 (multiple-value-bind (y m day)
                     (calendar-day year month
@@ -1734,10 +1638,10 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                         (values (make-date-parts y m day) t))))))))))
 
     ;; Footer actions clear the value or choose today without a day click.
-    (row (:width (%lui.layout:grow))
+    (row (:width (grow))
       (when (calendar-item (list id :clear) "Clear" :foreground ink)
         (return-from picker-calendar (values nil t)))
-      (column (:width (%lui.layout:grow)))
+      (column (:width (grow)))
       (when (calendar-item (list id :today) "Today" :foreground ink)
         (return-from picker-calendar (values (local-today) t))))
     (values nil nil)))
@@ -1751,8 +1655,8 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                                                                  :field))))
          (icon-click (calendar-item trigger "▦" :icon :calendar
                                     :accessible-name "Choose date"
-                                    :height (%lui.layout:grow) :width
-                                    (%lui.layout:fixed (if terminal 3 26)))))
+                                    :height (grow) :width
+                                    (fixed (if terminal 3 26)))))
     (cond ((and icon-click (picker-state-open-p state))
            (setf (picker-state-open-p state) nil (context-focus *context*)
                  trigger))
@@ -1783,7 +1687,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
     ;; Resolve the field or icon action before considering dismissal.
     (calendar-trigger id state parts trigger terminal)
     (when (picker-state-open-p state)
-      (let ((press (%lui.frame:context-pointer-press *context*))
+      (let ((press (context-pointer-press *context*))
             (bounds (previous-box popup)))
 
         ;; Outside clicks, Escape, and focus leaving the picker close the popup.
@@ -1793,10 +1697,10 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                                                               #'event-kind))
                                (list trigger (list id :input) (list id
                                                                     :field))))
-                    (not (%lui.frame:contains-p bounds (event-x press)
+                    (not (contains-p bounds (event-x press)
                                                 (event-y press))))
                (setf (picker-state-open-p state) nil))
-              ((find lui.key:escape (events-for focus) :key #'event-key)
+              ((find key-escape (events-for focus) :key #'event-key)
                (setf (picker-state-open-p state) nil (context-focus
                                                       *context*) trigger))
               ((and bounds focus (not (and (consp focus) (equal (first focus)
@@ -1804,7 +1708,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                (setf (picker-state-open-p state) nil))
               (t
                (let ((*parent* (anchored-popup popup *parent*
-                                               (list :width (%lui.layout:fixed
+                                               (list :width (fixed
                                                             (if terminal 32
                                                                 ;; else
                                                                 260))))))
@@ -1816,7 +1720,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                                        parts
                                        (local-today)))
                    (when action
-                     (pop (%lui.frame:context-popups *context*))
+                     (pop (context-popups *context*))
                      (setf (picker-state-open-p state) nil (context-focus
                                                             *context*)
                            trigger)
@@ -1842,12 +1746,12 @@ or NIL when cleared. An incomplete or invalid draft preserves the model value."
                                            (or value ""))))
 
     ;; Keep incomplete typed text visible while preserving the model date.
-    (column (:id id :width (getf options :width (%lui.layout:fit)))
+    (column (:id id :width (getf options :width (fit)))
       (panel (:id (list id :field) :interactive-p t :keyboard-focus-p nil
               :options (append options (list :direction :row :padding 1 :gap 0)))
              (let* ((old (picker-state-draft state))
                (draft (%text-field (list id :input) old
-                                       (list :width (%lui.layout:grow)
+                                       (list :width (grow)
                                             :accessible-name "Date"
                                             :placeholder "mm/dd/yyyy"))))
                (unless (equal old draft)
@@ -1894,7 +1798,7 @@ Use :value for an application-owned YYYY-MM-DD date or NIL.")
 Call during a frame. WIDTH is available content width; NIL measures intrinsic
 size. Font size and weight default to the current toolkit's values. Returns
 width and height in logical backend coordinates without declaring a widget."
-  (let ((defaults (lui.toolkit:toolkit-defaults)))
+  (let ((defaults (toolkit-defaults)))
     (funcall (context-measure *context*)
              (make-widget :kind :label :style (current-toolkit) :text text
                           :font-family font-family

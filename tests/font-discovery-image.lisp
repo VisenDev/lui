@@ -16,7 +16,7 @@
     (assert (not (uiop:featurep (second dependency))))
     (load "modules/backend/backend-common.lisp")
     (assert (not (find-package :org.shirakumo.font-discovery)))
-    (assert (not (fboundp (find-symbol "DISCOVER-SYSTEM-FACE" :%lui.font-native)))))
+    (assert (not (fboundp (find-symbol "NATIVE-DISCOVER-SYSTEM-FACE" :lui.backend)))))
   (format t "Darwin dependency and source exclusion passed (simulated).~%")
   (uiop:quit 0))
 
@@ -27,19 +27,19 @@
 
 (defun check-discovery ()
   "Force system discovery before and after saving, with no filename fallback."
-  (let* ((lui.font:*font-discovery-p* t)
-         (lui.font:*font-path* nil)
-         (lui.font:*font-paths* nil)
-         (lui.font:*font-directories* nil)
-         (lui.font:*font-names* nil)
-         (font (lui.font:open-font)))
+  (let* ((lui.protocols:*font-discovery-p* t)
+         (lui.protocols:*font-path* nil)
+         (lui.protocols:*font-paths* nil)
+         (lui.protocols:*font-directories* nil)
+         (lui.protocols:*font-names* nil)
+         (font (lui.protocols:font-open)))
     (unwind-protect
          (dolist (family '(:sans-serif :monospace))
            (dolist (weight '(:normal :bold))
-             (assert (plusp (lui.font:text-width
-                             (lui.font:font-face font family weight)
+             (assert (plusp (lui.protocols:font-text-width
+                             (lui.protocols:font-face font family weight)
                              "Saved font discovery")))))
-      (lui.font:close-font font))))
+      (lui.protocols:font-close font))))
 
 (defun main ()
   "Exercise restored Fontconfig handles in a new native process."

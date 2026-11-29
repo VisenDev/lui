@@ -15,14 +15,14 @@
    (let ((name (lui:text-field :default-value \"Common Lisp\")))
      (when (lui:button \"Say hello\")
        (format t \"Hello ~A!~%\" name)))))"
-      "For portable layout, widgets and toolkit painters, load lui/immediate (also composed by lui/core). It has no external dependencies and loads no platform backend. Shared input events and backend runner dispatch live in lui/protocols, which can be loaded without any UI module. Register a runner with lui.runtime:register-backend and invoke it with lui.runtime:run-backend; the runner owns the update loop, calls DRAW, and cleans up its resources. Built-in backends load independently through lui/backend or an individual platform system. They communicate with UI clients through lui.session callbacks and never import widget or layout implementations. Load lui/terminal-ui when combining terminal output with immediate or retained UI. To load a single backend, use its system, such as lui/x11 or lui/wayland. Browser builds use JSCL or ECL/Emscripten; the standalone documentation uses ECL/WebAssembly. Native graphics use zpb-ttf, CFFI, and platform libraries, with Xlib/GLX for X11 windowing and rendering. All terminal output uses lui/terminal and uncursed."
+      "Load lui/core (or lui/immediate) for portable layout and widgets. Load lui/graphics for graphical measurement and painters, or lui/terminal-ui for terminal widgets. These adapters are independent of host windows. Shared backend, font and renderer generic functions live in lui.protocols; built-in implementations live in lui.backend. The aggregate lui system combines adapters with available host backends. Browser builds use ECL/Emscripten; JSCL is unsupported by the generic protocols."
       "Use make demo for the gallery, make retained-demo for the data-driven playground, make docs for this browser, and make test for the detected platform. Backend availability depends on which systems are loaded; an explicit :backend argument selects one.")
     (:engine "Embedding in an engine"
-      "Load lui/immediate or lui/retained without loading any built-in backend. Supply renderer callbacks with lui.renderer:make-renderer and engine-owned font metrics with lui.font:make-font :operations. Register your loop with lui:register-backend. In that loop, create a lui.session:make-session, deliver dimensions and events with lui.session:update-session, clear your surface, call lui.session:paint-session, then present. You own the frame clock, input polling and resource cleanup. The same toolkit controls work unchanged. examples/engine.lisp records drawing commands from two engine-driven frames using no native libraries."
-      "Conversely, load lui/backend to use host windows or terminal output with no UI module. A raw draw callback reads lui.session:*session* for its renderer, events and dimensions. If immediate is also loaded, bind lui.session:*client* to NIL to select raw drawing explicitly. A session captures its client once, so subsequent asynchronous browser frames do not depend on the dynamic environment of the original mount call.")
+      "Load lui/graphics and extend the lui.protocols:font and lui.protocols:renderer structures. Implement font-text-width, font-line-height, font-baseline and font-face, plus renderer-polygons, renderer-clip and renderer-text as methods. A backend-run method owns your loop: create backend state with backend-create :immediate, deliver dimensions and events with backend-update, prepare the surface, call backend-draw, and present. The shared backend state owns deadlines and guarded close requests. examples/engine.lisp demonstrates two engine-owned frames with no native libraries."
+      "Load lui/backend to use host windows or terminal output without UI. backend-open selects raw drawing by default; loading UI does not change that choice. The draw callback reads lui.protocols:*active-backend* for its renderer, input vector and surface dimensions. For direct PDF or browser hosting with UI, pass :kind :immediate to render-pdf or web-mount. lui:run selects the immediate adapter automatically.")
     (:shortcuts "Shortcuts and window close"
-      "Custom controls can inspect LUI:EVENT-MODIFIERS (bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command) and match exact chords with (lui:event-shortcut-p event lui.key:z :primary t). PRIMARY accepts Control or Super/Command; add :shift t for redo. Explicit :control, :alt and :super are also supported. Extra modifiers do not match. Existing text fields keep their editor commands; custom controls receive printable modified keys as :KEY events. Native clipboard commands match C/V in the helper. Terminal protocols may not distinguish every modifier combination, and Control-C/Control-Q remain terminal quit requests."
-      "Pass a zero-argument :on-close function to LUI:RUN (or browser MOUNT). Returning NIL vetoes a close request; any other value allows it. Native guards run after queued input with the window context active. A guard can set application state to show a LUI:CONFIRM dialog on the next frame, return NIL, and later call LUI:REQUEST-CLOSE after saving or discarding changes. CONFIRM accepts :alternate-label for a third action and returns :ALTERNATE when it is chosen. Keep returning NIL until the application is ready to close."
+      "Custom controls can inspect lui:event-modifiers (bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command) and match exact chords with (lui:event-shortcut-p event lui.protocols:key-z :primary t). PRIMARY accepts Control or Super/Command; add :shift t for redo. Explicit :control, :alt and :super are also supported. Extra modifiers do not match. Existing text fields keep their editor commands; custom controls receive printable modified keys as :KEY events. Native clipboard commands match C/V in the helper. Terminal protocols may not distinguish every modifier combination, and Control-C/Control-Q remain terminal quit requests."
+      "Pass a zero-argument :on-close function to lui:run (or browser MOUNT). Returning NIL vetoes a close request; any other value allows it. Native guards run after queued input with the window context active. A guard can set application state to show a lui:confirm dialog on the next frame, return NIL, and later call lui:request-close after saving or discarding changes. CONFIRM accepts :alternate-label for a third action and returns :ALTERNATE when it is chosen. Keep returning NIL until the application is ready to close."
       "REQUEST-CLOSE runs through the same guard and is intended for use during DRAW or a close callback, not from another thread. Forced process termination, terminal EOF and one-frame snapshots bypass confirmation. Browser tab close uses beforeunload: the browser controls the prompt, requires prior user interaction, and may omit it on some platforms. Explicit REQUEST-CLOSE disposes the mounted app; UNMOUNT remains unconditional cleanup. No callback can guarantee protection against operating-system termination.")
     (:context-menus "Widget context menus"
       "Every immediate widget and container accepts :context-menu. Supply a zero-argument function that declares ordinary lui:menu-item and lui:menu controls. It is evaluated on each open frame, so labels and disabled states can follow application data. Menu-item returns true on activation and dismisses the menu before your action runs. For example: (lui:button \"Track\" :context-menu (lambda () (when (lui:menu-item \"Duplicate\") (duplicate-track track))))."
@@ -61,7 +61,7 @@
       "Each widget has its own standard DEFSTRUCT and constructor: MAKE-LABEL, MAKE-BUTTON, MAKE-TEXT-FIELD, MAKE-SLIDER, MAKE-COLUMN and so on. Constructors take the same required arguments in the same order as immediate controls: (make-label text &key ...), (make-radio choice text &key ...), (make-searchable-combobox choices &key ...), (make-gauge fraction &key ...) and (make-canvas commands &key ...). Remaining options are keywords. SLIME can show the arguments specific to that widget. Use SETF with LABEL-TEXT, BUTTON-ON-ACTIVATE, TEXT-FIELD-VALUE, SLIDER-MINIMUM or COLUMN-CHILDREN. Unrelated slots are absent: a button has no children or slider limits. Shared placement and appearance slots remain available through each widget's accessors. NODE is only the common base type, with no constructor or kind slot. The package nickname LUIR is available. Containers accept a single child node or a vector of nodes, for example (luir:make-column :children (luir:make-label \"Hello\")); use CL:VECTOR for multiple children or an empty collection. DRAW accepts a single root or a vector of roots. The generic NODE constructor and list forms are retired."
       "All nodes accept :visible-p, defaulting to T. Create a spinner with (luir:make-spinner :visible-p nil), then use (setf (luir:visible-p spinner) t) to show it. Hidden subtrees occupy no layout space, receive no input and schedule no animation. Their stored objects remain intact, but focus, capture and scoped LUI-owned state are cleaned up as when controls are removed. Use (setf (luir:children status) spinner) to replace any container's children, or (setf (luir:children status) (vector)) to clear it. CHILDREN applies to containers, not leaves; existing per-container accessors also remain available."
       "Unkeyed nodes preserve their object identity when reordered within the same parent. Reconstructing an unkeyed node creates a new widget. Use :id to share identity between reconstructed nodes, and keep those keys unique among siblings. A node cannot appear twice in the same parent. Containers scope identities, so moving a node to another parent starts new state. Supply distinct DRAW :id values for separate trees in the same scope."
-      "Value slots update automatically to the current control result before any callbacks run, even without ON-CHANGE. Retained value slots have sensible defaults even before the first DRAW: text fields and searchable comboboxes use the empty string, sliders use 0, checkboxes use NIL (unchecked), radio controls use NIL (initial selection), and date pickers use NIL (no date). A submit callback can read current values directly. Omitting :value uses scoped LUI-owned state initialized by DEFAULT-VALUE. Supplying a non-NIL :value or editing the slot supplies an application value; assigning NIL returns to owned state. Automatic write-back preserves ownership, including NIL results. A node shared across scopes exposes its last drawn value. Other option slots default to NIL; assigning NIL restores defaults, including boolean options. Removing a control for a completed frame releases its owned state. LUI:UNITS returns a typed deferred amount, so (lui:units 1) works in padding and other dimensions even when the tree is built at load time. The active backend resolves it during declaration without changing the stored value. Width and height accept numbers, units, or sizing policies such as (lui:grow) and (lui:fixed (lui:units 4)). FIT and GROW bounds also accept units. Plain numbers remain backend coordinates; use LUI:RESOLVE-UNITS explicitly when numeric arithmetic is needed."
+      "Value slots update automatically to the current control result before any callbacks run, even without ON-CHANGE. Retained value slots have sensible defaults even before the first DRAW: text fields and searchable comboboxes use the empty string, sliders use 0, checkboxes use NIL (unchecked), radio controls use NIL (initial selection), and date pickers use NIL (no date). A submit callback can read current values directly. Omitting :value uses scoped LUI-owned state initialized by DEFAULT-VALUE. Supplying a non-NIL :value or editing the slot supplies an application value; assigning NIL returns to owned state. Automatic write-back preserves ownership, including NIL results. A node shared across scopes exposes its last drawn value. Other option slots default to NIL; assigning NIL restores defaults, including boolean options. Removing a control for a completed frame releases its owned state. lui:units returns a typed deferred amount, so (lui:units 1) works in padding and other dimensions even when the tree is built at load time. The active backend resolves it during declaration without changing the stored value. Width and height accept numbers, units, or sizing policies such as (lui:grow) and (lui:fixed (lui:units 4)). FIT and GROW bounds also accept units. Plain numbers remain backend coordinates; use lui:resolve-units explicitly when numeric arithmetic is needed."
       ":on-activate takes a zero-argument function; :on-change receives the new value. Either may be a symbol: SYMBOL-FUNCTION is looked up at dispatch, so redefinitions affect existing nodes. DRAW queues callbacks during traversal, then invokes them in order after successful traversal and requests another frame. Callbacks may update slots or replace children; changes appear next frame. Traversal errors discard queued callbacks, and callback errors stop dispatch without undoing earlier edits."
       "Run make retained-demo (or make retained-demo PLATFORM=terminal) to try nested layouts, editable keyed rows, live slot changes, toolkit/palette switching, and FPS. The module has no additional core dependencies. Browser application builds must explicitly include it. Structures avoid decoding list nodes during drawing; this is not a cross-backend performance guarantee.")
     (:debug "Debugger"
@@ -73,8 +73,8 @@
      "(asdf:load-system \"lui/debug\")
 ;; Inside an ordinary draw callback:
 (when (lui:button \"Show debugger\" :id :debug)
-  (lui.debug:set-debugger-enabled t))"
-      "Call lui.debug:set-debugger-enabled on an action. lui.debug:debugger-enabled-p reads the current context; both APIs also accept an explicit context. Stable IDs preserve inspection across frames; anonymous nodes use position-based identity, and vanished selections are cleared.")
+  (lui:set-debugger-enabled t))"
+      "Call lui:set-debugger-enabled on an action. lui:debugger-enabled-p reads the current context; both APIs also accept an explicit context. Stable IDs preserve inspection across frames; anonymous nodes use position-based identity, and vanished selections are cleared.")
     (:frames "Frames and state"
       "Widget values are retained by default. Use :default-value to initialize a field, checkbox, slider, combobox, or date picker once. Use :value when your application model owns the value instead. A drawing function still declares the interface every frame; layout nodes remain frame-local."
      "(defun make-counter ()
@@ -159,38 +159,38 @@
      "Scrolling panels show a scrollbar by default. :scrollbar-p NIL hides it; :scrollbar-width customizes the reserved track width in backend coordinates. The default is 12 graphical pixels or one terminal cell. Drag the thumb to move continuously, or click the track above/below it to page by a viewport. Wheel scrolling supports momentum; nested scrollers pass unused motion to an ancestor."
      "A scrolling viewport needs a bounded size. A panel can scroll with its default call-site ID. Nested scrollers pass wheel input to an ancestor when they cannot scroll further. lui:previous-box exposes completed geometry; lui:scroll-position and scroll-to support application-controlled navigation. Virtualize very large lists instead of declaring every row.")
     (:toolkits "Toolkits"
-      "The lui package contains application controls, layout, palettes, toolkit registration, and events. Palette accessors live in lui.palette; toolkit registration, rendering policies, and resolved defaults live in lui.toolkit. Both are included in lui/core. Internal-only packages have a leading %, such as %lui.frame. In dual-use packages, only internal exported symbols have a leading %, such as lui.toolkit:%find-toolkit. These internal interfaces are not application APIs. Everyday palette construction, presets, and palette/toolkit scopes stay in lui. Built-in defaults belong to their own packages, such as lui.qt:*qt-defaults*. Other specialized APIs live in lui.font (font configuration and metrics), lui.draw (custom painting and geometry), lui.debug (inspection), lui.terminal-ui (UI snapshots), and lui.pdf (PDF output); load the corresponding optional systems before calling them. Choose a toolkit below the heading to try its widgets independently of the page style. Glass uses rounded translucent surfaces; Motif uses solid beveled controls; Garnet uses high-contrast square shapes, hard shadows, and bold monospace text. macOS uses warm surfaces, rounded controls, subtle borders, and blue accents; Qt uses restrained raised desktop controls. Cycle palette to try Default, Light, Dark, Ocean, and Forest on the page and live samples. A window background remains opaque."
+      "The four module packages are lui.protocols, lui, lui.backend and lui.retained. Application controls, layout, palettes, toolkit registration, widget drawing, debugger and terminal UI helpers live in lui. Generic font, renderer and backend operations live in lui.protocols, with all protocol operations named by their protocol prefix. Platform implementations, browser hosting and PDF output live in lui.backend. Load optional graphical, terminal, debugger or platform systems before calling their APIs. Built-in defaults such as lui:*qt-defaults* remain independent of palette selection. Choose a toolkit below the heading to try its widgets independently of the page style."
      "(lui:with-toolkit (:motif)
   (lui:button \"OK\" :id :ok))
 (lui:with-toolkit (:garnet)
   (lui:label \"A different toolkit\"))"
-      "lui:with-toolkit chooses defaults and control implementations for a lexical drawing scope. Nested scopes restore the previous toolkit. Use lui:with-palette with :ocean to apply a built-in color theme without changing geometry. lui:available-palettes lists the presets. lui:current-toolkit returns the current name; lui.toolkit:toolkit-defaults exposes its inherited options."
-      "Custom toolkits register defaults, a parent, control overrides, and shared geometry and painting callbacks. Use lui.toolkit:define-toolkit or lui.toolkit:register-toolkit; the API reference shows their exact signatures. Backend implementations may approximate optical effects differently: X11 and Wayland share the OpenGL renderer through GLX/EGL, while Cocoa uses whole-window material.")
+      "lui:with-toolkit chooses defaults and control implementations for a lexical drawing scope. Nested scopes restore the previous toolkit. Use lui:with-palette with :ocean to apply a built-in color theme without changing geometry. lui:available-palettes lists the presets. lui:current-toolkit returns the current name; lui:toolkit-defaults exposes its inherited options."
+      "Custom toolkits register defaults, a parent, control overrides, and shared geometry and painting callbacks. Use lui:define-toolkit or lui:register-toolkit; the API reference shows their exact signatures. Backend implementations may approximate optical effects differently: X11 and Wayland share the OpenGL renderer through GLX/EGL, while Cocoa uses whole-window material.")
     (:input "Input and inspection"
      "Tab and Shift-Tab move keyboard focus. Enter and Space activate a focused button, checkbox, or tab; Space inserts a space in an editor. Pointer clicks do not display a keyboard focus ring. Arrow keys navigate tabs."
      "When implementing a draggable control, handle :cancel by clearing its drag state. event-buttons reports the physical buttons on pointer motion when the backend knows them. Zero means all buttons are up, bit 0 means primary, bit 1 means secondary, and NIL means unknown."
-     "Keycodes are self-valued constants in lui.key: use (lui:key-pressed-p lui.key:enter), rather than keyword keycodes. Enter remains observable while activating a focused control. Key polling is independent of focus and event consumption. lui.key:key is the key type; lui.key:char->key and lui.key:key->char provide US-layout character conversions. Always qualify key constants with lui.key:."
+     "Keycodes are self-valued constants in lui.key: use (lui:key-pressed-p lui.protocols:key-enter), rather than keyword keycodes. Enter remains observable while activating a focused control. Key polling is independent of focus and event consumption. lui.protocols:key-key is the key type; lui.protocols:key-char->key and lui.protocols:key-to-char provide US-layout character conversions. Always qualify key constants with lui.key:."
      "Native labels and editors support double-click word selection and triple-click paragraph selection (paragraphs end at newlines). Dragging after a repeated click extends by that unit. A label drag may start in nearby empty space inside its containing layout, including below the text. Right-click opens Copy/Paste using the same toolkit menus as application menus; Paste is disabled for labels and Copy requires a selection. Escape or an outside click dismisses the menu. Pass :context-menu-p nil to lui:run to disable LUI context menus for that window. Ctrl-C/V (Command-C/V on macOS) use the system clipboard; Ctrl-Y remains the editor kill-buffer command."
      "Text editing uses Readline shortcuts: Ctrl-A/E move to the beginning/end, Ctrl-B/F move by character, Alt-B/F move by word, Ctrl-D deletes, Ctrl-H backspaces, Ctrl-K/U/W kill text, and Ctrl-Y yanks it. Ctrl-Shift-A or Command-A selects all where supported. Ctrl-D does not quit."
-     "Load the optional lui/debug system and call (lui.debug:set-debugger-enabled t) on a toggle action in your drawing function to attach a debugger to the current context. It displays the completed application tree, bounds, clipping, sizing, style, and text. Call (lui.debug:set-debugger-enabled nil) to close it. Debugger nodes are excluded from its own tree."
+     "Load the optional lui/debug system and call (lui:set-debugger-enabled t) on a toggle action in your drawing function to attach a debugger to the current context. It displays the completed application tree, bounds, clipping, sizing, style, and text. Call (lui:set-debugger-enabled nil) to close it. Debugger nodes are excluded from its own tree."
      "Clipboard and IME completeness vary by backend; full text shaping is not implemented. Native Wayland, X11, Windows, Cocoa, browser canvas, and raw terminal input use their own platform facilities. Check the project's current test matrix before assuming an untested platform configuration is verified.")
     (:fonts "Loading native fonts"
-     "Load a native backend before evaluating forms that mention lui.font. For example, evaluate (ql:quickload :lui/x11) first on X11, or (ql:quickload :lui/wayland) on Wayland. Loading lui/core or lui/demo alone does not load native fonts or a window backend. A reader error saying the LUI.FONT package does not exist means this loading step is missing; evaluate it separately before reading the configuration forms."
+     "Load lui/native or a native backend to install native font methods. For example, load lui/x11 or lui/wayland on Linux. Font configuration and generic methods belong to lui.protocols, which is already available with lui/core. Loading core or demo alone does not install a native font provider or window backend."
      "On Linux, start with the ordinary run call after loading the backend; font discovery is automatic. The native system loads font-discovery on Linux only. Fontconfig must be available for its system matching fallback; configured file and directory lookup still works when that matching is unavailable."
      "(lui:run (lambda () (lui:label \"Hello world\")) :backend :x11)"
      "Native font lookup first checks specific filenames directly in configured directories, then searches their subdirectories. On Linux it also searches /usr/share/fonts/, /usr/share/Fonts/, /usr/local/share/fonts/, ~/.fonts/, and $XDG_DATA_HOME/fonts/ (default ~/.local/share/fonts/). Fonts under TTF/ are found automatically, including /usr/share/Fonts/TTF/. No font setup is needed when a supported font is installed there. For fonts elsewhere, add a search root before calling lui:run. Linux paths are case-sensitive; use the actual path casing."
      "(pushnew #p\"/usr/share/Fonts/TTF/\"
-         lui.font:*font-directories* :test #'equal)
+         lui.protocols:*font-directories* :test #'equal)
 (lui:run (lambda () (lui:label \"Hello world\")) :backend :x11)"
-     "Use the directory that actually exists on your machine. The default candidate names include DejaVuSans.ttf, DejaVuSans-Bold.ttf, DejaVuSansMono.ttf, and DejaVuSansMono-Bold.ttf, as well as Liberation and Arial/Courier alternatives. Inspect lui.font:*font-names* for the complete mapping. If filename search finds nothing, Linux uses the font-discovery library and Fontconfig to match installed fonts by family and weight, accepting only standalone TrueType files readable by LUI. Set lui.font:*font-discovery-p* to NIL to disable this step. LUI does not load or call font-discovery on macOS, where its CoreText backend can crash; directory search and explicit overrides remain available there. Windows also keeps directory search. For other filenames on those platforms, set *font-names* or provide explicit file overrides below. You can instead set the LUI_FONT_DIR environment variable before starting Lisp to add one search directory."
+     "Use the directory that actually exists on your machine. The default candidate names include DejaVuSans.ttf, DejaVuSans-Bold.ttf, DejaVuSansMono.ttf, and DejaVuSansMono-Bold.ttf, as well as Liberation and Arial/Courier alternatives. Inspect lui.protocols:*font-names* for the complete mapping. If filename search finds nothing, Linux uses the font-discovery library and Fontconfig to match installed fonts by family and weight, accepting only standalone TrueType files readable by LUI. Set lui.protocols:*font-discovery-p* to NIL to disable this step. LUI does not load or call font-discovery on macOS, where its CoreText backend can crash; directory search and explicit overrides remain available there. Windows also keeps directory search. For other filenames on those platforms, set *font-names* or provide explicit file overrides below. You can instead set the LUI_FONT_DIR environment variable before starting Lisp to add one search directory."
      "Lookup order: *font-path* then LUI_FONT override the base face. Otherwise each family/weight checks *font-paths*, direct candidate filenames, recursive directory candidates, then Linux system discovery. Explicit paths are authoritative: a missing override is an error, not a request to substitute a different font. The directory example above is optional for standard Linux locations."
-     "To select a specific base TrueType file, bind lui.font:*font-path* around the entire lui:run call, or SETF it before opening the window. Check the file with PROBE-FILE first; NIL means that path was not found. LUI_FONT is the equivalent environment variable, used when *font-path* is NIL."
+     "To select a specific base TrueType file, bind lui.protocols:*font-path* around the entire lui:run call, or SETF it before opening the window. Check the file with PROBE-FILE first; NIL means that path was not found. LUI_FONT is the equivalent environment variable, used when *font-path* is NIL."
      "(probe-file #p\"/usr/share/Fonts/TTF/DejaVuSans.ttf\")
-(let ((lui.font:*font-path*
+(let ((lui.protocols:*font-path*
         #p\"/usr/share/Fonts/TTF/DejaVuSans.ttf\"))
   (lui:run (lambda () (lui:label \"Hello world\")) :backend :x11))"
-     "The base override covers normal sans-serif text only. Bold and monospace faces are resolved separately when requested, so configure their directory too, or supply explicit family/weight overrides in lui.font:*font-paths*. This is an association list whose keys are (family weight) lists and whose values are file pathnames or strings. For example, after loading the backend:"
-     "(setf lui.font:*font-paths*
+     "The base override covers normal sans-serif text only. Bold and monospace faces are resolved separately when requested, so configure their directory too, or supply explicit family/weight overrides in lui.protocols:*font-paths*. This is an association list whose keys are (family weight) lists and whose values are file pathnames or strings. For example, after loading the backend:"
+     "(setf lui.protocols:*font-paths*
       '(((:sans-serif :normal) .
          #p\"/usr/share/Fonts/TTF/DejaVuSans.ttf\")
         ((:sans-serif :bold) .
@@ -199,11 +199,11 @@
          #p\"/usr/share/Fonts/TTF/DejaVuSansMono.ttf\")
         ((:monospace :bold) .
          #p\"/usr/share/Fonts/TTF/DejaVuSansMono-Bold.ttf\")))"
-     "Replace these paths with existing TrueType files. A No TrueType font for (:SANS-SERIF :NORMAL) error means the base search found no candidate; the same error for another family/weight identifies the additional face to configure. Configure fonts before opening a window and reopen it after changes: faces are cached for the window lifetime. lui:run manages opening and closing its fonts; applications normally do not need to call open-font themselves. Browser fonts use browser font families, and terminal fonts are chosen by the terminal emulator; these native file settings do not change either.")
+     "Replace these paths with existing TrueType files. A No TrueType font for (:SANS-SERIF :NORMAL) error means the base search found no candidate; the same error for another family/weight identifies the additional face to configure. Configure fonts before opening a window and reopen it after changes: faces are cached for the window lifetime. lui:run manages opening and closing its fonts; applications normally do not need to call font-open themselves. Browser fonts use browser font families, and terminal fonts are chosen by the terminal emulator; these native file settings do not change either.")
     (:backends "Backends and running"
-     "Native: load lui/wayland or lui/x11 on Linux, lui/win32 on Windows, or lui/cocoa on macOS. X11 uses GLX and Wayland uses EGL with the shared OpenGL renderer; Windows and macOS use native drawing/compositing APIs. Font lookup searches lui.font:*font-directories* using the family/weight filenames in lui.font:*font-names*. LUI_FONT_DIR adds a preferred search directory. After direct matches, lookup searches subdirectories and the standard Linux system/user font roots, then uses font-discovery/Fontconfig on Linux if needed. Pass a TrueType path to open-font or set lui.font:*font-path* (or LUI_FONT) to override the base face, and set lui.font:*font-paths* for additional family/weight faces. The offscreen OpenGL system also supports rendering tests."
-     "Browser: make web-demo compiles the same gallery callback with JSCL and serves it locally. The web backend uses a high-DPI canvas for widgets and selectable HTML text for visible labels. Use make docs for the native docs browser, make docs-html for a standalone ECL/WebAssembly build/docs.html, and make docs-pages to refresh docs/index.html for hosting."
-     "Terminal: make terminal-demo loads lui/terminal. Uncursed handles terminal cells, Unicode widths, colors, input decoding, and incremental output; LUI maps widgets and events onto it. UI snapshots use lui.terminal-ui:render-terminal and require lui/terminal-ui. Terminal coordinates are cells; graphical coordinates are pixels."
+     "Native: load lui/wayland or lui/x11 on Linux, lui/win32 on Windows, or lui/cocoa on macOS. X11 uses GLX and Wayland uses EGL with the shared OpenGL renderer; Windows and macOS use native drawing/compositing APIs. Font lookup searches lui.protocols:*font-directories* using the family/weight filenames in lui.protocols:*font-names*. LUI_FONT_DIR adds a preferred search directory. After direct matches, lookup searches subdirectories and the standard Linux system/user font roots, then uses font-discovery/Fontconfig on Linux if needed. Pass a TrueType path to font-open or set lui.protocols:*font-path* (or LUI_FONT) to override the base face, and set lui.protocols:*font-paths* for additional family/weight faces. The offscreen OpenGL system also supports rendering tests."
+     "Browser: make web-ecl-demo compiles the gallery with ECL/Emscripten and serves it locally. JSCL is unsupported by the structure-specialized generic protocols. The web backend uses a high-DPI canvas for widgets and selectable HTML text for visible labels. Use make docs for the native docs browser, make docs-html for a standalone ECL/WebAssembly build/docs.html, and make docs-pages to refresh docs/index.html for hosting."
+     "Terminal: make terminal-demo loads lui/terminal. Uncursed handles terminal cells, Unicode widths, colors, input decoding, and incremental output; LUI maps widgets and events onto it. UI snapshots use lui:render-terminal and require lui/terminal-ui. Terminal coordinates are cells; graphical coordinates are pixels."
      "Build commands use GNU Make, Bash, and SBCL. Python is used by the existing integration tests and local web server. make test PLATFORM=core runs portable checks; native, gl, and platform-specific targets cover additional paths. See AGENTS.md for configuration, source registry setup, and platform validation guidance.")))
 
 (defstruct browser
@@ -285,7 +285,7 @@
 (defun symbol-rows (state)
   (let* ((width (reference-width))
          (key (list width (lui:current-toolkit)
-                    (lui.toolkit:toolkit-revision) lui:*unit*
+                    (lui:toolkit-revision) lui.protocols:*unit*
                     (lui:text-mode-p))))
     (unless (equal key (browser-row-key state))
       (let* ((text-p (lui:text-mode-p))
@@ -294,7 +294,7 @@
              (top 0))
         (flet ((probe (text)
                  (lui:measure-label text :font-family :monospace)))
-          (multiple-value-bind (advance line-height) (probe "M")
+          (multiple-value-bind (advance font-line-height) (probe "M")
             (let ((columns (max 1 (floor available (max 1 advance)))))
               (setf (browser-rows state)
                     (coerce
@@ -306,7 +306,7 @@
                            :for caption := (wrap-symbol title columns)
                            :for height :=
                            (+ (if text-p 1 12)
-                              (* line-height
+                              (* font-line-height
                                  (1+ (count #\Newline caption))))
                            :collect (prog1 (list index caption top height)
                                       (incf top height)))
@@ -393,12 +393,12 @@
            (offset (if page-p
                        (if viewport
                            (- (lui:page-scroll-position)
-                              (lui:box-y viewport) (lui:resolve-units (lui:units 0.5)))
+                              (lui.protocols:box-y viewport) (lui:resolve-units (lui:units 0.5)))
                            0)
                        (nth-value 1 (lui:scroll-position :docs-entries))))
            (bottom (+ offset (if page-p
                                  (lui:viewport-height)
-                                 (if viewport (lui:box-height viewport)
+                                 (if viewport (lui.protocols:box-height viewport)
                   (lui:resolve-units (lui:units 18))))))
            (start (max 0 (1- (or (position-if
                                   (lambda (row)
@@ -446,10 +446,10 @@
   (let ((box (lui:previous-box :docs-preview-canvas)))
     (when box
       (loop for event across (lui:events-for :docs-preview-canvas) do
-        (when (and (eq (lui:event-kind event) :press)
-                   (eq (lui:event-button event) :primary))
-          (push (list (/ (- (lui:event-x event) (lui:box-x box)) lui:*unit*)
-                      (/ (- (lui:event-y event) (lui:box-y box)) lui:*unit*))
+        (when (and (eq (lui.protocols:event-kind event) :press)
+                   (eq (lui.protocols:event-button event) :primary))
+          (push (list (/ (- (lui.protocols:event-x event) (lui.protocols:box-x box)) lui.protocols:*unit*)
+                      (/ (- (lui.protocols:event-y event) (lui.protocols:box-y box)) lui.protocols:*unit*))
                 (browser-circles state)))))
     (lui:canvas
                 (loop :for (x y) :in (browser-circles state)
@@ -670,8 +670,8 @@
               (lui:button
                 "Open debugger"
                 :id :docs-open-debug
-                :disabled-p (lui.debug:debugger-enabled-p))
-             (lui.debug:set-debugger-enabled t)))
+                :disabled-p (lui:debugger-enabled-p))
+             (lui:set-debugger-enabled t)))
          (dolist (paragraph (cddr guide))
            (lui:label paragraph
              :id paragraph :width (lui:grow)
@@ -729,7 +729,7 @@
    (lui:with-palette ((browser-palette state))
     (lui:panel (:width (lui:grow) :height (lui:grow)
                 :background
-                        (let ((colors (lui.toolkit:toolkit-palette)))
+                        (let ((colors (lui:toolkit-palette)))
                             (getf colors :window-background (getf colors
                   :background)))
                 :opacity 1 :frost 0 :radius 0
@@ -741,7 +741,7 @@
         (when (lui:button "View Full Demo" :id :docs-demo)
           (setf (browser-demo-p state) t))
         (when (lui:button "Show Debugger" :id :docs-debug)
-          (lui.debug:set-debugger-enabled t)))
+          (lui:set-debugger-enabled t)))
       (lui:row (:width (lui:grow) :gap (lui:units 3)
                 :cross-align :center)
         (lui:row (:gap (lui:units 1) :cross-align :center)

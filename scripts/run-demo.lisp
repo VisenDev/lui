@@ -7,7 +7,7 @@
 
 (asdf:load-asd (truename "lui.asd"))
 
-;; Load the host backends; an explicit LUI:*BACKEND* still selects one.
+;; Load the host backends; an explicit lui:*backend* still selects one.
 (asdf:load-system "lui")
 
 (asdf:load-system "lui/demo")

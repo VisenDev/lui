@@ -8,6 +8,7 @@
   (cond
     ((string= test "core")
      (asdf:test-system "lui/core")
+     (asdf:load-system "lui/backend-base")
      (load "modules/backend/backend-host.lisp")
      (load "tests/host.lisp"))
     ((string= test "native")
@@ -23,6 +24,8 @@
                (lisp-implementation-version)))
      (asdf:load-system (concatenate 'string "lui/" test))
      (asdf:load-system "lui/demo")
+     (asdf:load-system "lui/graphics")
      (when (string= test "wayland") (load "tests/support.lisp"))
+     (when (string= test "gl") (load "tests/render-support.lisp"))
      (load (format nil "tests/~A.lisp" test)))
     (t (error "Unknown test platform ~S." test))))

@@ -1,32 +1,7 @@
 (defpackage #:%lui.example.daw-demo
   (:use #:cl)
-  (:import-from #:%lui.example.daw-state #:session #:make-session #:session-song #:session-track
-    #:session-selected #:session-selection #:session-page #:session-octave
-    #:session-duration #:session-velocity #:session-path #:session-port
-    #:session-status #:session-player #:session-midi #:session-recorder
-    #:session-started #:session-last-time #:session-scratch #:session-playhead
-    #:session-play-start #:session-play-end #:session-play-loop-p
-    #:session-cycle-p #:session-cycle-start #:session-cycle-end
-    #:session-metronome-p #:session-snap #:session-view-bars #:session-tool
-    #:session-undo #:session-redo #:session-dirty-p #:session-gesture
-    #:session-pending #:session-pending-path #:session-close-after-save-p
-    #:session-file-input
-    #:session-devices #:session-device-index
-    #:gesture #:make-gesture #:gesture-kind #:gesture-beat #:gesture-pitch
-    #:gesture-end-beat #:gesture-end-pitch #:gesture-originals
-    #:gesture-snapshot #:gesture-notes #:gesture-changed-p
-    #:current-track #:recording-p #:playing-p #:editable-p #:checkpoint
-    #:undo-edit #:redo-edit #:select-notes #:clear-selection #:delete-selected
-    #:copy-selected #:paste-notes #:duplicate-selected #:quantize-selected
-    #:move-selected #:set-note-property #:change-bars #:select-track
-    #:reset-session-song #:snap-beat #:commit-gesture #:cancel-gesture
-    #:edit-note #:push-history)
-  (:import-from #:%lui.example.daw-model
-    #:note #:song #:make-song #:make-track #:clone-track #:track-name
-    #:track-notes #:track-volume #:track-muted-p #:track-solo-p #:track-wave
-    #:song-tracks #:song-tempo #:song-beats #:note-start #:note-duration
-    #:note-pitch #:note-velocity #:make-recorder #:midi-event
-    #:finish-recording #:render-wav #:save-song #:load-song)
+  (:import-from #:%lui.example.daw-state #:session #:make-session #:session-song #:session-track #:session-selected #:session-selection #:session-page #:session-octave #:session-duration #:session-velocity #:session-path #:session-port #:session-status #:session-player #:session-midi #:session-recorder #:session-started #:session-last-time #:session-scratch #:session-playhead #:session-play-start #:session-play-end #:session-play-loop-p #:session-cycle-p #:session-cycle-start #:session-cycle-end #:session-metronome-p #:session-snap #:session-view-bars #:session-tool #:session-undo #:session-redo #:session-dirty-p #:session-gesture #:session-pending #:session-pending-path #:session-close-after-save-p #:session-file-input #:session-devices #:session-device-index #:gesture #:make-gesture #:gesture-kind #:gesture-beat #:gesture-pitch #:gesture-end-beat #:gesture-end-pitch #:gesture-originals #:gesture-snapshot #:gesture-notes #:gesture-changed-p #:current-track #:recording-p #:playing-p #:editable-p #:checkpoint #:undo-edit #:redo-edit #:select-notes #:clear-selection #:delete-selected #:copy-selected #:paste-notes #:duplicate-selected #:quantize-selected #:move-selected #:set-note-property #:change-bars #:select-track #:reset-session-song #:snap-beat #:commit-gesture #:cancel-gesture #:edit-note #:push-history)
+  (:import-from #:%lui.example.daw-model #:note #:song #:make-song #:make-track #:clone-track #:track-name #:track-notes #:track-volume #:track-muted-p #:track-solo-p #:track-wave #:song-tracks #:song-tempo #:song-beats #:note-start #:note-duration #:note-pitch #:note-velocity #:make-recorder #:midi-event #:finish-recording #:render-wav #:save-song #:load-song)
   (:export #:main #:draw #:make-session #:session-song #:session-track
     #:session-selected #:session-status #:close-session #:start-recording
     #:stop-recording #:drain-midi #:session-midi #:session-recorder
@@ -682,7 +657,7 @@
          (title (ecase action (:load "Open project")
                   (:save-as "Save project as") (:wav "Export WAV")
                   (:mp3 "Export MP3"))))
-    (if (eq lui:*backend* :terminal)
+    (if (eq lui.protocols:*backend* :terminal)
         (make-pathname :type type
                        :defaults (pathname (session-file-input session)))
         ;; else
@@ -782,7 +757,7 @@
                        (if (plusp (length (session-path session)))
                            (session-path session) "Untitled project"))
                :width (lui:grow))
-    (when (eq lui:*backend* :terminal)
+    (when (eq lui.protocols:*backend* :terminal)
       (setf (session-file-input session)
             (lui:text-field :id :file-destination
                             :value (session-file-input session)
@@ -844,7 +819,7 @@
   (and (not (or (session-pending session) (playing-p session)
                 (recording-p session)))
        (loop :for event :across (lui:events-for (lui:focused-widget))
-             :thereis (lui:event-shortcut-p event lui.key:s :primary t))))
+             :thereis (lui.protocols:event-shortcut-p event lui.protocols:key-s :primary t))))
 
 (defun session-footer (session)
   "Keep status visible and reveal optional MIDI setup and instructions on demand."
@@ -922,6 +897,6 @@ Recording plays the backing mix and optional click, without live monitoring."
          (lui:run (lambda () (draw session)) :title "LUI Pocket Studio"
                   :interactive interactive :max-fps 30
                   :on-close (lambda () (request-session-close session))
-                  :width (unless (eq lui:*backend* :terminal) 1200)
-                  :height (unless (eq lui:*backend* :terminal) 880))
+                  :width (unless (eq lui.protocols:*backend* :terminal) 1200)
+                  :height (unless (eq lui.protocols:*backend* :terminal) 880))
       (close-session session))))

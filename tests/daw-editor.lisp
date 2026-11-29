@@ -1,19 +1,7 @@
 (defpackage #:%lui.tests.daw-editor
   (:use #:cl)
-  (:import-from #:%lui.example.daw-state
-    #:session-song #:session-selected #:session-selection
-    #:session-page #:session-octave #:session-view-bars #:session-tool
-    #:session-playhead #:session-cycle-p #:session-cycle-start #:session-cycle-end
-    #:session-play-start #:session-play-end #:session-play-loop-p
-    #:session-started #:session-undo #:session-redo #:session-dirty-p
-    #:session-pending #:session-status #:session-gesture
-    #:current-track #:edit-note #:delete-selected #:undo-edit #:redo-edit
-    #:copy-selected #:paste-notes #:select-notes #:move-selected
-    #:change-bars #:quantize-selected)
-  (:import-from #:%lui.example.daw-model
-    #:note #:make-note #:track-notes #:note-at #:note-start #:note-duration
-    #:note-pitch #:note-velocity #:song-beats #:make-track #:make-recorder
-    #:midi-event #:finish-recording #:render-wav #:make-song #:song-tracks)
+  (:import-from #:%lui.example.daw-state #:session-song #:session-selected #:session-selection #:session-page #:session-octave #:session-view-bars #:session-tool #:session-playhead #:session-cycle-p #:session-cycle-start #:session-cycle-end #:session-play-start #:session-play-end #:session-play-loop-p #:session-started #:session-undo #:session-redo #:session-dirty-p #:session-pending #:session-status #:session-gesture #:current-track #:edit-note #:delete-selected #:undo-edit #:redo-edit #:copy-selected #:paste-notes #:select-notes #:move-selected #:change-bars #:quantize-selected)
+  (:import-from #:%lui.example.daw-model #:note #:make-note #:track-notes #:note-at #:note-start #:note-duration #:note-pitch #:note-velocity #:song-beats #:make-track #:make-recorder #:midi-event #:finish-recording #:render-wav #:make-song #:song-tracks)
   (:import-from #:%lui.tests.daw #:make-editor-session)
   (:export #:run-tests))
 (in-package #:%lui.tests.daw-editor)
@@ -21,11 +9,11 @@
 (defun widget-box (context key)
   "Find a completed widget's actual bounds for coordinate-based input tests."
   (let ((box nil))
-    (%lui.layout:walk-elements
-     (%lui.frame:context-root context)
+    (lui:walk-elements
+     (lui:context-root context)
      (lambda (node)
-       (when (equal key (lui:widget-key (%lui.layout:element-id node)))
-         (setf box (%lui.layout:element-box node)))))
+       (when (equal key (lui:widget-key (lui:element-id node)))
+         (setf box (lui:element-box node)))))
     (assert box)
     box))
 
@@ -33,19 +21,19 @@
                                                            (buttons 1))
   "Create a physical pointer event, with no widget ID bypassing hit-testing."
   (let* ((box (widget-box context :piano-roll))
-         (scale (/ (- (lui:box-width box) 58) (* 4 (session-view-bars session))))
-         (row (/ (- (lui:box-height box) 26) 24))
+         (scale (/ (- (lui.protocols:box-width box) 58) (* 4 (session-view-bars session))))
+         (row (/ (- (lui.protocols:box-height box) 26) 24))
          (base (min 104 (* 12 (1+ (session-octave session))))))
-    (%lui.frame:make-event
+    (lui.protocols:event-make
      :kind kind :button button :buttons buttons
-     :x (+ (lui:box-x box) 58 (* (- beat (* 4 (session-page session))) scale))
-     :y (+ (lui:box-y box) 26 (* (+ (- (+ base 23) pitch) 0.5) row)))))
+     :x (+ (lui.protocols:box-x box) 58 (* (- beat (* 4 (session-page session))) scale))
+     :y (+ (lui.protocols:box-y box) 26 (* (+ (- (+ base 23) pitch) 0.5) row)))))
 
 (defun test-pointer-editing ()
   "Exercise real LUI capture: add, right-click delete, move, resize and cancel."
   (let ((session (make-editor-session))
         (context (%lui.tests.support:make-test-context)))
-    (setf (%lui.frame:context-text-mode-p context) nil)
+    (setf (lui:context-text-mode-p context) nil)
     (labels ((frame (&optional events)
                (lui:with-frame (context 1200 1200 :events events)
                  (%lui.example.daw-demo:draw session)))
@@ -98,13 +86,13 @@
       (pointer :move 7.9 48)
       (pointer :release 7.9 48 :primary 0)
       (assert (= 2 (length (session-selection session))))
-      (frame (list (%lui.frame:make-event :kind :key :key lui.key:delete)))
+      (frame (list (lui.protocols:event-make :kind :key :key lui.protocols:key-delete)))
       (assert (null (at 62 2)))
       (assert (null (at 65 4)))
       ;; Ordinary letters no longer trigger destructive editor commands.
-      (frame (list (%lui.frame:make-event :kind :text :value "z")))
+      (frame (list (lui.protocols:event-make :kind :text :value "z")))
       (assert (null (at 62 2)))
-      (frame (list (%lui.frame:make-event :kind :key :key lui.key:z
+      (frame (list (lui.protocols:event-make :kind :key :key lui.protocols:key-z
                                          :modifiers 2)))
       (assert (at 62 2))
       (assert (at 65 4))
@@ -126,7 +114,7 @@
                                                61 127/8 1/8))
          (other (%lui.example.daw-model:add-note (current-track session)
                                                 63 4 2)))
-    (setf (%lui.frame:context-text-mode-p context) nil
+    (setf (lui:context-text-mode-p context) nil
           (session-page session) 2
           (%lui.example.daw-state:session-snap session) 1)
     (select-notes session (vector last other))
@@ -272,7 +260,7 @@
   "Save after applying text edits queued in the same frame as Control-S."
   (let* ((session (make-editor-session))
          (context (%lui.tests.support:make-test-context))
-         (%lui.frame:*context* context)
+         (lui:*context* context)
          (base (format nil "build/daw-shortcut-~D" (get-internal-real-time)))
          (path (concatenate 'string base ".lisp")))
     (setf (%lui.example.daw-demo:session-path session) base)
@@ -280,13 +268,13 @@
          (progn
            (lui:with-frame (context 1200 1200)
              (%lui.example.daw-demo:draw session))
-           (setf (%lui.frame:context-focus context)
+           (setf (lui:context-focus context)
                  (lui:widget-id :track-name context))
            (lui:reset-editor :track-name "Keys")
            (lui:with-frame
                (context 1200 1200 :events
-                        (list (%lui.frame:make-event :kind :text :value "x")
-                              (%lui.frame:make-event :kind :key :key lui.key:s
+                        (list (lui.protocols:event-make :kind :text :value "x")
+                              (lui.protocols:event-make :kind :key :key lui.protocols:key-s
                                                      :modifiers 2)))
              (%lui.example.daw-demo:draw session))
            (assert (probe-file path))
@@ -301,18 +289,18 @@
   "Cancel and failed saves retain edits; Save and Discard retry the guard."
   (let* ((session (make-editor-session))
          (context (%lui.tests.support:make-test-context))
-         (%lui.frame:*context* context))
-    (setf (%lui.frame:context-on-close context)
+         (lui:*context* context))
+    (setf (lui:context-on-close context)
           (lambda () (%lui.example.daw-demo:request-session-close session)))
-    (assert (%lui.frame:accept-close-p context t))
+    (assert (lui:accept-close-p context t))
     (edit-note session 70 2)
-    (assert (not (%lui.frame:accept-close-p context t)))
+    (assert (not (lui:accept-close-p context t)))
     (assert (eq :close (session-pending session)))
     (%lui.example.daw-demo:resolve-close session :cancel)
     (assert (session-dirty-p session))
     (assert (null (session-pending session)))
-    (assert (not (%lui.frame:accept-close-p context)))
-    (%lui.frame:accept-close-p context t)
+    (assert (not (lui:accept-close-p context)))
+    (lui:accept-close-p context t)
     (with-open-file (stream "build/daw-close-blocker" :direction :output
                             :if-exists :supersede)
       (write-line "This file cannot be a directory." stream))
@@ -321,16 +309,16 @@
     (%lui.example.daw-demo:resolve-close session :confirm)
     (assert (session-dirty-p session))
     (assert (eq :close (session-pending session)))
-    (assert (not (%lui.frame:accept-close-p context)))
+    (assert (not (lui:accept-close-p context)))
     (setf (%lui.example.daw-demo:session-path session) "build/daw-close-test")
     (%lui.example.daw-demo:resolve-close session :confirm)
     (assert (probe-file "build/daw-close-test.lisp"))
     (assert (not (session-dirty-p session)))
-    (assert (%lui.frame:accept-close-p context))
+    (assert (lui:accept-close-p context))
     (edit-note session 72 3)
-    (%lui.frame:accept-close-p context t)
+    (lui:accept-close-p context t)
     (%lui.example.daw-demo:resolve-close session :alternate)
-    (assert (%lui.frame:accept-close-p context))))
+    (assert (lui:accept-close-p context))))
 
 (defun test-arrangement-confirmations ()
   "Keep graphical lanes disabled while any project confirmation is pending."
@@ -338,17 +326,17 @@
     (let ((session (make-editor-session :pending action))
           (context (%lui.tests.support:make-test-context))
           (lanes 0))
-      (setf (%lui.frame:context-text-mode-p context) nil)
+      (setf (lui:context-text-mode-p context) nil)
       (lui:with-frame (context 1200 1200)
         (%lui.example.daw-demo:draw session))
-      (%lui.layout:walk-elements
-       (%lui.frame:context-root context)
+      (lui:walk-elements
+       (lui:context-root context)
        (lambda (node)
          (when (eq :arrangement-lane
-                   (lui:widget-key (%lui.layout:element-id node)))
+                   (lui:widget-key (lui:element-id node)))
            (incf lanes)
-           (assert (%lui.widgets:widget-disabled-p
-                    (%lui.layout:element-content node))))))
+           (assert (lui:widget-disabled-p
+                    (lui:element-content node))))))
       (assert (= lanes (length (song-tracks (session-song session)))))
       (assert (eq action (session-pending session))))))
 
@@ -358,7 +346,7 @@
          (context (%lui.tests.support:make-test-context))
          (tracks (song-tracks (session-song session)))
          (track (aref tracks 1)))
-    (setf (%lui.frame:context-text-mode-p context) nil)
+    (setf (lui:context-text-mode-p context) nil)
     (labels ((frame (&optional events)
                (lui:with-frame (context 1200 1200 :events events)
                  (%lui.example.daw-demo:draw session))))
@@ -366,10 +354,10 @@
       ;; The last lane belongs to Organ. A physical click near the end of
       ;; the whole-song overview must reveal bar four, beyond the old view.
       (let ((box (widget-box context :arrangement-lane)))
-        (frame (list (%lui.frame:make-event
+        (frame (list (lui.protocols:event-make
                       :kind :press :button :primary :buttons 1
-                      :x (+ (lui:box-x box) (* 0.8 (lui:box-width box)))
-                      :y (+ (lui:box-y box) 30))))))
+                      :x (+ (lui.protocols:box-x box) (* 0.8 (lui.protocols:box-width box)))
+                      :y (+ (lui.protocols:box-y box) 30))))))
     (assert (= 2 (%lui.example.daw-state:session-track session)))
     (assert (= 3 (session-page session)))
     (assert (<= 12 (session-playhead session) 16))
@@ -393,38 +381,38 @@
   "Keep header controls inside aligned lanes across common window widths."
   (let ((session (make-editor-session))
         (context (%lui.tests.support:make-test-context)))
-    (setf (%lui.frame:context-text-mode-p context) nil)
+    (setf (lui:context-text-mode-p context) nil)
     (dolist (width '(800 1200 1800))
       (lui:with-frame (context width 1200)
         (%lui.example.daw-demo:draw session))
       (let ((headers nil)
             (lanes nil))
-        (%lui.layout:walk-elements
-         (%lui.frame:context-root context)
+        (lui:walk-elements
+         (lui:context-root context)
          (lambda (node)
-           (case (lui:widget-key (%lui.layout:element-id node))
-             (:track-header (push (%lui.layout:element-box node) headers))
+           (case (lui:widget-key (lui:element-id node))
+             (:track-header (push (lui:element-box node) headers))
              (:arrangement-lane
-              (push (%lui.layout:element-box node) lanes)))))
+              (push (lui:element-box node) lanes)))))
         (assert (= 3 (length headers) (length lanes)))
         (loop :for header :in headers :for lane :in lanes
-              :do (assert (plusp (lui:box-width lane)))
-                  (assert (<= (+ (lui:box-x header) (lui:box-width header))
-                              (lui:box-x lane)))
-                  (assert (<= (lui:box-y lane) (lui:box-y header)))
-                  (assert (<= (+ (lui:box-y header) (lui:box-height header))
-                              (+ (lui:box-y lane) (lui:box-height lane)))))))))
+              :do (assert (plusp (lui.protocols:box-width lane)))
+                  (assert (<= (+ (lui.protocols:box-x header) (lui.protocols:box-width header))
+                              (lui.protocols:box-x lane)))
+                  (assert (<= (lui.protocols:box-y lane) (lui.protocols:box-y header)))
+                  (assert (<= (+ (lui.protocols:box-y header) (lui.protocols:box-height header))
+                              (+ (lui.protocols:box-y lane) (lui.protocols:box-height lane)))))))))
 
 (defun test-responsive-layout ()
   "Use native text metrics to catch overflow and focus loss during resizing."
-  (let* ((font (lui.font:open-font))
-         (renderer (lui.draw:make-renderer :font font))
-         (context (%lui.frame:make-context
+  (let* ((font (lui.protocols:font-open))
+         (renderer (lui.protocols:renderer-make :font font))
+         (context (lui:make-context
                    :measure (lambda (widget width)
-                              (lui.draw:%measure-widget renderer widget width))))
-         (%lui.frame:*context* context)
+                              (lui:%measure-widget renderer widget width))))
+         (lui:*context* context)
          (session (%lui.example.daw-state:make-session))
-         (lui:*unit* 8)
+         (lui.protocols:*unit* 8)
          (focus nil))
     ;; Default startup must fit without scrolling, using real native metrics.
     (lui:with-frame (context 1200 880)
@@ -438,7 +426,7 @@
     (dotimes (toggle 2)
       (lui:with-frame
           (context 1200 880 :events
-                   (list (%lui.frame:make-event
+                   (list (lui.protocols:event-make
                           :kind :activate
                           :id (lui:widget-id :daw-details context))))
         (%lui.example.daw-demo:draw session))
@@ -456,15 +444,15 @@
            (lui:with-frame (context width 360)
              (%lui.example.daw-demo:draw session))
            (if focus
-               (assert (equal focus (%lui.frame:context-focus context)))
+               (assert (equal focus (lui:context-focus context)))
                (setf focus (lui:widget-id :track-name context)
-                     (%lui.frame:context-focus context) focus))
-           (%lui.layout:walk-elements
-            (%lui.frame:context-root context)
+                     (lui:context-focus context) focus))
+           (lui:walk-elements
+            (lui:context-root context)
             (lambda (node)
-              (let ((box (%lui.layout:element-box node)))
-                (assert (>= (lui:box-x box) 0))
-                (assert (<= (+ (lui:box-x box) (lui:box-width box))
+              (let ((box (lui:element-box node)))
+                (assert (>= (lui.protocols:box-x box) 0))
+                (assert (<= (+ (lui.protocols:box-x box) (lui.protocols:box-width box))
                             (+ width 0.01))))))
            ;; A short window must still expose file actions by scrolling.
            (lui:with-frame (context width 360)
@@ -479,28 +467,28 @@
          (setf (session-pending session) :close)
          (lui:with-frame (context 320 240)
            (%lui.example.daw-demo:draw session))
-         (%lui.layout:walk-elements
-          (%lui.frame:context-modal context)
+         (lui:walk-elements
+          (lui:context-modal context)
           (lambda (node)
-            (let ((widget (%lui.layout:element-content node))
-                  (box (%lui.layout:element-box node))
-                  (clip (%lui.layout:element-clip node)))
-              (when (and (%lui.widgets:widget-p widget)
-                         (eq (%lui.widgets:widget-kind widget) :button))
-                (assert (<= (lui:box-x clip) (lui:box-x box)))
-                (assert (<= (lui:box-y clip) (lui:box-y box)))
-                (assert (<= (+ (lui:box-x box) (lui:box-width box))
-                            (+ (lui:box-x clip) (lui:box-width clip))))
-                (assert (<= (+ (lui:box-y box) (lui:box-height box))
-                            (+ (lui:box-y clip) (lui:box-height clip)))))))))
-      (lui.font:close-font font))))
+            (let ((widget (lui:element-content node))
+                  (box (lui:element-box node))
+                  (clip (lui:element-clip node)))
+              (when (and (lui:widget-p widget)
+                         (eq (lui:widget-kind widget) :button))
+                (assert (<= (lui.protocols:box-x clip) (lui.protocols:box-x box)))
+                (assert (<= (lui.protocols:box-y clip) (lui.protocols:box-y box)))
+                (assert (<= (+ (lui.protocols:box-x box) (lui.protocols:box-width box))
+                            (+ (lui.protocols:box-x clip) (lui.protocols:box-width clip))))
+                (assert (<= (+ (lui.protocols:box-y box) (lui.protocols:box-height box))
+                            (+ (lui.protocols:box-y clip) (lui.protocols:box-height clip)))))))))
+      (lui.protocols:font-close font))))
 
 (defun test-track-context-menu ()
   "Route header right-clicks to the clicked track and retain delete confirmation."
   (let* ((session (make-editor-session))
          (context (%lui.tests.support:make-test-context))
          (track (aref (song-tracks (session-song session)) 1)))
-    (setf (%lui.frame:context-text-mode-p context) nil)
+    (setf (lui:context-text-mode-p context) nil)
     (labels ((frame (&optional events)
                (lui:with-frame (context 1200 1200 :events events)
                  (%lui.example.daw-demo:draw session)))
@@ -509,25 +497,25 @@
                (let ((box nil))
                  ;; Resolve the second header directly in declaration order.
                  (let ((headers nil))
-                   (%lui.layout:walk-elements
-                    (%lui.frame:context-root context)
+                   (lui:walk-elements
+                    (lui:context-root context)
                     (lambda (node)
                       (when (equal :select-track
-                                   (lui:widget-key (%lui.layout:element-id node)))
-                        (push (%lui.layout:element-box node) headers))))
+                                   (lui:widget-key (lui:element-id node)))
+                        (push (lui:element-box node) headers))))
                    (setf box (second (nreverse headers))))
-                 (frame (list (%lui.frame:make-event
+                 (frame (list (lui.protocols:event-make
                                :kind :press :button :secondary :buttons 2
-                               :x (+ 2 (lui:box-x box))
-                               :y (+ 2 (lui:box-y box)))))))
+                               :x (+ 2 (lui.protocols:box-x box))
+                               :y (+ 2 (lui.protocols:box-y box)))))))
              (activate (key)
                (let* ((box (widget-box context key))
-                      (x (+ (lui:box-x box) (/ (lui:box-width box) 2)))
-                      (y (+ (lui:box-y box) (/ (lui:box-height box) 2))))
-                 (frame (list (%lui.frame:make-event
+                      (x (+ (lui.protocols:box-x box) (/ (lui.protocols:box-width box) 2)))
+                      (y (+ (lui.protocols:box-y box) (/ (lui.protocols:box-height box) 2))))
+                 (frame (list (lui.protocols:event-make
                                :kind :press :button :primary :buttons 1
                                :x x :y y)))
-                 (frame (list (%lui.frame:make-event
+                 (frame (list (lui.protocols:event-make
                                :kind :release :button :primary :buttons 0
                                :x x :y y))))))
       (open-menu)

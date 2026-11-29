@@ -119,8 +119,8 @@
                   "Stale public API entry ~A:~A." (car scope) name))))
     (dolist (name '("SPACER" "HR" "VR"))
       (assert (entry entries "lui" name)))
-    (dolist (name '("RENDERER" "FONT" "SET-DEBUGGER-ENABLED"
-                    "RENDER-TERMINAL" "RENDER-PDF"))
+    (dolist (name '("RENDERER" "FONT"
+                    "RENDER-PDF"))
       (assert (null (entry entries "lui" name))))
     (let ((node (entry entries "lui.retained" "NODE"))
           (label (entry entries "lui.retained" "MAKE-LABEL"))
@@ -160,11 +160,11 @@
       (assert (search "column-span" (getf cell :signature)))
       (assert (null (search "column-gap" (getf cell :signature)))))
     (assert (plusp (length (getf button :documentation))))
-    (dolist (pair '(("lui.web" "MOUNT") ("lui.font" "*FONT-PATH*")
-                    ("lui.draw" "RENDERER-POLYGONS")
-                    ("lui.toolkit" "REGISTER-TOOLKIT-RENDERING")
-                    ("lui.palette" "PALETTE-FOREGROUND")
-                    ("lui.glass" "*GLASS-DEFAULTS*")))
+    (dolist (pair '(("lui.backend" "WEB-MOUNT") ("lui.protocols" "*FONT-PATH*")
+                    ("lui.protocols" "RENDERER-POLYGONS")
+                    ("lui" "REGISTER-TOOLKIT-RENDERING")
+                    ("lui" "PALETTE-FOREGROUND")
+                    ("lui" "*GLASS-DEFAULTS*")))
       (assert (entry entries (first pair) (second pair))))
     (dolist (package '("%lui.fn" "%lui.widgets" "%lui.gl"
                        "%lui.wayland-protocol" "lui.web.style"
@@ -175,7 +175,7 @@
                     ("%lui.frame" "BEGIN-FRAME")
                     ("%lui.frame" "CONTEXT-STATE")
                     ("lui.draw" "PAINT-FRAME")
-                    ("lui.font" "FONT-LOADER")))
+                    ("lui.protocols" "FONT-LOADER")))
       (assert (null (entry entries (first pair) (second pair)))))
     (assert (null (find-package :%lui.cocoa)))
     (assert (null (find-package :%lui.win32)))

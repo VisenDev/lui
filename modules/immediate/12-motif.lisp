@@ -1,12 +1,4 @@
-(defpackage #:lui.motif
-  (:use #:cl)
-  (:import-from #:lui.toolkit #:define-toolkit)
-  (:export #:label #:button #:checkbox #:radio #:slider #:text-field #:panel
-           #:tab
-           #:canvas #:gauge #:list-item #:cell
-           #:*motif-defaults*))
-
-(in-package #:lui.motif)
+(in-package #:lui)
 
 (defvar *motif-defaults*
   '(:panel-options (:padding 2)
@@ -17,6 +9,6 @@
   "Motif uses opaque gray surfaces with raised buttons and recessed fields.
 Bind this plist to adjust the surface, text, or selection accent colors.")
 
-(define-toolkit :motif *motif-defaults* panel
-                label button tab checkbox radio slider text-field cell
-                list-item gauge canvas)
+(define-toolkit :motif *motif-defaults* motif-panel
+                motif-label motif-button motif-tab motif-checkbox motif-radio motif-slider motif-text-field motif-cell
+                motif-list-item motif-gauge motif-canvas)

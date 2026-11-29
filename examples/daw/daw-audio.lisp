@@ -1,9 +1,6 @@
 (defpackage #:%lui.example.daw-audio
   (:use #:cl)
-  (:import-from #:%lui.example.daw-model
-                #:track #:song #:song-tracks #:song-tempo #:song-master-volume
-                #:track-volume #:audible-p #:render-dry-track #:make-effect-state
-                #:configure-effects #:effect-sample #:mix-metronome)
+  (:import-from #:%lui.example.daw-model #:track #:song #:song-tracks #:song-tempo #:song-master-volume #:track-volume #:audible-p #:render-dry-track #:make-effect-state #:configure-effects #:effect-sample #:mix-metronome)
   (:export #:player #:open-player #:close-player #:pump #:position-beat
            #:active-p #:mix-block #:player-sent #:player-device
            #:player-frames #:player-rate #:audio-error #:prepare-player #:set-cycle))

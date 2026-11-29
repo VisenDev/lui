@@ -1,9 +1,4 @@
-(defpackage #:lui.geometry
-  (:use #:cl #:%lui.fn)
-  (:export #:point #:contour #:contours #:box #:box-right #:box-bottom
-           #:intersect-boxes #:make-box #:box-x #:box-y #:box-width
-           #:box-height #:*unit*))
-(in-package #:lui.geometry)
+(in-package #:lui.protocols)
 
 (deftype point () "An X/Y coordinate pair." '(cons real real))
 
@@ -11,7 +6,7 @@
 
 (deftype contours () "A vector of polygon contours." '(vector contour))
 
-(defstruct box
+(defstruct (box (:constructor box-make) (:copier box-copy))
   "Axis-aligned bounds in backend coordinates: X, Y, WIDTH, and HEIGHT."
   (x 0 :type real)
   (y 0 :type real)
@@ -30,7 +25,7 @@
   "Return the axis-aligned intersection of A and B; disjoint boxes have zero size."
   (let ((x (max (box-x a) (box-x b)))
         (y (max (box-y a) (box-y b))))
-    (make-box :x x :y y
+    (box-make :x x :y y
               :width (max 0 (- (min (box-right a)
                                     (box-right b))
                                x))

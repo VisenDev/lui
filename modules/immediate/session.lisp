@@ -1,45 +1,22 @@
-(defpackage #:%lui.session
-  (:use #:cl #:%lui.fn)
-  (:export #:*queries* #:query #:make-client #:*graphics-client*))
-(in-package #:%lui.session)
+(in-package #:lui)
 
-(defvar *queries* (make-hash-table :test 'eq)
-  "Optional surface-specific client queries.")
+(defmethod backend-update ((context context) width height draw &key events)
+  (let ((*active-backend* context))
+    (call-with-frame context width height draw :events events)))
 
-(fn (query t) ((context %lui.frame:context) (operation symbol) (arguments list))
-  "Answer backend input and scheduling queries against immediate UI state."
-  (case operation
-    (:wait (apply #'%lui.frame:frame-wait context arguments))
-    (:close (apply #'%lui.frame:accept-close-p context arguments))
-    (:pending (apply #'%lui.frame:pending-input-context context arguments))
-    (:text-input (%lui.widgets:text-field-focused-p context))
-    (:activation (%lui.widgets:activation-focused-p context))
-    (:cursor (apply #'%lui.widgets:cursor-at context arguments))
-    (:frame-rate-limit
-     (let ((%lui.frame:*context* context)) (%lui.frame:frame-rate-limit)))
-    (:root (%lui.frame:context-root context))
-    (:close-requested
-     (setf (%lui.frame:context-close-requested-p context) (first arguments)))
-    (:posted-events (%lui.frame:context-posted-events context))
-    (:page-height (%lui.frame:context-height context))
-    (:take-page-scroll
-     (shiftf (%lui.frame:context-requested-page-top context) nil))
-    (:page-viewport
-     (setf (%lui.frame:context-page-height-p context) (first arguments)
-           (%lui.frame:context-page-top context) (second arguments)))
-    (:on-close (%lui.frame:context-on-close context))
-    (otherwise
-     (let ((query (gethash operation *queries*)))
-       (when query (apply query context arguments))))))
+(defmethod backend-pending-input ((context context) events &optional width height)
+  (pending-input-context context events width height))
 
-(fn (make-client lui.session:client)
-    ((create function) &optional ((paint (or null function)) nil))
-  "Adapt immediate frames to a backend-owned session and update loop."
-  (lui.session:make-client
-   :create create
-   :update (lambda (context width height draw events)
-             (%lui.frame:call-with-frame context width height draw
-                                         :events events))
-   :paint paint :query #'query))
-
-(defvar *graphics-client* nil "Immediate-mode graphical session adapter.")
+(defmethod backend-text-input-p ((context context))
+  (text-field-focused-p context))
+(defmethod backend-activation-p ((context context))
+  (activation-focused-p context))
+(defmethod backend-cursor ((context context) x y)
+  (cursor-at context x y))
+(defmethod backend-root ((context context)) (context-root context))
+(defmethod backend-posted-events ((context context)) (context-posted-events context))
+(defmethod backend-page-height ((context context)) (context-height context))
+(defmethod backend-take-page-scroll ((context context))
+  (shiftf (context-requested-page-top context) nil))
+(defmethod backend-page-viewport ((context context) page-p top)
+  (setf (context-page-height-p context) page-p (context-page-top context) top))

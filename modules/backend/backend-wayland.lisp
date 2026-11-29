@@ -1,14 +1,8 @@
-(defpackage #:%lui.wayland-protocol
-  (:use #:cl #:%lui.fn)
-  (:export #:interface #:request #:listen-proxy #:destroy-proxy
-           #:connect-display #:disconnect-display #:roundtrip
-           #:dispatch-display #:flush-display #:pump-display
-           #:call-with-interfaces))
-(in-package #:%lui.wayland-protocol)
+(in-package #:lui.backend)
 
-(cffi:define-foreign-library wayland-client
+(cffi:define-foreign-library wl-wayland-client
     (:unix (:or "libwayland-client.so.0" "libwayland-client.so")))
-(cffi:use-foreign-library wayland-client)
+(cffi:use-foreign-library wl-wayland-client)
 
 (cffi:defcstruct wl-message
     (name :pointer)
@@ -26,26 +20,26 @@
 (cffi:defcstruct pollfd
     (fd :int) (events :short) (revents :short))
 
-(cffi:defcfun ("wl_display_connect" connect-display) :pointer
+(cffi:defcfun ("wl_display_connect" wl-connect-display) :pointer
   "Connect to NAME (a C string pointer), or the default display for a null pointer.
 Return a display pointer, or a null pointer when the connection fails."
   (name :pointer))
-(cffi:defcfun ("wl_display_disconnect" disconnect-display) :void
+(cffi:defcfun ("wl_display_disconnect" wl-disconnect-display) :void
   "Disconnect DISPLAY and release its client-side connection resources."
   (display :pointer))
-(cffi:defcfun ("wl_display_roundtrip" roundtrip) :int
+(cffi:defcfun ("wl_display_roundtrip" wl-roundtrip) :int
   "Flush DISPLAY and dispatch callbacks until a synchronization reply arrives.
 Return the dispatched event count, or -1 on error; this call blocks."
   (display :pointer))
-(cffi:defcfun ("wl_display_dispatch" dispatch-display) :int
+(cffi:defcfun ("wl_display_dispatch" wl-dispatch-display) :int
   "Read and dispatch DISPLAY callbacks, blocking until events are available.
 Return the dispatched event count, or -1 on error."
   (display :pointer))
-(cffi:defcfun ("wl_display_flush" flush-display) :int
+(cffi:defcfun ("wl_display_flush" wl-flush-display) :int
   "Send buffered DISPLAY requests without blocking for compositor replies.
 Return bytes written, or -1 when the connection is not writable or has failed."
   (display :pointer))
-(cffi:defcfun ("wl_proxy_destroy" destroy-proxy) :void
+(cffi:defcfun ("wl_proxy_destroy" wl-destroy-proxy) :void
   "Release the client-side PROXY without sending a protocol destructor request."
   (proxy :pointer))
 (cffi:defcfun ("wl_proxy_add_listener" add-listener) :int
@@ -53,34 +47,34 @@ Return bytes written, or -1 when the connection is not writable or has failed."
 (cffi:defcfun ("wl_proxy_get_version" proxy-version) :uint32
   (proxy :pointer))
 (cffi:defcfun ("wl_proxy_marshal_array_flags" marshal) :pointer
-  (proxy :pointer) (opcode :uint32) (interface :pointer)
+  (proxy :pointer) (opcode :uint32) (wl-interface :pointer)
   (version :uint32) (flags :uint32) (args :pointer))
 
-(defvar *interfaces*)
-(defvar *interface-storage*)
+(defvar *wl-interfaces*)
+(defvar *wl-interface-storage*)
 
-(fn (allocate-metadata cffi:foreign-pointer) (type &rest options)
+(fn (wl-allocate-metadata cffi:foreign-pointer) (type &rest options)
   "Allocate foreign protocol metadata and register it for scoped cleanup."
   (let ((pointer (apply #'cffi:foreign-alloc type options)))
-    (push pointer *interface-storage*)
+    (push pointer *wl-interface-storage*)
     pointer))
 
-(fn (metadata-string cffi:foreign-pointer) ((text string))
+(fn (wl-metadata-string cffi:foreign-pointer) ((text string))
   "Allocate a protocol string whose lifetime follows the interface metadata scope."
   (let ((pointer (cffi:foreign-string-alloc text)))
-    (push pointer *interface-storage*)
+    (push pointer *wl-interface-storage*)
     pointer))
 
-(fn (interface cffi:foreign-pointer) ((name string))
+(fn (wl-interface cffi:foreign-pointer) ((name string))
   "Return connection-scoped extension metadata or a core interface pointer by NAME."
-  (or (gethash name *interfaces*)
+  (or (gethash name *wl-interfaces*)
       (cffi:foreign-symbol-pointer
        (concatenate 'string name "_interface"))))
 
-(fn (make-messages cffi:foreign-pointer) ((descriptions list))
+(fn (wl-make-messages cffi:foreign-pointer) ((descriptions list))
   "Build foreign Wayland message descriptors from protocol descriptions."
   (let ((messages
-         (allocate-metadata '(:struct wl-message)
+         (wl-allocate-metadata '(:struct wl-message)
                             :count (max 1 (length descriptions)))))
     (loop :for (name signature types) :in descriptions
           :for i :from 0
@@ -88,50 +82,50 @@ Return bytes written, or -1 when the connection is not writable or has failed."
           (cffi:mem-aptr messages '(:struct wl-message) i)
           :do
           (let ((type-array
-                 (allocate-metadata :pointer
+                 (wl-allocate-metadata :pointer
                                     :count (max 1 (length types)))))
             (loop :for type :in types :for j :from 0
                   :do (setf (cffi:mem-aref type-array :pointer j)
-                            (if type (interface type)
+                            (if type (wl-interface type)
                                 ;; else
                                 (cffi:null-pointer))))
             (setf
              (cffi:foreign-slot-value message '(:struct wl-message) 'name)
-             (metadata-string name)
+             (wl-metadata-string name)
              (cffi:foreign-slot-value message '(:struct wl-message)
                                       'signature)
-             (metadata-string signature)
+             (wl-metadata-string signature)
              (cffi:foreign-slot-value message '(:struct wl-message) 'types)
              type-array)))
     messages))
 
-(fn (define-interfaces (values)) ((descriptions list))
+(fn (wl-define-interfaces (values)) ((descriptions list))
   "Allocate and connect the interface descriptions needed by Wayland requests."
   ;; Metadata belongs to the active connection, never to a saved Lisp image.
   (dolist (description descriptions)
-    (setf (gethash (first description) *interfaces*)
-          (allocate-metadata '(:struct wl-interface))))
+    (setf (gethash (first description) *wl-interfaces*)
+          (wl-allocate-metadata '(:struct wl-interface))))
   (dolist (description descriptions)
     (destructuring-bind (name methods events) description
-      (let ((pointer (interface name)))
+      (let ((pointer (wl-interface name)))
         (setf
          (cffi:foreign-slot-value pointer '(:struct wl-interface) 'name)
-         (metadata-string name)
+         (wl-metadata-string name)
          (cffi:foreign-slot-value pointer '(:struct wl-interface) 'version)
          1
          (cffi:foreign-slot-value pointer '(:struct wl-interface)
                                   'method-count)
          (length methods)
          (cffi:foreign-slot-value pointer '(:struct wl-interface) 'methods)
-         (make-messages methods)
+         (wl-make-messages methods)
          (cffi:foreign-slot-value pointer '(:struct wl-interface)
                                   'event-count)
          (length events)
          (cffi:foreign-slot-value pointer '(:struct wl-interface) 'events)
-         (make-messages events)))))
+         (wl-make-messages events)))))
   (values))
 
-(fn (request cffi:foreign-pointer) (proxy (opcode integer) result-interface
+(fn (wl-request cffi:foreign-pointer) (proxy (opcode integer) result-interface
                                     (args list)
                                     &optional version (destroy-p nil))
   "Marshal a Wayland request OPCODE to PROXY with typed argument conses ARGS.
@@ -153,27 +147,27 @@ proxy version; DESTROY-P tells libwayland to destroy the sending proxy."
                      ;; else
                      (setf (cffi:mem-ref pointer type) value)))
            (marshal proxy opcode
-                    (if result-interface (interface result-interface)
+                    (if result-interface (wl-interface result-interface)
                         ;; else
                         (cffi:null-pointer))
                     (or version (proxy-version proxy))
                     (if destroy-p 1 0) arguments))
       (dolist (string strings) (cffi:foreign-string-free string)))))
 
-(fn (listen-proxy cffi:foreign-pointer) (proxy (callbacks list))
+(fn (wl-listen-proxy cffi:foreign-pointer) (proxy (callbacks list))
   "Return listener storage; caller frees it after destroying the proxy."
   (let ((listeners (cffi:foreign-alloc :pointer :count (length callbacks))))
     (loop :for callback :in callbacks :for i :from 0
           :do (setf (cffi:mem-aref listeners :pointer i) callback))
     (unless (zerop (add-listener proxy listeners (cffi:null-pointer)))
       (cffi:foreign-free listeners)
-      (error '%lui.conditions:backend-error
+      (error 'backend-error
              :backend :wayland
              :operation :listen-proxy
              :format-control "Cannot install Wayland listener."))
     listeners))
 
-(fn (pump-display (values)) (display &optional (timeout 16))
+(fn (wl-pump-display (values)) (display &optional (timeout 16))
   "Flush requests, wait briefly for readable input, and dispatch pending callbacks.
 Signal an error when the display disconnects or its read/dispatch operation fails."
 
@@ -187,13 +181,13 @@ Signal an error when the display disconnects or its read/dispatch operation fail
 
         (when (minusp (cffi:foreign-funcall "wl_display_dispatch_pending"
                                             :pointer display :int))
-          (error '%lui.conditions:backend-error
+          (error 'backend-error
                  :backend :wayland
                  :operation :pump-display
                  :format-control "Wayland display disconnected.")))
 
   ;; Flush requests before polling; an unread reservation must be cancelled.
-  (flush-display display)
+  (wl-flush-display display)
   (cffi:with-foreign-object (poll '(:struct pollfd))
     (cffi:with-foreign-slots ((fd events revents) poll (:struct pollfd))
       (setf fd (cffi:foreign-funcall "wl_display_get_fd"
@@ -205,7 +199,7 @@ Signal an error when the display disconnects or its read/dispatch operation fail
             (when (minusp
                    (cffi:foreign-funcall "wl_display_read_events"
                                          :pointer display :int))
-              (error '%lui.conditions:backend-error
+              (error 'backend-error
                      :backend :wayland
                      :operation :pump-display
                      :format-control "Wayland read failed."))
@@ -216,14 +210,14 @@ Signal an error when the display disconnects or its read/dispatch operation fail
     ;; Dispatch newly read callbacks and report connection failures.
     (when (minusp (cffi:foreign-funcall "wl_display_dispatch_pending"
                                         :pointer display :int))
-      (error '%lui.conditions:backend-error
+      (error 'backend-error
              :backend :wayland
              :operation :pump-display
              :format-control "Wayland dispatch failed.")))
   (values))
 
 ;; XDG shell and optional desktop extensions. See NOTICE for licenses.
-(defparameter *xdg-interfaces*
+(defparameter *wl-xdg-interfaces*
   '(("xdg_wm_base"
      (("destroy" "" ())
       ("create_positioner" "n" ("xdg_positioner"))
@@ -305,30 +299,27 @@ Signal an error when the display disconnects or its read/dispatch operation fail
      (("destroy" "" ()) ("set_shape" "uu" (nil nil)))
      ())))
 
-(fn (call-with-interfaces t) ((function function))
+(fn (wl-call-with-interfaces t) ((function function))
   "Call FUNCTION with fresh dynamically scoped Wayland extension metadata.
 Free all interface allocations on return or error; proxies must not outlive it."
-  (let ((*interfaces* (make-hash-table :test 'equal))
-        (*interface-storage* nil))
+  (let ((*wl-interfaces* (make-hash-table :test 'equal))
+        (*wl-interface-storage* nil))
     (unwind-protect
          (progn
-           (define-interfaces *xdg-interfaces*)
+           (wl-define-interfaces *wl-xdg-interfaces*)
            (funcall function))
-      (dolist (pointer *interface-storage*)
+      (dolist (pointer *wl-interface-storage*)
         (cffi:foreign-free pointer)))))
 
-(defpackage #:%lui.wayland
-  (:use #:cl #:%lui.fn #:lui.runtime #:lui.geometry #:lui.session #:lui.font
-        #:lui.renderer #:%lui.gl #:%lui.wayland-protocol)
-  (:export #:run-wayland))
-(in-package #:%lui.wayland)
+
+(in-package #:lui.backend)
 
 (cffi:define-foreign-library wayland-egl
     (:unix (:or "libwayland-egl.so.1" "libwayland-egl.so")))
-(cffi:define-foreign-library xkbcommon
+(cffi:define-foreign-library wayland-xkbcommon
     (:unix (:or "libxkbcommon.so.0" "libxkbcommon.so")))
 (cffi:use-foreign-library wayland-egl)
-(cffi:use-foreign-library xkbcommon)
+(cffi:use-foreign-library wayland-xkbcommon)
 
 (cffi:define-foreign-library wayland-cursor
     (:unix (:or "libwayland-cursor.so.0" "libwayland-cursor.so")))
@@ -338,13 +329,13 @@ Free all interface allocations on return or error; proxies must not outlive it."
     (width :uint) (height :uint) (hotspot-x :uint) (hotspot-y :uint)
     (delay :uint))
 
-(defstruct clipboard-offer
+(defstruct (wayland-clipboard-offer (:constructor wayland-make-clipboard-offer) (:copier wayland-copy-clipboard-offer))
   "Incoming Wayland offer and its independently owned listener storage."
   (proxy (cffi:null-pointer) :type cffi:foreign-pointer)
   (listener (cffi:null-pointer) :type cffi:foreign-pointer)
   (mime nil :type (or null string)))
 
-(defstruct wl-window
+(defstruct (wayland-wl-window (:constructor wayland-make-wl-window) (:copier wayland-copy-wl-window))
   display registry compositor shell seat surface xdg toplevel
   decoration-manager decoration decoration-mode pending-decoration-mode
   viewporter viewport fractional-manager fractional-object
@@ -356,7 +347,7 @@ Free all interface allocations on return or error; proxies must not outlive it."
   (viewport-width 0 :type integer) (viewport-height 0 :type integer)
   clipboard-manager clipboard-device clipboard-source clipboard-listener
   clipboard-text clipboard-serial
-  (clipboard-incoming nil :type (or null clipboard-offer))
+  (clipboard-incoming nil :type (or null wayland-clipboard-offer))
   (clipboard-offers (make-hash-table :test 'eql) :type hash-table)
   (paste-fd nil :type (or null integer))
   (paste-receiver nil :type (or null function))
@@ -375,38 +366,38 @@ Free all interface allocations on return or error; proxies must not outlive it."
   (x 0 :type real) (y 0 :type real) (buttons 0 :type integer)
   (configured-p nil :type boolean) (quit-p nil :type boolean)
   (events nil :type list) (listeners nil :type list))
-(defvar *window*)
+(defvar *wayland-window*)
 
-(fn (attach-listener (values)) (proxy (callbacks list))
+(fn (wayland-attach-listener (values)) (proxy (callbacks list))
   "Attach callback pointers to a proxy for the active window."
-  (push (listen-proxy proxy callbacks) (wl-window-listeners *window*))
+  (push (wl-listen-proxy proxy callbacks) (wayland-wl-window-listeners *wayland-window*))
   (values))
 
-(defmacro callback (name arguments &body body)
+(defmacro wayland-callback (name arguments &body body)
   "Define a Wayland callback using the protocol ABI and declared arguments."
   `(cffi:defcallback ,name :void
      ((data :pointer) (proxy :pointer) ,@arguments)
      (declare (ignore data) (ignorable proxy))
      ,@body))
 
-(fn (queue-input (values)) ((kind symbol) &rest options)
+(fn (wayland-queue-input (values)) ((kind symbol) &rest options)
   "Append a translated input event to the active Wayland window's queue."
-  (push (apply #'make-event :kind kind options)
-        (wl-window-events *window*))
+  (push (apply #'event-make :kind kind options)
+        (wayland-wl-window-events *wayland-window*))
   (values))
 
-(fn (release-clipboard-source (values)) ((window wl-window))
+(fn (wayland-release-clipboard-source (values)) ((window wayland-wl-window))
   "Destroy WINDOW's current clipboard data source and clear its ownership."
-  (when (wl-window-clipboard-source window)
-    (request (wl-window-clipboard-source window) 1 nil nil nil t)
-    (setf (wl-window-clipboard-source window) nil
-          (wl-window-clipboard-text window) nil))
-  (when (wl-window-clipboard-listener window)
-    (cffi:foreign-free (wl-window-clipboard-listener window))
-    (setf (wl-window-clipboard-listener window) nil))
+  (when (wayland-wl-window-clipboard-source window)
+    (wl-request (wayland-wl-window-clipboard-source window) 1 nil nil nil t)
+    (setf (wayland-wl-window-clipboard-source window) nil
+          (wayland-wl-window-clipboard-text window) nil))
+  (when (wayland-wl-window-clipboard-listener window)
+    (cffi:foreign-free (wayland-wl-window-clipboard-listener window))
+    (setf (wayland-wl-window-clipboard-listener window) nil))
   (values))
 
-(fn (write-clipboard-fd (values)) ((text string) (fd integer))
+(fn (wayland-write-clipboard-fd (values)) ((text string) (fd integer))
   "Write UTF-8 clipboard text to a compositor-supplied descriptor and close it."
   (unwind-protect
        (cffi:with-foreign-string ((bytes byte-size) text :encoding :utf-8)
@@ -427,90 +418,90 @@ Free all interface allocations on return or error; proxies must not outlive it."
     (cffi:foreign-funcall "close" :int fd :int))
   (values))
 
-(callback clipboard-target ((mime :pointer))
+(wayland-callback clipboard-target ((mime :pointer))
           (declare (ignore mime)))
-(callback clipboard-send ((mime :string) (fd :int))
+(wayland-callback clipboard-send ((mime :string) (fd :int))
           ;; FD belongs to this event; close it even for an unsupported target.
           (handler-case
-              (write-clipboard-fd
-               (if (and (wl-window-clipboard-source *window*)
+              (wayland-write-clipboard-fd
+               (if (and (wayland-wl-window-clipboard-source *wayland-window*)
                         (cffi:pointer-eq proxy
-                                         (wl-window-clipboard-source
-                                          *window*))
+                                         (wayland-wl-window-clipboard-source
+                                          *wayland-window*))
                         (member mime '("text/plain;charset=utf-8"
                                        "text/plain")
                                 :test #'string=))
-                   (or (wl-window-clipboard-text *window*) "")
+                   (or (wayland-wl-window-clipboard-text *wayland-window*) "")
                    ;; else
                    "") fd)
             (error () nil)))
-(callback clipboard-cancelled ()
-          (when (and (wl-window-clipboard-source *window*)
-                     (cffi:pointer-eq proxy (wl-window-clipboard-source
-                                             *window*)))
-            (release-clipboard-source *window*)))
+(wayland-callback clipboard-cancelled ()
+          (when (and (wayland-wl-window-clipboard-source *wayland-window*)
+                     (cffi:pointer-eq proxy (wayland-wl-window-clipboard-source
+                                             *wayland-window*)))
+            (wayland-release-clipboard-source *wayland-window*)))
 
-(callback offer-mime ((mime :string))
+(wayland-callback offer-mime ((mime :string))
           (let ((offer (gethash (cffi:pointer-address proxy)
-                               (wl-window-clipboard-offers *window*))))
+                               (wayland-wl-window-clipboard-offers *wayland-window*))))
             (when (and offer
                        (member mime '("text/plain;charset=utf-8" "text/plain")
                                :test #'string=))
-              (setf (clipboard-offer-mime offer) mime))))
+              (setf (wayland-clipboard-offer-mime offer) mime))))
 
-(callback clipboard-offer ((offer :pointer))
+(wayland-callback wayland-clipboard-offer ((offer :pointer))
           (setf (gethash (cffi:pointer-address offer)
-                         (wl-window-clipboard-offers *window*))
-                (make-clipboard-offer
+                         (wayland-wl-window-clipboard-offers *wayland-window*))
+                (wayland-make-clipboard-offer
                  :proxy offer
-                 :listener (listen-proxy offer (list (cffi:callback offer-mime))))))
+                 :listener (wl-listen-proxy offer (list (cffi:callback offer-mime))))))
 
-(fn (release-incoming-offers (values))
-    ((window wl-window) (keep (or null clipboard-offer)))
+(fn (wayland-release-incoming-offers (values))
+    ((window wayland-wl-window) (keep (or null wayland-clipboard-offer)))
   "Destroy incoming offers except KEEP and release their listener arrays."
   (maphash (lambda (key offer)
              (unless (eq offer keep)
-               (request (clipboard-offer-proxy offer) 2 nil nil nil t)
-               (cffi:foreign-free (clipboard-offer-listener offer))
-               (remhash key (wl-window-clipboard-offers window))))
-           (wl-window-clipboard-offers window))
+               (wl-request (wayland-clipboard-offer-proxy offer) 2 nil nil nil t)
+               (cffi:foreign-free (wayland-clipboard-offer-listener offer))
+               (remhash key (wayland-wl-window-clipboard-offers window))))
+           (wayland-wl-window-clipboard-offers window))
   (values))
 
-(callback clipboard-enter
+(wayland-callback clipboard-enter
           ((serial :uint32) (surface :pointer) (x :int32) (y :int32)
            (offer :pointer))
           (declare (ignore serial surface x y offer)))
-(callback clipboard-leave ())
-(callback clipboard-motion ((time :uint32) (x :int32) (y :int32))
+(wayland-callback clipboard-leave ())
+(wayland-callback clipboard-motion ((time :uint32) (x :int32) (y :int32))
           (declare (ignore time x y)))
-(callback clipboard-drop ())
-(callback clipboard-selection ((offer :pointer))
+(wayland-callback clipboard-drop ())
+(wayland-callback clipboard-selection ((offer :pointer))
           (let ((incoming (gethash (cffi:pointer-address offer)
-                                   (wl-window-clipboard-offers *window*))))
-            (setf (wl-window-clipboard-incoming *window*) incoming)
-            (release-incoming-offers *window* incoming)))
+                                   (wayland-wl-window-clipboard-offers *wayland-window*))))
+            (setf (wayland-wl-window-clipboard-incoming *wayland-window*) incoming)
+            (wayland-release-incoming-offers *wayland-window* incoming)))
 
-(fn (close-paste (values)) ((window wl-window))
+(fn (wayland-close-paste (values)) ((window wayland-wl-window))
   "Close a pending clipboard descriptor and discard its callback and bytes."
-  (when (wl-window-paste-fd window)
-    (cffi:foreign-funcall "close" :int (wl-window-paste-fd window) :int))
-  (setf (wl-window-paste-fd window) nil
-        (wl-window-paste-receiver window) nil
-        (fill-pointer (wl-window-paste-bytes window)) 0)
+  (when (wayland-wl-window-paste-fd window)
+    (cffi:foreign-funcall "close" :int (wayland-wl-window-paste-fd window) :int))
+  (setf (wayland-wl-window-paste-fd window) nil
+        (wayland-wl-window-paste-receiver window) nil
+        (fill-pointer (wayland-wl-window-paste-bytes window)) 0)
   (values))
 
-(fn (paste-clipboard (values)) ((window wl-window) (receive function))
+(fn (wayland-paste-clipboard (values)) ((window wayland-wl-window) (receive function))
   "Receive clipboard text through a nonblocking pipe without stalling rendering."
-  (when (wl-window-paste-receiver window)
-    (setf (wl-window-pending-pastes window)
-          (concatenate '(vector function) (wl-window-pending-pastes window)
+  (when (wayland-wl-window-paste-receiver window)
+    (setf (wayland-wl-window-pending-pastes window)
+          (concatenate '(vector function) (wayland-wl-window-pending-pastes window)
                        (vector receive)))
-    (return-from paste-clipboard (values)))
-  (when (wl-window-clipboard-text window)
-    (funcall receive (wl-window-clipboard-text window))
-    (return-from paste-clipboard (values)))
-  (let ((offer (wl-window-clipboard-incoming window)))
-    (when (and offer (clipboard-offer-mime offer))
+    (return-from wayland-paste-clipboard (values)))
+  (when (wayland-wl-window-clipboard-text window)
+    (funcall receive (wayland-wl-window-clipboard-text window))
+    (return-from wayland-paste-clipboard (values)))
+  (let ((offer (wayland-wl-window-clipboard-incoming window)))
+    (when (and offer (wayland-clipboard-offer-mime offer))
       (cffi:with-foreign-object (fds :int 2)
         (when (zerop (cffi:foreign-funcall "pipe2" :pointer fds
                                           :int #o2000000 :int))
@@ -518,77 +509,77 @@ Free all interface allocations on return or error; proxies must not outlive it."
                 (writer (cffi:mem-aref fds :int 1)))
             (cffi:foreign-funcall "fcntl" :int reader :int 4 :int #o4000 :int)
             (unwind-protect
-                 (request (clipboard-offer-proxy offer) 1 nil
-                          (list (cons :string (clipboard-offer-mime offer))
+                 (wl-request (wayland-clipboard-offer-proxy offer) 1 nil
+                          (list (cons :string (wayland-clipboard-offer-mime offer))
                                 (cons :int writer)))
               (cffi:foreign-funcall "close" :int writer :int))
-            (setf (wl-window-paste-fd window) reader
-                  (wl-window-paste-receiver window) receive
-                  (wl-window-paste-deadline window)
+            (setf (wayland-wl-window-paste-fd window) reader
+                  (wayland-wl-window-paste-receiver window) receive
+                  (wayland-wl-window-paste-deadline window)
                   (+ (get-internal-real-time)
                      (* 5 internal-time-units-per-second))))))))
   (values))
 
-(fn (start-pending-paste (values)) ((window wl-window))
+(fn (wayland-start-pending-paste (values)) ((window wayland-wl-window))
   "Start queued clipboard requests in order after the active transfer ends."
-  (loop :while (and (null (wl-window-paste-receiver window))
-                    (plusp (length (wl-window-pending-pastes window))))
-        :do (let ((receive (aref (wl-window-pending-pastes window) 0)))
-              (setf (wl-window-pending-pastes window)
-                    (subseq (wl-window-pending-pastes window) 1))
-              (paste-clipboard window receive)))
+  (loop :while (and (null (wayland-wl-window-paste-receiver window))
+                    (plusp (length (wayland-wl-window-pending-pastes window))))
+        :do (let ((receive (aref (wayland-wl-window-pending-pastes window) 0)))
+              (setf (wayland-wl-window-pending-pastes window)
+                    (subseq (wayland-wl-window-pending-pastes window) 1))
+              (wayland-paste-clipboard window receive)))
   (values))
 
-(fn (poll-paste (values)) ((window wl-window))
+(fn (wayland-poll-paste (values)) ((window wayland-wl-window))
   "Drain a bounded incoming UTF-8 transfer, delivering only after EOF."
-  (start-pending-paste window)
-  (when (wl-window-paste-fd window)
-    (when (> (get-internal-real-time) (wl-window-paste-deadline window))
-      (close-paste window)
-      (start-pending-paste window)
-      (return-from poll-paste (values)))
+  (wayland-start-pending-paste window)
+  (when (wayland-wl-window-paste-fd window)
+    (when (> (get-internal-real-time) (wayland-wl-window-paste-deadline window))
+      (wayland-close-paste window)
+      (wayland-start-pending-paste window)
+      (return-from wayland-poll-paste (values)))
     (cffi:with-foreign-object (buffer :uint8 4096)
       (loop :for count := (cffi:foreign-funcall
-                           "read" :int (wl-window-paste-fd window)
+                           "read" :int (wayland-wl-window-paste-fd window)
                            :pointer buffer :size 4096 :long)
             :do (cond
                   ((minusp count) (return))
                   ((zerop count)
                    (unwind-protect
                         (handler-case
-                            (funcall (wl-window-paste-receiver window)
+                            (funcall (wayland-wl-window-paste-receiver window)
                                      (cffi:with-pointer-to-vector-data
                                          (bytes (coerce
-                                                 (wl-window-paste-bytes window)
+                                                 (wayland-wl-window-paste-bytes window)
                                                  '(simple-array
                                                    (unsigned-byte 8) (*))))
                                        (cffi:foreign-string-to-lisp
                                         bytes :count
-                                        (length (wl-window-paste-bytes window))
+                                        (length (wayland-wl-window-paste-bytes window))
                                         :encoding :utf-8)))
                           (error () nil))
-                     (close-paste window))
+                     (wayland-close-paste window))
                    (return))
-                  ((> (+ count (length (wl-window-paste-bytes window)))
+                  ((> (+ count (length (wayland-wl-window-paste-bytes window)))
                       #x1000000)
-                   (close-paste window) (return))
+                   (wayland-close-paste window) (return))
                   (t (dotimes (i count)
                        (vector-push-extend (cffi:mem-aref buffer :uint8 i)
-                                           (wl-window-paste-bytes window))))))))
-  (start-pending-paste window)
+                                           (wayland-wl-window-paste-bytes window))))))))
+  (wayland-start-pending-paste window)
   (values))
 
-(fn (create-clipboard-device (values)) ((window wl-window))
+(fn (wayland-create-clipboard-device (values)) ((window wayland-wl-window))
   "Create WINDOW's clipboard device when the compositor supports it."
   ;; Core protocol v1 is enough for clipboard ownership on older compositors.
-  (when (and (wl-window-clipboard-manager window) (wl-window-seat window))
+  (when (and (wayland-wl-window-clipboard-manager window) (wayland-wl-window-seat window))
     (let ((device
-           (request (wl-window-clipboard-manager window) 1 "wl_data_device"
+           (wl-request (wayland-wl-window-clipboard-manager window) 1 "wl_data_device"
                     (list (cons :pointer (cffi:null-pointer))
-                          (cons :pointer (wl-window-seat window))) 1)))
-      (setf (wl-window-clipboard-device window) device)
-      (attach-listener device
-                       (list (cffi:callback clipboard-offer)
+                          (cons :pointer (wayland-wl-window-seat window))) 1)))
+      (setf (wayland-wl-window-clipboard-device window) device)
+      (wayland-attach-listener device
+                       (list (cffi:callback wayland-clipboard-offer)
                              (cffi:callback clipboard-enter)
                              (cffi:callback clipboard-leave)
                              (cffi:callback clipboard-motion)
@@ -596,48 +587,48 @@ Free all interface allocations on return or error; proxies must not outlive it."
                              (cffi:callback clipboard-selection)))))
   (values))
 
-(fn (copy-clipboard (or null integer)) ((window wl-window) (text string))
+(fn (wayland-copy-clipboard (or null integer)) ((window wayland-wl-window) (text string))
   "Publish TEXT as the current Wayland clipboard selection when available."
-  (when (and (wl-window-clipboard-device window)
-             (wl-window-clipboard-serial window))
-    (release-clipboard-source window)
+  (when (and (wayland-wl-window-clipboard-device window)
+             (wayland-wl-window-clipboard-serial window))
+    (wayland-release-clipboard-source window)
     (let ((source
-           (request (wl-window-clipboard-manager window) 0 "wl_data_source"
+           (wl-request (wayland-wl-window-clipboard-manager window) 0 "wl_data_source"
                     (list (cons :pointer (cffi:null-pointer))) 1)))
-      (setf (wl-window-clipboard-source window) source
-            (wl-window-clipboard-text window) (copy-seq text)
-            (wl-window-clipboard-listener window)
-            (listen-proxy source (list (cffi:callback clipboard-target)
+      (setf (wayland-wl-window-clipboard-source window) source
+            (wayland-wl-window-clipboard-text window) (copy-seq text)
+            (wayland-wl-window-clipboard-listener window)
+            (wl-listen-proxy source (list (cffi:callback clipboard-target)
                                        (cffi:callback clipboard-send)
                                        (cffi:callback clipboard-cancelled))))
       (dolist (mime '("text/plain;charset=utf-8" "text/plain"))
-        (request source 0 nil (list (cons :string mime))))
-      (request (wl-window-clipboard-device window) 1 nil
+        (wl-request source 0 nil (list (cons :string mime))))
+      (wl-request (wayland-wl-window-clipboard-device window) 1 nil
                (list (cons :pointer source)
-                     (cons :uint32 (wl-window-clipboard-serial window))))
-      (flush-display (wl-window-display window)))))
+                     (cons :uint32 (wayland-wl-window-clipboard-serial window))))
+      (wl-flush-display (wayland-wl-window-display window)))))
 
-(fn (cursor-shape integer) ((kind symbol))
+(fn (wayland-cursor-shape integer) ((kind symbol))
   "Map a LUI cursor kind to the Wayland cursor-shape protocol value."
   (case kind (:not-allowed 15) (:pointer 4) (:text 9)
         (:resize-horizontal 26) (:resize-vertical 27) (otherwise 1)))
 
-(fn (cursor-image-for (or null cffi:foreign-pointer)) ((window wl-window)
+(fn (wayland-cursor-image-for (or null cffi:foreign-pointer)) ((window wayland-wl-window)
                                                        (kind symbol))
   "Find a theme cursor image for KIND, loading a theme for WINDOW when needed."
-  (when (and (wl-window-shm window)
-             (not (wl-window-cursor-theme-attempted-p window)))
-    (setf (wl-window-cursor-theme-attempted-p window) t)
+  (when (and (wayland-wl-window-shm window)
+             (not (wayland-wl-window-cursor-theme-attempted-p window)))
+    (setf (wayland-wl-window-cursor-theme-attempted-p window) t)
     (handler-case
         (progn
           (cffi:use-foreign-library wayland-cursor)
           (let ((theme (cffi:foreign-funcall
                         "wl_cursor_theme_load" :pointer (cffi:null-pointer)
-                        :int 24 :pointer (wl-window-shm window) :pointer)))
+                        :int 24 :pointer (wayland-wl-window-shm window) :pointer)))
             (unless (cffi:null-pointer-p theme)
-              (setf (wl-window-cursor-theme window) theme))))
+              (setf (wayland-wl-window-cursor-theme window) theme))))
       (cffi:load-foreign-library-error () nil)))
-  (when (wl-window-cursor-theme window)
+  (when (wayland-wl-window-cursor-theme window)
     (loop :for name :in (case kind
                           (:not-allowed '("not-allowed" "crossed_circle"))
                           (:pointer '("pointer" "hand2"))
@@ -651,7 +642,7 @@ Free all interface allocations on return or error; proxies must not outlive it."
                           (otherwise '("default" "left_ptr")))
           :for cursor :=
           (cffi:foreign-funcall "wl_cursor_theme_get_cursor"
-                                :pointer (wl-window-cursor-theme window)
+                                :pointer (wayland-wl-window-cursor-theme window)
                                 :string name :pointer)
           :unless (cffi:null-pointer-p cursor)
           :do (return
@@ -659,163 +650,163 @@ Free all interface allocations on return or error; proxies must not outlive it."
                  (cffi:foreign-slot-value
                   cursor '(:struct themed-cursor) 'images) :pointer)))))
 
-(fn (set-themed-cursor boolean) ((kind symbol))
+(fn (wayland-set-themed-cursor boolean) ((kind symbol))
   "Apply a cursor theme image and report whether a suitable image was available."
-  (let ((image (cursor-image-for *window* kind)))
+  (let ((image (wayland-cursor-image-for *wayland-window* kind)))
     (when image
-      (unless (wl-window-cursor-surface *window*)
-        (setf (wl-window-cursor-surface *window*)
-              (request (wl-window-compositor *window*) 0 "wl_surface"
+      (unless (wayland-wl-window-cursor-surface *wayland-window*)
+        (setf (wayland-wl-window-cursor-surface *wayland-window*)
+              (wl-request (wayland-wl-window-compositor *wayland-window*) 0 "wl_surface"
                        (list (cons :pointer (cffi:null-pointer)))))
-        (attach-listener
-         (wl-window-cursor-surface *window*)
+        (wayland-attach-listener
+         (wayland-wl-window-cursor-surface *wayland-window*)
          (list (cffi:callback surface-enter) (cffi:callback surface-leave)
                (cffi:callback preferred-buffer-scale)
                (cffi:callback preferred-buffer-transform))))
       (cffi:with-foreign-slots
           ((width height hotspot-x hotspot-y) image (:struct cursor-image))
-        (request (wl-window-pointer *window*) 0 nil
-                 (list (cons :uint32 (wl-window-cursor-serial *window*))
-                       (cons :pointer (wl-window-cursor-surface *window*))
+        (wl-request (wayland-wl-window-pointer *wayland-window*) 0 nil
+                 (list (cons :uint32 (wayland-wl-window-cursor-serial *wayland-window*))
+                       (cons :pointer (wayland-wl-window-cursor-surface *wayland-window*))
                        (cons :int32 hotspot-x) (cons :int32 hotspot-y)))
-        (request (wl-window-cursor-surface *window*) 1 nil
+        (wl-request (wayland-wl-window-cursor-surface *wayland-window*) 1 nil
                  (list (cons :pointer
                              (cffi:foreign-funcall
                               "wl_cursor_image_get_buffer"
                               :pointer image :pointer))
                        (cons :int32 0) (cons :int32 0)))
-        (request (wl-window-cursor-surface *window*) 2 nil
+        (wl-request (wayland-wl-window-cursor-surface *wayland-window*) 2 nil
                  (list (cons :int32 0) (cons :int32 0)
                        (cons :int32 width) (cons :int32 height)))
-        (request (wl-window-cursor-surface *window*) 6 nil nil))
+        (wl-request (wayland-wl-window-cursor-surface *wayland-window*) 6 nil nil))
       t)))
 
-(fn (update-cursor symbol) ()
+(fn (wayland-update-cursor symbol) ()
   "Select the native cursor for the current pointer target."
-  (when (and (wl-window-pointer *window*)
-             (wl-window-cursor-serial *window*))
-    (let ((kind (if *session*
-                    (session-cursor
-                     *session* (wl-window-x *window*) (wl-window-y *window*))
+  (when (and (wayland-wl-window-pointer *wayland-window*)
+             (wayland-wl-window-cursor-serial *wayland-window*))
+    (let ((kind (if *active-backend*
+                    (backend-cursor
+                     *active-backend* (wayland-wl-window-x *wayland-window*) (wayland-wl-window-y *wayland-window*))
 
                     ;; else
                     :default)))
-      (unless (eq kind (wl-window-cursor-kind *window*))
-        (when (cond ((wl-window-cursor-device *window*)
-                     (request
-                      (wl-window-cursor-device *window*) 1 nil
-                      (list (cons :uint32 (wl-window-cursor-serial *window*))
-                            (cons :uint32 (cursor-shape kind))))
+      (unless (eq kind (wayland-wl-window-cursor-kind *wayland-window*))
+        (when (cond ((wayland-wl-window-cursor-device *wayland-window*)
+                     (wl-request
+                      (wayland-wl-window-cursor-device *wayland-window*) 1 nil
+                      (list (cons :uint32 (wayland-wl-window-cursor-serial *wayland-window*))
+                            (cons :uint32 (wayland-cursor-shape kind))))
                      t)
-                    (t (set-themed-cursor kind)))
-          (setf (wl-window-cursor-kind *window*) kind))))))
+                    (t (wayland-set-themed-cursor kind)))
+          (setf (wayland-wl-window-cursor-kind *wayland-window*) kind))))))
 
-(fn (create-cursor-device symbol) ()
+(fn (wayland-create-cursor-device symbol) ()
   "Create cursor-shape support for the active pointer when the protocol is available."
-  (when (and (wl-window-cursor-manager *window*)
-             (wl-window-pointer *window*)
-             (null (wl-window-cursor-device *window*)))
-    (setf (wl-window-cursor-device *window*)
-          (request (wl-window-cursor-manager *window*) 1
+  (when (and (wayland-wl-window-cursor-manager *wayland-window*)
+             (wayland-wl-window-pointer *wayland-window*)
+             (null (wayland-wl-window-cursor-device *wayland-window*)))
+    (setf (wayland-wl-window-cursor-device *wayland-window*)
+          (wl-request (wayland-wl-window-cursor-manager *wayland-window*) 1
                    "wp_cursor_shape_device_v1"
                    (list (cons :pointer (cffi:null-pointer))
-                         (cons :pointer (wl-window-pointer *window*))))
-          (wl-window-cursor-kind *window*) nil)
-    (update-cursor)))
+                         (cons :pointer (wayland-wl-window-pointer *wayland-window*))))
+          (wayland-wl-window-cursor-kind *wayland-window*) nil)
+    (wayland-update-cursor)))
 
-(fn (cancel-pointer (values)) ((window wl-window))
+(fn (wayland-cancel-pointer (values)) ((window wayland-wl-window))
   "Cancel active pointer input and clear WINDOW's pressed-button state."
-  (setf (wl-window-buttons window) 0)
-  (push (make-event :kind :cancel :buttons 0) (wl-window-events window))
+  (setf (wayland-wl-window-buttons window) 0)
+  (push (event-make :kind :cancel :buttons 0) (wayland-wl-window-events window))
   (values))
 
-(callback pointer-enter
+(wayland-callback pointer-enter
           ((serial :uint32) (surface :pointer) (x :int32) (y :int32))
           (declare (ignore surface))
-          (setf (wl-window-buttons *window*) 0
-                (wl-window-cursor-serial *window*) serial
-                (wl-window-cursor-kind *window*) nil
-                (wl-window-x *window*) (/ x 256.0f0)
-                (wl-window-y *window*) (/ y 256.0f0))
-          (queue-input :move :buttons 0
-                       :x (wl-window-x *window*) :y (wl-window-y *window*))
-          (update-cursor))
+          (setf (wayland-wl-window-buttons *wayland-window*) 0
+                (wayland-wl-window-cursor-serial *wayland-window*) serial
+                (wayland-wl-window-cursor-kind *wayland-window*) nil
+                (wayland-wl-window-x *wayland-window*) (/ x 256.0f0)
+                (wayland-wl-window-y *wayland-window*) (/ y 256.0f0))
+          (wayland-queue-input :move :buttons 0
+                       :x (wayland-wl-window-x *wayland-window*) :y (wayland-wl-window-y *wayland-window*))
+          (wayland-update-cursor))
 
-(callback pointer-leave ((serial :uint32) (surface :pointer))
+(wayland-callback pointer-leave ((serial :uint32) (surface :pointer))
           (declare (ignore serial surface))
-          (cancel-pointer *window*)
-          (setf (wl-window-cursor-serial *window*) nil
-                (wl-window-cursor-kind *window*) nil
-                (wl-window-x *window*) -1 (wl-window-y *window*) -1)
-          (queue-input :move :buttons 0 :x -1 :y -1))
+          (wayland-cancel-pointer *wayland-window*)
+          (setf (wayland-wl-window-cursor-serial *wayland-window*) nil
+                (wayland-wl-window-cursor-kind *wayland-window*) nil
+                (wayland-wl-window-x *wayland-window*) -1 (wayland-wl-window-y *wayland-window*) -1)
+          (wayland-queue-input :move :buttons 0 :x -1 :y -1))
 
-(callback pointer-motion ((time :uint32) (x :int32) (y :int32))
+(wayland-callback pointer-motion ((time :uint32) (x :int32) (y :int32))
           (declare (ignore time))
-          (setf (wl-window-x *window*) (/ x 256.0f0)
-                (wl-window-y *window*) (/ y 256.0f0))
-          (queue-input :move :buttons (wl-window-buttons *window*)
-                       :x (wl-window-x *window*) :y (wl-window-y *window*))
-          (update-cursor))
+          (setf (wayland-wl-window-x *wayland-window*) (/ x 256.0f0)
+                (wayland-wl-window-y *wayland-window*) (/ y 256.0f0))
+          (wayland-queue-input :move :buttons (wayland-wl-window-buttons *wayland-window*)
+                       :x (wayland-wl-window-x *wayland-window*) :y (wayland-wl-window-y *wayland-window*))
+          (wayland-update-cursor))
 
-(callback pointer-button
+(wayland-callback pointer-button
           ((serial :uint32) (time :uint32) (button :uint32) (state :uint32))
           (declare (ignore time))
-          (setf (wl-window-clipboard-serial *window*) serial)
+          (setf (wayland-wl-window-clipboard-serial *wayland-window*) serial)
           (when (member button '(#x110 #x111))
             (let ((bit (if (= button #x111) 2 1)))
-              (setf (wl-window-buttons *window*)
-                    (if (zerop state) (logandc2 (wl-window-buttons *window*)
+              (setf (wayland-wl-window-buttons *wayland-window*)
+                    (if (zerop state) (logandc2 (wayland-wl-window-buttons *wayland-window*)
                                                 bit)
 
                         ;; else
-                        (logior (wl-window-buttons *window*) bit))))
-            (queue-input (if (zerop state) :release :press)
+                        (logior (wayland-wl-window-buttons *wayland-window*) bit))))
+            (wayland-queue-input (if (zerop state) :release :press)
                          :button (if (= button #x111) :secondary :primary)
-                         :buttons (wl-window-buttons *window*)
-                         :x (wl-window-x *window*) :y (wl-window-y
-                                                       *window*))))
+                         :buttons (wayland-wl-window-buttons *wayland-window*)
+                         :x (wayland-wl-window-x *wayland-window*) :y (wayland-wl-window-y
+                                                       *wayland-window*))))
 
-(callback pointer-axis ((time :uint32) (axis :uint32) (value :int32))
+(wayland-callback pointer-axis ((time :uint32) (axis :uint32) (value :int32))
           (declare (ignore time))
           (when (zerop axis)
-            (queue-input :scroll :x (wl-window-x *window*)
-                         :y (wl-window-y *window*) :value (/ value 256.0f0))))
+            (wayland-queue-input :scroll :x (wayland-wl-window-x *wayland-window*)
+                         :y (wayland-wl-window-y *wayland-window*) :value (/ value 256.0f0))))
 
-(fn (stop-key-repeat (values)) ((window wl-window))
+(fn (wayland-stop-key-repeat (values)) ((window wayland-wl-window))
   "Clear WINDOW's repeating key and repeat deadline."
-  (setf (wl-window-repeat-code window) nil
-        (wl-window-repeat-at window) nil)
+  (setf (wayland-wl-window-repeat-code window) nil
+        (wayland-wl-window-repeat-at window) nil)
   (values))
 
-(fn (start-key-repeat (or null real)) ((code integer)
+(fn (wayland-start-key-repeat (or null real)) ((code integer)
                                        &optional ((now real)
                                                   (get-internal-real-time)))
   "Schedule key repeat for CODE using the compositor's rate and delay."
-  (when (and (plusp (wl-window-repeat-rate *window*))
-             (wl-window-keymap *window*)
+  (when (and (plusp (wayland-wl-window-repeat-rate *wayland-window*))
+             (wayland-wl-window-keymap *wayland-window*)
              (plusp (cffi:foreign-funcall
                      "xkb_keymap_key_repeats"
-                     :pointer (wl-window-keymap *window*)
+                     :pointer (wayland-wl-window-keymap *wayland-window*)
                      :uint (+ code 8) :int)))
-    (setf (wl-window-repeat-code *window*) code
-          (wl-window-repeat-at *window*)
+    (setf (wayland-wl-window-repeat-code *wayland-window*) code
+          (wayland-wl-window-repeat-at *wayland-window*)
           (+ now (* (/ internal-time-units-per-second 1000)
-                    (wl-window-repeat-delay *window*))))))
+                    (wayland-wl-window-repeat-delay *wayland-window*))))))
 
-(fn (release-keymap (values)) ((window wl-window))
+(fn (wayland-release-keymap (values)) ((window wayland-wl-window))
   "Release WINDOW's XKB state, keymap, and context."
-  (stop-key-repeat window)
-  (when (wl-window-key-state window)
+  (wayland-stop-key-repeat window)
+  (when (wayland-wl-window-key-state window)
     (cffi:foreign-funcall "xkb_state_unref"
-                          :pointer (wl-window-key-state window) :void)
-    (setf (wl-window-key-state window) nil))
-  (when (wl-window-keymap window)
+                          :pointer (wayland-wl-window-key-state window) :void)
+    (setf (wayland-wl-window-key-state window) nil))
+  (when (wayland-wl-window-keymap window)
     (cffi:foreign-funcall "xkb_keymap_unref"
-                          :pointer (wl-window-keymap window) :void)
-    (setf (wl-window-keymap window) nil))
+                          :pointer (wayland-wl-window-keymap window) :void)
+    (setf (wayland-wl-window-keymap window) nil))
   (values))
 
-(callback keyboard-map ((format :uint32) (fd :int32) (size :uint32))
+(wayland-callback keyboard-map ((format :uint32) (fd :int32) (size :uint32))
           (unwind-protect
                (when (and (= format 1) (< 0 size (* 16 1024 1024)))
                  (cffi:with-foreign-object (text :char (1+ size))
@@ -831,38 +822,38 @@ Free all interface allocations on return or error; proxies must not outlive it."
                          (incf offset count)
                          :finally
                          (setf (cffi:mem-aref text :char size) 0)
-                         (release-keymap *window*)
+                         (wayland-release-keymap *wayland-window*)
                          (let ((keymap
                                 (cffi:foreign-funcall
                                  "xkb_keymap_new_from_string"
-                                 :pointer (wl-window-xkb-context *window*)
+                                 :pointer (wayland-wl-window-xkb-context *wayland-window*)
                                  :pointer text :uint 1 :uint 0 :pointer)))
                            (unless (cffi:null-pointer-p keymap)
-                             (setf (wl-window-keymap *window*) keymap
-                                   (wl-window-key-state *window*)
+                             (setf (wayland-wl-window-keymap *wayland-window*) keymap
+                                   (wayland-wl-window-key-state *wayland-window*)
                                    (cffi:foreign-funcall "xkb_state_new"
                                                          :pointer keymap
                                                          :pointer)))))))
             (cffi:foreign-funcall "close" :int fd :int)))
 
-(callback keyboard-enter
+(wayland-callback keyboard-enter
           ((serial :uint32) (surface :pointer) (keys :pointer))
           (declare (ignore serial surface keys))
-          (stop-key-repeat *window*))
-(callback keyboard-leave ((serial :uint32) (surface :pointer))
+          (wayland-stop-key-repeat *wayland-window*))
+(wayland-callback keyboard-leave ((serial :uint32) (surface :pointer))
           (declare (ignore serial surface))
-          (stop-key-repeat *window*)
-          (cancel-pointer *window*))
+          (wayland-stop-key-repeat *wayland-window*)
+          (wayland-cancel-pointer *wayland-window*))
 
-(fn (modifier-active-p boolean) (state (name string))
+(fn (wayland-modifier-active-p boolean) (state (name string))
   "Test whether a named XKB modifier is active in STATE."
   (plusp (cffi:foreign-funcall
           "xkb_state_mod_name_is_active" :pointer state
           :string name :uint 8 :int)))
 
-(fn (editor-command symbol) (state (symbol integer) context)
+(fn (wayland-editor-command symbol) (state (symbol integer) context)
   "Resolve a modified key symbol to the platform's editor command."
-  (when (and context (session-text-input-p context))
+  (when (and context (backend-text-input-p context))
     (cffi:with-foreign-object (name :char 64)
       (let ((length (cffi:foreign-funcall
                      "xkb_keysym_get_name" :uint symbol
@@ -870,180 +861,180 @@ Free all interface allocations on return or error; proxies must not outlive it."
         (when (< 0 length 64)
           (readline-key
            (cffi:foreign-string-to-lisp name :count length)
-           :control (modifier-active-p state "Control")
-           :alt (modifier-active-p state "Mod1")
-           :shift (modifier-active-p state "Shift")))))))
+           :control (wayland-modifier-active-p state "Control")
+           :alt (wayland-modifier-active-p state "Mod1")
+           :shift (wayland-modifier-active-p state "Shift")))))))
 
-(fn (emit-key-text (values)) ((state cffi:foreign-pointer) (key integer))
+(fn (wayland-emit-key-text (values)) ((state cffi:foreign-pointer) (key integer))
   "Queue the UTF-8 text produced by the current XKB state."
   (cffi:with-foreign-object (text :char 64)
     (let ((length (cffi:foreign-funcall "xkb_state_key_get_utf8"
                                      :pointer state :uint key
                                      :pointer text :size 64 :int)))
       (when (< 0 length 64)
-        (queue-input :text :value
+        (wayland-queue-input :text :value
                      (cffi:foreign-string-to-lisp text :count length
                                                  :encoding :utf-8)))))
   (values))
 
-(fn (emit-key-input (values)) ((code integer))
+(fn (wayland-emit-key-input (values)) ((code integer))
   "Translate CODE through the active XKB state and enqueue keyboard or text input."
-  (when (wl-window-key-state *window*)
+  (when (wayland-wl-window-key-state *wayland-window*)
 
     ;; Predict focus from queued pointer input before interpreting XKB keys.
     (let* ((context
-            (when (and *session* *session*)
-              (session-pending-input
-               *session* (wl-window-events *window*)
-               (wl-window-width *window*) (wl-window-height *window*))))
-           (state (wl-window-key-state *window*))
+            (when (and *active-backend* *active-backend*)
+              (backend-pending-input
+               *active-backend* (wayland-wl-window-events *wayland-window*)
+               (wayland-wl-window-width *wayland-window*) (wayland-wl-window-height *wayland-window*))))
+           (state (wayland-wl-window-key-state *wayland-window*))
            (*event-modifiers*
-            (modifier-mask (modifier-active-p state "Shift")
-                           (modifier-active-p state "Control")
-                           (modifier-active-p state "Mod1")
-                           (modifier-active-p state "Mod4")))
+            (modifier-mask (wayland-modifier-active-p state "Shift")
+                           (wayland-modifier-active-p state "Control")
+                           (wayland-modifier-active-p state "Mod1")
+                           (wayland-modifier-active-p state "Mod4")))
            (key (+ code 8))
            (symbol (cffi:foreign-funcall "xkb_state_key_get_one_sym"
                                          :pointer state :uint key :uint))
            (shortcut (modified-character-key
                       (if (<= 32 symbol 126) (string (code-char symbol)) "")
                       *event-modifiers*))
-           (editor (editor-command state symbol context))
+           (editor (wayland-editor-command state symbol context))
            (command
             (cdr (assoc symbol
-                        '((#xff51 . lui.key:left) (#xff53 . lui.key:right)
-                          (#xff52 . lui.key:up) (#xff54 . lui.key:down)
-                          (#xff50 . lui.key:home) (#xff57 . lui.key:end)
-                          (#xff08 . lui.key:backspace) (#xffff .
-                                                        lui.key:delete)
-                          (#xff1b . lui.key:escape)
-                          (#xff67 . lui.key:kb-menu)
-                          (#xffc7 . lui.key:f10))))))
+                        '((#xff51 . key-left) (#xff53 . key-right)
+                          (#xff52 . key-up) (#xff54 . key-down)
+                          (#xff50 . key-home) (#xff57 . key-end)
+                          (#xff08 . key-backspace) (#xffff .
+                                                        key-delete)
+                          (#xff1b . key-escape)
+                          (#xff67 . key-kb-menu)
+                          (#xffc7 . key-f10))))))
 
       ;; Shared editor commands and activation take precedence over text.
       (cond ((and (member symbol '(#x63 #x43 #x76 #x56))
-                  (modifier-active-p state "Control")
-                  (not (modifier-active-p state "Mod1")))
-             (queue-input :key :key (if (member symbol '(#x63 #x43))
-                                       lui.key:copy lui.key:paste)))
-            (editor (queue-input :key :key editor))
-            (shortcut (queue-input :key :key shortcut))
+                  (wayland-modifier-active-p state "Control")
+                  (not (wayland-modifier-active-p state "Mod1")))
+             (wayland-queue-input :key :key (if (member symbol '(#x63 #x43))
+                                       key-copy key-paste)))
+            (editor (wayland-queue-input :key :key editor))
+            (shortcut (wayland-queue-input :key :key shortcut))
             ((member symbol '(#xff09 #xfe20))
-             (queue-input :tab :key
+             (wayland-queue-input :tab :key
                           (when (or (= symbol #xfe20)
-                                    (modifier-active-p state "Shift"))
-                            lui.key:backward)))
+                                    (wayland-modifier-active-p state "Shift"))
+                            key-backward)))
             ((and (= symbol 32) context
-                  (session-activation-p context))
-             (queue-input :activate))
-            ((= symbol #xff0d) (queue-input :activate :key lui.key:enter))
-            (command (queue-input :key :key command))
+                  (backend-activation-p context))
+             (wayland-queue-input :activate))
+            ((= symbol #xff0d) (wayland-queue-input :activate :key key-enter))
+            (command (wayland-queue-input :key :key command))
             (t
 
              ;; Only the remaining keys use XKB's UTF-8 text conversion.
-             (emit-key-text state key)))))
+             (wayland-emit-key-text state key)))))
   (values))
 
-(callback keyboard-key
+(wayland-callback keyboard-key
           ((serial :uint32) (time :uint32) (code :uint32) (pressed :uint32))
           (declare (ignore time))
-          (setf (wl-window-clipboard-serial *window*) serial)
+          (setf (wayland-wl-window-clipboard-serial *wayland-window*) serial)
           (case pressed
             (0
-             (when (eql code (wl-window-repeat-code *window*))
-               (stop-key-repeat *window*)))
+             (when (eql code (wayland-wl-window-repeat-code *wayland-window*))
+               (wayland-stop-key-repeat *wayland-window*)))
             (1
-             (emit-key-input code)
-             (start-key-repeat code)) (otherwise nil)))
+             (wayland-emit-key-input code)
+             (wayland-start-key-repeat code)) (otherwise nil)))
 
-(callback keyboard-repeat-info ((rate :int32) (delay :int32))
-          (setf (wl-window-repeat-rate *window*) (max 0 rate)
-                (wl-window-repeat-delay *window*) (max 0 delay))
-          (let ((code (wl-window-repeat-code *window*)))
-            (stop-key-repeat *window*)
-            (when code (start-key-repeat code))))
+(wayland-callback keyboard-repeat-info ((rate :int32) (delay :int32))
+          (setf (wayland-wl-window-repeat-rate *wayland-window*) (max 0 rate)
+                (wayland-wl-window-repeat-delay *wayland-window*) (max 0 delay))
+          (let ((code (wayland-wl-window-repeat-code *wayland-window*)))
+            (wayland-stop-key-repeat *wayland-window*)
+            (when code (wayland-start-key-repeat code))))
 
-(fn (repeat-input (or null real)) (&optional ((now real)
+(fn (wayland-repeat-input (or null real)) (&optional ((now real)
                                               (get-internal-real-time)))
   "Emit a due repeated key and advance its repeat deadline."
-  (when (and (wl-window-repeat-code *window*)
-             (wl-window-repeat-at *window*)
-             (plusp (wl-window-repeat-rate *window*)))
+  (when (and (wayland-wl-window-repeat-code *wayland-window*)
+             (wayland-wl-window-repeat-at *wayland-window*)
+             (plusp (wayland-wl-window-repeat-rate *wayland-window*)))
     (let ((interval (/ internal-time-units-per-second
-                       (wl-window-repeat-rate *window*))))
+                       (wayland-wl-window-repeat-rate *wayland-window*))))
       ;; Bound catch-up after a stalled frame so one held key cannot flood UI.
       (loop :repeat 8
-            :while (<= (wl-window-repeat-at *window*) now)
-            :do (emit-key-input (wl-window-repeat-code *window*))
-            (incf (wl-window-repeat-at *window*) interval))
-      (when (<= (wl-window-repeat-at *window*) now)
-        (setf (wl-window-repeat-at *window*) (+ now interval))))))
+            :while (<= (wayland-wl-window-repeat-at *wayland-window*) now)
+            :do (wayland-emit-key-input (wayland-wl-window-repeat-code *wayland-window*))
+            (incf (wayland-wl-window-repeat-at *wayland-window*) interval))
+      (when (<= (wayland-wl-window-repeat-at *wayland-window*) now)
+        (setf (wayland-wl-window-repeat-at *wayland-window*) (+ now interval))))))
 
-(callback keyboard-modifiers
+(wayland-callback keyboard-modifiers
           ((serial :uint32) (depressed :uint32) (latched :uint32)
            (locked :uint32) (group :uint32))
           (declare (ignore serial))
-          (when (wl-window-key-state *window*)
+          (when (wayland-wl-window-key-state *wayland-window*)
             (cffi:foreign-funcall "xkb_state_update_mask"
-                                  :pointer (wl-window-key-state *window*)
+                                  :pointer (wayland-wl-window-key-state *wayland-window*)
                                   :uint depressed :uint latched :uint locked
                                   :uint 0 :uint 0 :uint group :uint)))
 
-(callback seat-name ((name :string))
+(wayland-callback seat-name ((name :string))
           (declare (ignore name)))
 
-(fn (release-keyboard (values)) ((window wl-window))
+(fn (wayland-release-keyboard (values)) ((window wayland-wl-window))
   "Stop repetition and release the window's keyboard and keymap resources."
-  (release-keymap window)
-  (when (wl-window-keyboard window)
-    (cancel-pointer window)
-    (if (>= (wl-window-seat-version window) 3)
-        (request (wl-window-keyboard window) 0 nil nil nil t)
+  (wayland-release-keymap window)
+  (when (wayland-wl-window-keyboard window)
+    (wayland-cancel-pointer window)
+    (if (>= (wayland-wl-window-seat-version window) 3)
+        (wl-request (wayland-wl-window-keyboard window) 0 nil nil nil t)
         ;; else
-        (destroy-proxy (wl-window-keyboard window)))
-    (setf (wl-window-keyboard window) nil))
+        (wl-destroy-proxy (wayland-wl-window-keyboard window)))
+    (setf (wayland-wl-window-keyboard window) nil))
   (values))
 
-(callback seat-capabilities ((capabilities :uint32))
+(wayland-callback seat-capabilities ((capabilities :uint32))
           (when (and (not (logtest capabilities 1))
-                     (or (wl-window-pointer *window*)
-                         (plusp (wl-window-buttons *window*))))
-            (cancel-pointer *window*))
+                     (or (wayland-wl-window-pointer *wayland-window*)
+                         (plusp (wayland-wl-window-buttons *wayland-window*))))
+            (wayland-cancel-pointer *wayland-window*))
           (unless (logtest capabilities 1)
-            (when (wl-window-cursor-device *window*)
-              (request (wl-window-cursor-device *window*) 0 nil nil nil t)
-              (setf (wl-window-cursor-device *window*) nil))
-            (when (wl-window-pointer *window*)
-              (if (>= (wl-window-seat-version *window*) 3)
-                  (request (wl-window-pointer *window*) 1 nil nil nil t)
+            (when (wayland-wl-window-cursor-device *wayland-window*)
+              (wl-request (wayland-wl-window-cursor-device *wayland-window*) 0 nil nil nil t)
+              (setf (wayland-wl-window-cursor-device *wayland-window*) nil))
+            (when (wayland-wl-window-pointer *wayland-window*)
+              (if (>= (wayland-wl-window-seat-version *wayland-window*) 3)
+                  (wl-request (wayland-wl-window-pointer *wayland-window*) 1 nil nil nil t)
                   ;; else
-                  (destroy-proxy (wl-window-pointer *window*)))
-              (setf (wl-window-pointer *window*) nil))
-            (setf (wl-window-cursor-serial *window*) nil
-                  (wl-window-cursor-kind *window*) nil))
-          (unless (logtest capabilities 2) (release-keyboard *window*))
-          (when (and (logtest capabilities 1) (null (wl-window-pointer
-                                                     *window*)))
+                  (wl-destroy-proxy (wayland-wl-window-pointer *wayland-window*)))
+              (setf (wayland-wl-window-pointer *wayland-window*) nil))
+            (setf (wayland-wl-window-cursor-serial *wayland-window*) nil
+                  (wayland-wl-window-cursor-kind *wayland-window*) nil))
+          (unless (logtest capabilities 2) (wayland-release-keyboard *wayland-window*))
+          (when (and (logtest capabilities 1) (null (wayland-wl-window-pointer
+                                                     *wayland-window*)))
             (let ((pointer
-                   (request proxy 0 "wl_pointer"
+                   (wl-request proxy 0 "wl_pointer"
                             (list (cons :pointer (cffi:null-pointer)))
-                            (wl-window-seat-version *window*))))
-              (setf (wl-window-pointer *window*) pointer)
-              (attach-listener
+                            (wayland-wl-window-seat-version *wayland-window*))))
+              (setf (wayland-wl-window-pointer *wayland-window*) pointer)
+              (wayland-attach-listener
                pointer (list (cffi:callback pointer-enter)
                              (cffi:callback pointer-leave)
                              (cffi:callback pointer-motion)
                              (cffi:callback pointer-button)
                              (cffi:callback pointer-axis)))
-              (create-cursor-device)))
-          (when (and (logtest capabilities 2) (null (wl-window-keyboard
-                                                     *window*)))
+              (wayland-create-cursor-device)))
+          (when (and (logtest capabilities 2) (null (wayland-wl-window-keyboard
+                                                     *wayland-window*)))
             (let ((keyboard
-                   (request proxy 1 "wl_keyboard"
+                   (wl-request proxy 1 "wl_keyboard"
                             (list (cons :pointer (cffi:null-pointer)))
-                            (wl-window-seat-version *window*))))
-              (setf (wl-window-keyboard *window*) keyboard)
-              (attach-listener
+                            (wayland-wl-window-seat-version *wayland-window*))))
+              (setf (wayland-wl-window-keyboard *wayland-window*) keyboard)
+              (wayland-attach-listener
                keyboard (list (cffi:callback keyboard-map)
                               (cffi:callback keyboard-enter)
                               (cffi:callback keyboard-leave)
@@ -1051,10 +1042,10 @@ Free all interface allocations on return or error; proxies must not outlive it."
                               (cffi:callback keyboard-modifiers)
                               (cffi:callback keyboard-repeat-info))))))
 
-(callback shell-ping ((serial :uint32))
-          (request proxy 3 nil (list (cons :uint32 serial))))
+(wayland-callback shell-ping ((serial :uint32))
+          (wl-request proxy 3 nil (list (cons :uint32 serial))))
 
-(callback registry-global
+(wayland-callback registry-global
           ((name :uint32) (interface-name :string) (version :uint32))
           (when (member interface-name
                         '("wl_compositor" "xdg_wm_base" "wl_seat" "wl_shm"
@@ -1069,391 +1060,389 @@ Free all interface allocations on return or error; proxies must not outlive it."
                                ((string= interface-name "wl_seat") 4)
                                (t 1))))
                    (object
-                    (request proxy 0 interface-name
+                    (wl-request proxy 0 interface-name
                              (list (cons :uint32 name)
                                    (cons :string interface-name)
                                    (cons :uint32 version)
                                    (cons :pointer (cffi:null-pointer)))
                              version)))
               (cond ((string= interface-name "wl_compositor")
-                     (setf (wl-window-compositor *window*) object
-                           (wl-window-compositor-version *window*) version))
+                     (setf (wayland-wl-window-compositor *wayland-window*) object
+                           (wayland-wl-window-compositor-version *wayland-window*) version))
                     ((string= interface-name "wl_data_device_manager")
-                     (setf (wl-window-clipboard-manager *window*) object))
+                     (setf (wayland-wl-window-clipboard-manager *wayland-window*) object))
                     ((string= interface-name "wl_shm")
-                     (setf (wl-window-shm *window*) object))
+                     (setf (wayland-wl-window-shm *wayland-window*) object))
                     ((string= interface-name "wp_cursor_shape_manager_v1")
-                     (setf (wl-window-cursor-manager *window*) object)
-                     (create-cursor-device))
+                     (setf (wayland-wl-window-cursor-manager *wayland-window*) object)
+                     (wayland-create-cursor-device))
                     ((string= interface-name "wp_viewporter")
-                     (setf (wl-window-viewporter *window*) object))
+                     (setf (wayland-wl-window-viewporter *wayland-window*) object))
                     ((string= interface-name "wp_fractional_scale_manager_v1")
-                     (setf (wl-window-fractional-manager *window*) object))
+                     (setf (wayland-wl-window-fractional-manager *wayland-window*) object))
                     ((string= interface-name "zxdg_decoration_manager_v1")
-                     (setf (wl-window-decoration-manager *window*) object))
+                     (setf (wayland-wl-window-decoration-manager *wayland-window*) object))
                     ((string= interface-name "xdg_wm_base")
-                     (setf (wl-window-shell *window*) object)
-                     (attach-listener object (list (cffi:callback
+                     (setf (wayland-wl-window-shell *wayland-window*) object)
+                     (wayland-attach-listener object (list (cffi:callback
                                                     shell-ping))))
                     (t
-                     (setf (wl-window-seat *window*) object
-                           (wl-window-seat-version *window*) version)
-                     (attach-listener
+                     (setf (wayland-wl-window-seat *wayland-window*) object
+                           (wayland-wl-window-seat-version *wayland-window*) version)
+                     (wayland-attach-listener
                       object (list (cffi:callback seat-capabilities)
                                    (cffi:callback seat-name))))))))
 
-(callback registry-remove ((name :uint32))
+(wayland-callback registry-remove ((name :uint32))
           (declare (ignore name)))
 
-(callback surface-enter ((output :pointer))
+(wayland-callback surface-enter ((output :pointer))
           (declare (ignore output)))
 
-(callback surface-leave ((output :pointer))
+(wayland-callback surface-leave ((output :pointer))
           (declare (ignore output)))
 
-(callback preferred-buffer-scale ((scale :int32))
+(wayland-callback preferred-buffer-scale ((scale :int32))
           (when (and (plusp scale)
-                     (or (null (wl-window-surface *window*))
-                         (cffi:pointer-eq proxy (wl-window-surface
-                                                 *window*))))
-            (setf (wl-window-buffer-scale *window*) scale)))
+                     (or (null (wayland-wl-window-surface *wayland-window*))
+                         (cffi:pointer-eq proxy (wayland-wl-window-surface
+                                                 *wayland-window*))))
+            (setf (wayland-wl-window-buffer-scale *wayland-window*) scale)))
 
-(callback preferred-buffer-transform ((transform :uint32))
+(wayland-callback preferred-buffer-transform ((transform :uint32))
           ;; Upright buffers remain valid; the compositor handles output transforms.
           (declare (ignore transform)))
 
-(callback fractional-preferred-scale ((scale :uint32))
-          (when (plusp scale) (setf (wl-window-scale120 *window*) scale)))
+(wayland-callback fractional-preferred-scale ((scale :uint32))
+          (when (plusp scale) (setf (wayland-wl-window-scale120 *wayland-window*) scale)))
 
-(fn (create-scaling (values)) ((window wl-window))
+(fn (wayland-create-scaling (values)) ((window wayland-wl-window))
   "Create optional viewport and fractional-scale protocol objects for WINDOW."
-  (attach-listener
-   (wl-window-surface window)
+  (wayland-attach-listener
+   (wayland-wl-window-surface window)
    (list (cffi:callback surface-enter) (cffi:callback surface-leave)
          (cffi:callback preferred-buffer-scale)
          (cffi:callback preferred-buffer-transform)))
-  (when (and (wl-window-viewporter window)
-             (wl-window-fractional-manager window))
-    (setf (wl-window-viewport window)
-          (request (wl-window-viewporter window) 1 "wp_viewport"
+  (when (and (wayland-wl-window-viewporter window)
+             (wayland-wl-window-fractional-manager window))
+    (setf (wayland-wl-window-viewport window)
+          (wl-request (wayland-wl-window-viewporter window) 1 "wp_viewport"
                    (list (cons :pointer (cffi:null-pointer))
-                         (cons :pointer (wl-window-surface window))))
-          (wl-window-fractional-object window)
-          (request (wl-window-fractional-manager window) 1
+                         (cons :pointer (wayland-wl-window-surface window))))
+          (wayland-wl-window-fractional-object window)
+          (wl-request (wayland-wl-window-fractional-manager window) 1
                    "wp_fractional_scale_v1"
                    (list (cons :pointer (cffi:null-pointer))
-                         (cons :pointer (wl-window-surface window)))))
-    (attach-listener (wl-window-fractional-object window)
+                         (cons :pointer (wayland-wl-window-surface window)))))
+    (wayland-attach-listener (wayland-wl-window-fractional-object window)
                      (list (cffi:callback fractional-preferred-scale))))
   (values))
 
-(fn (surface-scale real) ((window wl-window))
+(fn (wayland-surface-scale real) ((window wayland-wl-window))
   "Return WINDOW's effective fractional or integer surface scale."
-  (if (wl-window-fractional-object window)
-      (/ (wl-window-scale120 window) 120)
+  (if (wayland-wl-window-fractional-object window)
+      (/ (wayland-wl-window-scale120 window) 120)
       ;; else
-      (wl-window-buffer-scale window)))
+      (wayland-wl-window-buffer-scale window)))
 
-(fn (framebuffer-size (values integer integer)) ((window wl-window))
+(fn (wayland-framebuffer-size (values integer integer)) ((window wayland-wl-window))
   "Return WINDOW's scaled framebuffer width and height in pixels."
-  (let ((scale (surface-scale window)))
-    (values (max 1 (ceiling (* (wl-window-width window) scale)))
-            (max 1 (ceiling (* (wl-window-height window) scale))))))
+  (let ((scale (wayland-surface-scale window)))
+    (values (max 1 (ceiling (* (wayland-wl-window-width window) scale)))
+            (max 1 (ceiling (* (wayland-wl-window-height window) scale))))))
 
-(fn (sync-window-size (values)) ((window wl-window))
+(fn (wayland-sync-window-size (values)) ((window wayland-wl-window))
   "Apply configured logical size and scaling to the surface and EGL window."
-  (let ((gpu (wl-window-gpu window))
-        (width (wl-window-width window))
-        (height (wl-window-height window))
-        (buffer-scale (if (wl-window-viewport window)
+  (let ((gl-gpu (wayland-wl-window-gpu window))
+        (width (wayland-wl-window-width window))
+        (height (wayland-wl-window-height window))
+        (buffer-scale (if (wayland-wl-window-viewport window)
                           1
                           ;; else
-                          (wl-window-buffer-scale window))))
-    (when (and (>= (wl-window-compositor-version window) 3)
+                          (wayland-wl-window-buffer-scale window))))
+    (when (and (>= (wayland-wl-window-compositor-version window) 3)
                (not (eql buffer-scale
-                         (wl-window-applied-buffer-scale window))))
-      (request (wl-window-surface window) 8 nil
+                         (wayland-wl-window-applied-buffer-scale window))))
+      (wl-request (wayland-wl-window-surface window) 8 nil
                (list (cons :int32 buffer-scale)))
-      (setf (wl-window-applied-buffer-scale window) buffer-scale))
-    (when (and (wl-window-viewport window)
-               (or (/= width (wl-window-viewport-width window))
-                   (/= height (wl-window-viewport-height window))))
-      (request (wl-window-viewport window) 2 nil
+      (setf (wayland-wl-window-applied-buffer-scale window) buffer-scale))
+    (when (and (wayland-wl-window-viewport window)
+               (or (/= width (wayland-wl-window-viewport-width window))
+                   (/= height (wayland-wl-window-viewport-height window))))
+      (wl-request (wayland-wl-window-viewport window) 2 nil
                (list (cons :int32 width) (cons :int32 height)))
-      (setf (wl-window-viewport-width window) width
-            (wl-window-viewport-height window) height))
-    (setf (gpu-logical-width gpu) width (gpu-logical-height gpu) height)
-    (multiple-value-bind (pixel-width pixel-height) (framebuffer-size window)
-      (unless (and (= pixel-width (gpu-width gpu))
-                   (= pixel-height (gpu-height gpu)))
-        (setf (gpu-width gpu) pixel-width (gpu-height gpu) pixel-height)
+      (setf (wayland-wl-window-viewport-width window) width
+            (wayland-wl-window-viewport-height window) height))
+    (setf (gl-gpu-logical-width gl-gpu) width (gl-gpu-logical-height gl-gpu) height)
+    (multiple-value-bind (pixel-width pixel-height) (wayland-framebuffer-size window)
+      (unless (and (= pixel-width (gl-gpu-width gl-gpu))
+                   (= pixel-height (gl-gpu-height gl-gpu)))
+        (setf (gl-gpu-width gl-gpu) pixel-width (gl-gpu-height gl-gpu) pixel-height)
         (cffi:foreign-funcall
-         "wl_egl_window_resize" :pointer (wl-window-native window)
+         "wl_egl_window_resize" :pointer (wayland-wl-window-native window)
          :int pixel-width :int pixel-height :int 0 :int 0 :void))))
   (values))
 
-(callback decoration-configure ((mode :uint32))
+(wayland-callback decoration-configure ((mode :uint32))
           ;; This pending state belongs to the next xdg_surface.configure sequence.
-          (setf (wl-window-pending-decoration-mode *window*) mode))
+          (setf (wayland-wl-window-pending-decoration-mode *wayland-window*) mode))
 
-(fn (accept-surface-configure (eql t)) ((window wl-window))
+(fn (wayland-accept-surface-configure (eql t)) ((window wayland-wl-window))
   "Apply the latest surface configuration and mark WINDOW ready to render."
-  (when (wl-window-pending-decoration-mode window)
-    (setf (wl-window-decoration-mode window)
-          (wl-window-pending-decoration-mode window)
-          (wl-window-pending-decoration-mode window) nil))
-  (setf (wl-window-configured-p window) t))
+  (when (wayland-wl-window-pending-decoration-mode window)
+    (setf (wayland-wl-window-decoration-mode window)
+          (wayland-wl-window-pending-decoration-mode window)
+          (wayland-wl-window-pending-decoration-mode window) nil))
+  (setf (wayland-wl-window-configured-p window) t))
 
-(callback surface-configure ((serial :uint32))
-          (request proxy 4 nil (list (cons :uint32 serial)))
-          (accept-surface-configure *window*))
+(wayland-callback surface-configure ((serial :uint32))
+          (wl-request proxy 4 nil (list (cons :uint32 serial)))
+          (wayland-accept-surface-configure *wayland-window*))
 
-(fn (create-decoration (or null cffi:foreign-pointer)) ((window wl-window))
+(fn (wayland-create-decoration (or null cffi:foreign-pointer)) ((window wayland-wl-window))
   "Request server-side decorations when the compositor supports them."
-  (when (wl-window-decoration-manager window)
-    (setf (wl-window-decoration window)
-          (request (wl-window-decoration-manager window) 1
+  (when (wayland-wl-window-decoration-manager window)
+    (setf (wayland-wl-window-decoration window)
+          (wl-request (wayland-wl-window-decoration-manager window) 1
                    "zxdg_toplevel_decoration_v1"
                    (list (cons :pointer (cffi:null-pointer))
-                         (cons :pointer (wl-window-toplevel window)))))
-    (attach-listener (wl-window-decoration window)
+                         (cons :pointer (wayland-wl-window-toplevel window)))))
+    (wayland-attach-listener (wayland-wl-window-decoration window)
                      (list (cffi:callback decoration-configure)))
     ;; Version 1 requires this before the first surface commit or buffer.
-    (request (wl-window-decoration window) 1 nil (list (cons :uint32 2)))))
+    (wl-request (wayland-wl-window-decoration window) 1 nil (list (cons :uint32 2)))))
 
-(fn (destroy-extension (or null cffi:foreign-pointer)) (proxy)
+(fn (wayland-destroy-extension (or null cffi:foreign-pointer)) (proxy)
   "Destroy a non-NIL extension proxy through its protocol destructor."
-  (when proxy (request proxy 0 nil nil nil t)))
+  (when proxy (wl-request proxy 0 nil nil nil t)))
 
-(fn (release-extensions (values)) ((window wl-window))
+(fn (wayland-release-extensions (values)) ((window wayland-wl-window))
   "Release WINDOW's optional decoration, scaling, clipboard, and cursor resources."
-  (close-paste window)
-  (release-incoming-offers window nil)
-  (release-clipboard-source window)
-  (dolist (proxy (list (wl-window-clipboard-device window)
-                       (wl-window-clipboard-manager window)))
-    (when proxy (destroy-proxy proxy)))
-  (setf (wl-window-clipboard-device window) nil
-        (wl-window-clipboard-manager window) nil
-        (wl-window-clipboard-serial window) nil)
+  (wayland-close-paste window)
+  (wayland-release-incoming-offers window nil)
+  (wayland-release-clipboard-source window)
+  (dolist (proxy (list (wayland-wl-window-clipboard-device window)
+                       (wayland-wl-window-clipboard-manager window)))
+    (when proxy (wl-destroy-proxy proxy)))
+  (setf (wayland-wl-window-clipboard-device window) nil
+        (wayland-wl-window-clipboard-manager window) nil
+        (wayland-wl-window-clipboard-serial window) nil)
   ;; Children disappear before their xdg_toplevel/wl_surface and managers.
-  (dolist (proxy (list (wl-window-cursor-surface window)
-                       (wl-window-cursor-device window)
-                       (wl-window-decoration window)
-                       (wl-window-viewport window)
-                       (wl-window-fractional-object window)))
-    (destroy-extension proxy))
-  (when (wl-window-cursor-theme window)
+  (dolist (proxy (list (wayland-wl-window-cursor-surface window)
+                       (wayland-wl-window-cursor-device window)
+                       (wayland-wl-window-decoration window)
+                       (wayland-wl-window-viewport window)
+                       (wayland-wl-window-fractional-object window)))
+    (wayland-destroy-extension proxy))
+  (when (wayland-wl-window-cursor-theme window)
     (cffi:foreign-funcall "wl_cursor_theme_destroy"
-                          :pointer (wl-window-cursor-theme window) :void))
-  (setf (wl-window-cursor-surface window) nil
-        (wl-window-cursor-theme window) nil
-        (wl-window-cursor-device window) nil
-        (wl-window-decoration window) nil
-        (wl-window-viewport window) nil
-        (wl-window-fractional-object window) nil)
-  (dolist (proxy (list (wl-window-cursor-manager window)
-                       (wl-window-decoration-manager window)
-                       (wl-window-viewporter window)
-                       (wl-window-fractional-manager window)))
-    (destroy-extension proxy))
-  (setf (wl-window-cursor-manager window) nil
-        (wl-window-decoration-manager window) nil
-        (wl-window-viewporter window) nil
-        (wl-window-fractional-manager window) nil)
+                          :pointer (wayland-wl-window-cursor-theme window) :void))
+  (setf (wayland-wl-window-cursor-surface window) nil
+        (wayland-wl-window-cursor-theme window) nil
+        (wayland-wl-window-cursor-device window) nil
+        (wayland-wl-window-decoration window) nil
+        (wayland-wl-window-viewport window) nil
+        (wayland-wl-window-fractional-object window) nil)
+  (dolist (proxy (list (wayland-wl-window-cursor-manager window)
+                       (wayland-wl-window-decoration-manager window)
+                       (wayland-wl-window-viewporter window)
+                       (wayland-wl-window-fractional-manager window)))
+    (wayland-destroy-extension proxy))
+  (setf (wayland-wl-window-cursor-manager window) nil
+        (wayland-wl-window-decoration-manager window) nil
+        (wayland-wl-window-viewporter window) nil
+        (wayland-wl-window-fractional-manager window) nil)
   (values))
 
-(callback toplevel-configure
+(wayland-callback toplevel-configure
           ((width :int32) (height :int32) (states :pointer))
           (declare (ignore states))
           (when (and (plusp width) (plusp height))
-            (setf (wl-window-width *window*) width
-                  (wl-window-height *window*) height)))
+            (setf (wayland-wl-window-width *wayland-window*) width
+                  (wayland-wl-window-height *wayland-window*) height)))
 
-(callback toplevel-close ()
-          (setf (wl-window-quit-p *window*) t))
+(wayland-callback toplevel-close ()
+          (setf (wayland-wl-window-quit-p *wayland-window*) t))
 
-(fn (wait-wayland (values)) (display (context session) events)
+(fn (wait-wayland (values)) (display (context backend) events)
   "Wait for display input, key repetition, or the context's next frame deadline."
-  (loop :for delay := (session-wait context events)
-        :for repeat := (wl-window-repeat-at *window*)
+  (loop :for delay := (backend-wait context events)
+        :for repeat := (wayland-wl-window-repeat-at *wayland-window*)
         :when repeat
         :do (let ((ticks (- repeat (get-internal-real-time))))
               (setf delay
                     (min delay (/ (max 0 ticks)
                                   internal-time-units-per-second))))
-        :when (wl-window-paste-fd *window*)
+        :when (wayland-wl-window-paste-fd *wayland-window*)
         :do (setf delay (min delay 0.01f0))
-        :do (pump-display display (ceiling (* 1000 delay)))
-        :until (or (wl-window-paste-fd *window*)
-                   (session-query context :posted-events)
-                   (zerop delay) (wl-window-events *window*)
-                   (wl-window-quit-p *window*)
-                   (/= (wl-window-width *window*) (session-width context))
-                   (/= (wl-window-height *window*) (session-height context))))
-  (limit-session-rate context)
+        :do (wl-pump-display display (ceiling (* 1000 delay)))
+        :until (or (wayland-wl-window-paste-fd *wayland-window*)
+                   (backend-posted-events context)
+                   (zerop delay) (wayland-wl-window-events *wayland-window*)
+                   (wayland-wl-window-quit-p *wayland-window*)
+                   (/= (wayland-wl-window-width *wayland-window*) (backend-width context))
+                   (/= (wayland-wl-window-height *wayland-window*) (backend-height context))))
+  (backend-limit-rate context)
   (values))
 
-(fn (close-wayland-window (values)) (display)
+(fn (wayland-close-wayland-window (values)) (display)
   "Release the active window's graphics, input, proxies, listeners, and display."
-  (when (wl-window-gpu *window*)
-    (close-gpu (wl-window-gpu *window*)))
-  (when (wl-window-native *window*)
+  (when (wayland-wl-window-gpu *wayland-window*)
+    (gl-close-gpu (wayland-wl-window-gpu *wayland-window*)))
+  (when (wayland-wl-window-native *wayland-window*)
     (cffi:foreign-funcall "wl_egl_window_destroy"
-                          :pointer (wl-window-native *window*) :void))
-  (when (wl-window-font *window*)
-    (close-font (wl-window-font *window*)))
-  (release-keymap *window*)
-  (when (wl-window-xkb-context *window*)
+                          :pointer (wayland-wl-window-native *wayland-window*) :void))
+  (when (wayland-wl-window-font *wayland-window*)
+    (font-close (wayland-wl-window-font *wayland-window*)))
+  (wayland-release-keymap *wayland-window*)
+  (when (wayland-wl-window-xkb-context *wayland-window*)
     (cffi:foreign-funcall "xkb_context_unref"
-                          :pointer (wl-window-xkb-context *window*)
+                          :pointer (wayland-wl-window-xkb-context *wayland-window*)
                           :void))
-  (release-extensions *window*)
-  (dolist (proxy (list (wl-window-keyboard *window*)
-                       (wl-window-pointer *window*)
-                       (wl-window-seat *window*)
-                       (wl-window-shm *window*)
-                       (wl-window-toplevel *window*)
-                       (wl-window-xdg *window*)
-                       (wl-window-surface *window*)
-                       (wl-window-shell *window*)
-                       (wl-window-compositor *window*)
-                       (wl-window-registry *window*)))
-    (when proxy (destroy-proxy proxy)))
-  (dolist (listener (wl-window-listeners *window*))
+  (wayland-release-extensions *wayland-window*)
+  (dolist (proxy (list (wayland-wl-window-keyboard *wayland-window*)
+                       (wayland-wl-window-pointer *wayland-window*)
+                       (wayland-wl-window-seat *wayland-window*)
+                       (wayland-wl-window-shm *wayland-window*)
+                       (wayland-wl-window-toplevel *wayland-window*)
+                       (wayland-wl-window-xdg *wayland-window*)
+                       (wayland-wl-window-surface *wayland-window*)
+                       (wayland-wl-window-shell *wayland-window*)
+                       (wayland-wl-window-compositor *wayland-window*)
+                       (wayland-wl-window-registry *wayland-window*)))
+    (when proxy (wl-destroy-proxy proxy)))
+  (dolist (listener (wayland-wl-window-listeners *wayland-window*))
     (cffi:foreign-free listener))
-  (disconnect-display display)
+  (wl-disconnect-display display)
   (values))
 
-(fn (run-wayland-frames (or null session))
+(fn (wayland-run-wayland-frames (or null backend))
     ((draw function) display interactive)
   "Render frames and process input until the active Wayland window closes."
-  (let* ((gpu (wl-window-gpu *window*))
-         (renderer (gpu-renderer gpu))
+  (let* ((gl-gpu (wayland-wl-window-gpu *wayland-window*))
+         (renderer (gl-gpu-renderer gl-gpu))
          (context
-          (make-session
-           renderer :paste
-           (when (wl-window-clipboard-device *window*)
-             (let ((window *window*))
-               (lambda (receive) (paste-clipboard window receive))))
-           :copy
-           (when (wl-window-clipboard-device *window*)
-             (let ((window *window*))
-               (lambda (text) (copy-clipboard window text))))))
-         (*session* context))
+          (backend-create *backend-kind* renderer :paste (when (wayland-wl-window-clipboard-device *wayland-window*)
+             (let ((window *wayland-window*))
+               (lambda (receive) (wayland-paste-clipboard window receive)))) :copy (when (wayland-wl-window-clipboard-device *wayland-window*)
+             (let ((window *wayland-window*))
+               (lambda (text) (wayland-copy-clipboard window text))))))
+         (*active-backend* context))
     (loop :with events
           :do
-          (poll-paste *window*)
-          (sync-window-size *window*)
-          (repeat-input)
-          (setf events (nreverse (shiftf (wl-window-events *window*)
+          (wayland-poll-paste *wayland-window*)
+          (wayland-sync-window-size *wayland-window*)
+          (wayland-repeat-input)
+          (setf events (nreverse (shiftf (wayland-wl-window-events *wayland-window*)
                                          nil)))
-          (update-session context (wl-window-width *window*) (wl-window-height *window*) draw :events events)
-          (update-cursor)
-          (begin-gpu-frame gpu)
-          (paint-session renderer context)
-          (present-gpu gpu (not (null (session-frame-rate-limit))))
+          (backend-update context (wayland-wl-window-width *wayland-window*) (wayland-wl-window-height *wayland-window*) draw :events events)
+          (wayland-update-cursor)
+          (gl-begin-gpu-frame gl-gpu)
+          (backend-draw context renderer)
+          (gl-present-gpu gl-gpu (not (null (backend-max-fps *active-backend*))))
           (unless interactive (return context))
-          (when (session-close-p context (shiftf (wl-window-quit-p *window*) nil))
+          (when (backend-close-p context (shiftf (wayland-wl-window-quit-p *wayland-window*) nil))
             (return context))
           (wait-wayland display context events))))
 
-(fn (discover-wayland-globals (values)) (display)
+(fn (wayland-discover-wayland-globals (values)) (display)
   "Bind registry globals and require the compositor and desktop shell protocols."
-  (setf (wl-window-xkb-context *window*)
+  (setf (wayland-wl-window-xkb-context *wayland-window*)
         (cffi:foreign-funcall "xkb_context_new" :uint 0 :pointer)
-        (wl-window-registry *window*)
-        (request display 1 "wl_registry"
+        (wayland-wl-window-registry *wayland-window*)
+        (wl-request display 1 "wl_registry"
                  (list (cons :pointer (cffi:null-pointer))) 1))
-  (attach-listener (wl-window-registry *window*)
+  (wayland-attach-listener (wayland-wl-window-registry *wayland-window*)
                    (list (cffi:callback registry-global)
                          (cffi:callback registry-remove)))
-  (when (minusp (roundtrip display))
-    (error '%lui.conditions:backend-error
+  (when (minusp (wl-roundtrip display))
+    (error 'backend-error
            :backend :wayland
            :operation :run-window
            :format-control "Wayland registry roundtrip failed."))
-  (create-clipboard-device *window*)
-  (unless (and (wl-window-compositor *window*)
-               (wl-window-shell *window*))
-    (error '%lui.conditions:backend-error
+  (wayland-create-clipboard-device *wayland-window*)
+  (unless (and (wayland-wl-window-compositor *wayland-window*)
+               (wayland-wl-window-shell *wayland-window*))
+    (error 'backend-error
            :backend :wayland
            :operation :run-window
            :format-control "Wayland compositor requires wl_compositor and xdg_wm_base."))
   (values))
 
-(fn (configure-wayland-surface (values)) (display title)
+(fn (wayland-configure-wayland-surface (values)) (display title)
   "Create the desktop surface, install listeners, and wait for initial configuration."
-  (setf (wl-window-surface *window*)
-        (request (wl-window-compositor *window*) 0 "wl_surface"
+  (setf (wayland-wl-window-surface *wayland-window*)
+        (wl-request (wayland-wl-window-compositor *wayland-window*) 0 "wl_surface"
                  (list (cons :pointer (cffi:null-pointer))))
-        (wl-window-xdg *window*)
-        (request (wl-window-shell *window*) 2 "xdg_surface"
+        (wayland-wl-window-xdg *wayland-window*)
+        (wl-request (wayland-wl-window-shell *wayland-window*) 2 "xdg_surface"
                  (list (cons :pointer (cffi:null-pointer))
-                       (cons :pointer (wl-window-surface *window*))))
-        (wl-window-toplevel *window*)
-        (request (wl-window-xdg *window*) 1 "xdg_toplevel"
+                       (cons :pointer (wayland-wl-window-surface *wayland-window*))))
+        (wayland-wl-window-toplevel *wayland-window*)
+        (wl-request (wayland-wl-window-xdg *wayland-window*) 1 "xdg_toplevel"
                  (list (cons :pointer (cffi:null-pointer)))))
-  (attach-listener (wl-window-xdg *window*)
+  (wayland-attach-listener (wayland-wl-window-xdg *wayland-window*)
                    (list (cffi:callback surface-configure)))
-  (attach-listener (wl-window-toplevel *window*)
+  (wayland-attach-listener (wayland-wl-window-toplevel *wayland-window*)
                    (list (cffi:callback toplevel-configure)
                          (cffi:callback toplevel-close)))
-  (create-decoration *window*)
-  (create-scaling *window*)
-  (request (wl-window-toplevel *window*) 2 nil
+  (wayland-create-decoration *wayland-window*)
+  (wayland-create-scaling *wayland-window*)
+  (wl-request (wayland-wl-window-toplevel *wayland-window*) 2 nil
            (list (cons :string title)))
-  (request (wl-window-toplevel *window*) 3 nil
+  (wl-request (wayland-wl-window-toplevel *wayland-window*) 3 nil
            (list (cons :string "lui")))
-  (request (wl-window-surface *window*) 6 nil nil)
-  (loop :until (wl-window-configured-p *window*)
-        :do (when (minusp (dispatch-display display))
-              (error '%lui.conditions:backend-error
+  (wl-request (wayland-wl-window-surface *wayland-window*) 6 nil nil)
+  (loop :until (wayland-wl-window-configured-p *wayland-window*)
+        :do (when (minusp (wl-dispatch-display display))
+              (error 'backend-error
                      :backend :wayland
                      :operation :run-window
                      :format-control "Wayland initial configure failed.")))
   (values))
 
-(fn (run-window (or null session)) ((draw function) &key title width height
+(fn (wayland-run-window (or null backend)) ((draw function) &key title width height
                                                       (interactive t))
   "Run one Wayland application window and release its native resources on exit."
-  (let* ((display (connect-display (cffi:null-pointer)))
-         (*window* (make-wl-window :display display
+  (let* ((display (wl-connect-display (cffi:null-pointer)))
+         (*wayland-window* (wayland-make-wl-window :display display
                                    :width (or width 720)
                                    :height (or height 520)))
          (*unit* 8))
     (when (cffi:null-pointer-p display)
-      (error '%lui.conditions:backend-error
+      (error 'backend-error
              :backend :wayland
              :operation :run-window
              :format-control "Cannot connect to the Wayland display."))
     (unwind-protect
          (progn
-           (discover-wayland-globals display)
-           (configure-wayland-surface display title)
+           (wayland-discover-wayland-globals display)
+           (wayland-configure-wayland-surface display title)
            (multiple-value-bind (pixel-width pixel-height)
-               (framebuffer-size *window*)
-             (setf (wl-window-native *window*)
+               (wayland-framebuffer-size *wayland-window*)
+             (setf (wayland-wl-window-native *wayland-window*)
                    (cffi:foreign-funcall
                     "wl_egl_window_create"
-                    :pointer (wl-window-surface *window*)
+                    :pointer (wayland-wl-window-surface *wayland-window*)
                     :int pixel-width :int pixel-height :pointer)
-                   (wl-window-font *window*) (open-font)
-                   (wl-window-gpu *window*)
-                   (open-gpu display (wl-window-native *window*)
-                             (wl-window-font *window*)
+                   (wayland-wl-window-font *wayland-window*) (font-open)
+                   (wayland-wl-window-gpu *wayland-window*)
+                   (gl-open-gpu display (wayland-wl-window-native *wayland-window*)
+                             (wayland-wl-window-font *wayland-window*)
                              pixel-width pixel-height)))
-           (run-wayland-frames draw display interactive))
-      (close-wayland-window display))))
+           (wayland-run-wayland-frames draw display interactive))
+      (wayland-close-wayland-window display))))
 
-(fn (run-wayland (or null session)) ((draw function) &key title width height
+(fn (run-wayland (or null backend)) ((draw function) &key title width height
                                                        (interactive t))
   "Run DRAW in a Wayland window using EGL and the shared OpenGL renderer.
 TITLE, WIDTH, and HEIGHT configure the window; INTERACTIVE NIL draws one frame.
 Own and release the display, protocol metadata, input devices, and GPU resources."
-  (call-with-interfaces
+  (wl-call-with-interfaces
    (lambda ()
-     (run-window draw :title title :width width :height height
+     (wayland-run-window draw :title title :width width :height height
                  :interactive interactive))))
 
-(register-backend :wayland #'run-wayland)
+(defmethod backend-run ((name (eql :wayland)) draw &key title width height (interactive t))
+  (run-wayland draw :title title :width width :height height :interactive interactive))
+(pushnew :wayland *backend-names*)

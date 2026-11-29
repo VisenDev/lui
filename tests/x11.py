@@ -302,7 +302,8 @@ class X11Tests(unittest.TestCase):
             program = directory / "test.lisp"
             program.write_text('''(load "scripts/setup.lisp")
 (asdf:load-system "lui/x11")
-(asdf:load-system "lui/immediate")
+(asdf:load-system "lui/graphics")
+(setf lui.protocols:*backend-kind* :immediate)
 (load "tests/x11.lisp")
 ''' + source.replace("STATE_PATH", json.dumps(str(state))).replace(
                 "WINDOW_TITLE", json.dumps(title)))
@@ -380,39 +381,39 @@ class X11Tests(unittest.TestCase):
     def test_native_clipboard_utf8_targets_and_ownership(self):
         source = r'''
 (defvar *clipboard-text* "Native café 🦊")
-(%lui.x11:run-x11
+(lui.backend:run-x11
  (lambda ()
    (setf *clipboard-text*
-     (lui.motif:text-field :id :copy :value *clipboard-text*))
-   (when (%lui.frame:previous-box :copy)
-     (let ((box (%lui.frame:previous-box :copy))
+     (lui:motif-text-field :id :copy :value *clipboard-text*))
+   (when (lui:previous-box :copy)
+     (let ((box (lui:previous-box :copy))
            (paste nil))
-       (when (%lui.frame:context-previous-root %lui.frame:*context*)
-         (%lui.layout:walk-elements
-          (%lui.frame:context-previous-root %lui.frame:*context*)
+       (when (lui:context-previous-root lui:*context*)
+         (lui:walk-elements
+          (lui:context-previous-root lui:*context*)
           (lambda (node)
-            (let ((widget (%lui.layout:element-content node)))
-              (when (and (%lui.widgets:widget-p widget)
-                         (eq (%lui.widgets:widget-kind widget) :list-item)
-                         (string= (%lui.widgets:widget-text widget) "Paste"))
-                (setf paste (%lui.layout:element-clip node)))))))
+            (let ((widget (lui:element-content node)))
+              (when (and (lui:widget-p widget)
+                         (eq (lui:widget-kind widget) :list-item)
+                         (string= (lui:widget-text widget) "Paste"))
+                (setf paste (lui:element-clip node)))))))
        (with-open-file (stream STATE_PATH :direction :output
                                :if-exists :supersede)
          (format stream "{~S:[~D,~D,~D,~D],~S:~S,~S:~A,~S:~A}"
-                 "bounds" (round (%lui.layout:box-x box))
-                 (round (%lui.layout:box-y box))
-                 (round (%lui.layout:box-width box))
-                 (round (%lui.layout:box-height box))
+                 "bounds" (round (lui:box-x box))
+                 (round (lui:box-y box))
+                 (round (lui:box-width box))
+                 (round (lui:box-height box))
                  "value" *clipboard-text*
                  "focused" (if (eq :copy
-                                  (lui:widget-key (%lui.frame:context-focus %lui.frame:*context*)))
+                                  (lui:widget-key (lui:context-focus lui:*context*)))
                                "true" "false")
                  "paste" (if paste
                              (format nil "[~D,~D,~D,~D]"
-                                     (round (%lui.layout:box-x paste))
-                                     (round (%lui.layout:box-y paste))
-                                     (round (%lui.layout:box-width paste))
-                                     (round (%lui.layout:box-height paste)))
+                                     (round (lui:box-x paste))
+                                     (round (lui:box-y paste))
+                                     (round (lui:box-width paste))
+                                     (round (lui:box-height paste)))
                              "null"))))))
  :title WINDOW_TITLE :width 400 :height 100)
 '''
@@ -517,31 +518,31 @@ class X11Tests(unittest.TestCase):
     def test_divider_lost_release_and_focus_loss_stop_dragging(self):
         source = r'''
 (asdf:load-system "lui/debug")
-(let ((state (lui.debug:make-debugger-state)) (first t))
-  (%lui.x11:run-x11
+(let ((state (lui:make-debugger-state)) (first t))
+  (lui.backend:run-x11
    (lambda ()
      (lui:button "Target" :id :target)
      (when first
        (setf first nil
-             (lui.debug:debugger-state-selected state)
+             (lui:debugger-state-selected state)
              (list :id (lui:widget-id :target)))
-       (lui.debug:set-debugger-enabled t :state state))
-     (let ((rail (%lui.frame:previous-box '(:lui.debug :details-resize nil)))
-           (pane (%lui.frame:previous-box '(:lui.debug :property-pane nil))))
+       (lui:set-debugger-enabled t :state state))
+     (let ((rail (lui:previous-box '(:lui.debug :details-resize nil)))
+           (pane (lui:previous-box '(:lui.debug :property-pane nil))))
        (when (and rail pane)
          (with-open-file (out STATE_PATH :direction :output
                               :if-exists :supersede)
            (format out "{~S:[~D,~D,~D,~D],~S:~F,~S:~A,~S:~A}"
-                   "rail" (round (%lui.layout:box-x rail))
-                   (round (%lui.layout:box-y rail))
-                   (round (%lui.layout:box-width rail))
-                   (round (%lui.layout:box-height rail))
-                   "height" (%lui.layout:box-height pane)
-                   "active" (if (equal (lui:widget-key (%lui.frame:context-active
-                                        %lui.frame:*context*))
+                   "rail" (round (lui:box-x rail))
+                   (round (lui:box-y rail))
+                   (round (lui:box-width rail))
+                   (round (lui:box-height rail))
+                   "height" (lui:box-height pane)
+                   "active" (if (equal (lui:widget-key (lui:context-active
+                                        lui:*context*))
                                        '(:lui.debug :details-resize nil))
                                 "true" "false")
-                   "selected" (if (lui.debug:debugger-state-selected state)
+                   "selected" (if (lui:debugger-state-selected state)
                                   "true" "false"))))))
    :title WINDOW_TITLE :width 520 :height 420))
 '''
@@ -576,31 +577,32 @@ class X11Tests(unittest.TestCase):
     def test_shared_demo_pixels_interaction_and_resize(self):
         source = r'''
 (asdf:load-system "lui/demo")
+(asdf:load-system "lui/graphics")
 (let ((gallery (%lui.example.demo:make-gallery)))
-(%lui.x11:run-x11
+(lui.backend:run-x11
  (lambda ()
    (%lui.example.demo:draw gallery)
-   (when (%lui.frame:previous-box :hello)
+   (when (lui:previous-box :hello)
      (with-open-file (stream STATE_PATH :direction :output
                              :if-exists :supersede)
        (format stream "{~S:~S,~S:~D,~S:~A,~S:~F,~S:~D,~S:~A,~S:{"
                "name" (%lui.example.demo::gallery-name gallery) "count" (%lui.example.demo::gallery-count gallery)
                "enabled" (if (%lui.example.demo::gallery-enabled gallery) "true" "false")
                "volume" (%lui.example.demo::gallery-volume gallery)
-               "width" (round (%lui.frame:context-width %lui.frame:*context*))
-               "hover" (if (lui:widget-key (%lui.frame:context-hover %lui.frame:*context*))
+               "width" (round (lui:context-width lui:*context*))
+               "hover" (if (lui:widget-key (lui:context-hover lui:*context*))
                            "true" "false")
                "bounds")
        (loop :for id :in '(:name :volume :enabled :hello :reset)
              :for first := t :then nil
-             :for box := (%lui.frame:previous-box id)
+             :for box := (lui:previous-box id)
              :do (unless first (write-char #\, stream))
                  (format stream "~S:[~D,~D,~D,~D]"
                          (string-downcase (symbol-name id))
-                         (round (%lui.layout:box-x box))
-                         (round (%lui.layout:box-y box))
-                         (round (%lui.layout:box-width box))
-                         (round (%lui.layout:box-height box))))
+                         (round (lui:box-x box))
+                         (round (lui:box-y box))
+                         (round (lui:box-width box))
+                         (round (lui:box-height box))))
        (write-string "}}" stream))))
  :title WINDOW_TITLE :width 720 :height 520))
 '''
@@ -649,25 +651,25 @@ class X11Tests(unittest.TestCase):
 
     def test_blur_strength_and_odd_resize_keep_global_sampling(self):
         source = r'''
-(%lui.x11:run-x11
+(lui.backend:run-x11
  (lambda ()
-   (lui.glass:button "" :id :blur :width (%lui.layout:grow) :height (%lui.layout:grow)
+   (lui:glass-button "" :id :blur :width (lui:grow) :height (lui:grow)
                       :painter
                       (lambda (renderer node)
-                        (let* ((box (%lui.layout:element-box node))
-                               (width (%lui.layout:box-width box))
-                               (height (%lui.layout:box-height box)))
+                        (let* ((box (lui:element-box node))
+                               (width (lui:box-width box))
+                               (height (lui:box-height box)))
                           (loop :for x :from 0 :below width :by 8
-                                :do (funcall (lui.draw:renderer-polygons renderer)
+                                :do (lui.protocols:renderer-polygons renderer
                                              (make-array
-                                              1 :element-type '%lui.layout:contour
+                                              1 :element-type 'lui:contour
                                               :initial-element
-                                              (lui.draw:rounded-polygon
-                                                    (%lui.layout:make-box
+                                              (lui.protocols:rounded-polygon
+                                                    (lui:box-make
                                                      :x x :width 8 :height height) 0))
                                              (if (evenp (/ x 8)) "#000000" "#ffffff") 1))
-                          (funcall (lui.draw:renderer-backdrop-effect renderer)
-                                   (%lui.layout:make-box :width width :height height)
+                          (lui.protocols:renderer-backdrop-effect renderer
+                                   (lui:box-make :width width :height height)
                                    20 FROST)))))
  :title WINDOW_TITLE :width 241 :height 123)
 '''
@@ -701,25 +703,25 @@ class X11Tests(unittest.TestCase):
 
     def test_glx_glass_blurs_backdrop_inside_rounded_mask(self):
         source = r'''
-(%lui.x11:run-x11
+(lui.backend:run-x11
  (lambda ()
-   (lui:column (:width (%lui.layout:grow))
-     (lui.glass:button "" :id :blur :width (%lui.layout:fixed 240) :height (%lui.layout:fixed 120)
+   (lui:column (:width (lui:grow))
+     (lui:glass-button "" :id :blur :width (lui:fixed 240) :height (lui:fixed 120)
                         :painter
                         (lambda (renderer node)
                           (declare (ignore node))
                           ;; Native stripes are drawn first; the glass callback samples them.
                           (loop :for x :from 0 :below 240 :by 8
-                                :do (funcall (lui.draw:renderer-polygons renderer)
+                                :do (lui.protocols:renderer-polygons renderer
                                              (make-array
-                                              1 :element-type '%lui.layout:contour
+                                              1 :element-type 'lui:contour
                                               :initial-element
-                                              (lui.draw:rounded-polygon
-                                                    (%lui.layout:make-box :x x :width 8 :height 120)
+                                              (lui.protocols:rounded-polygon
+                                                    (lui:box-make :x x :width 8 :height 120)
                                                     0))
                                              (if (evenp (/ x 8)) "#000000" "#ffffff") 1))
-                          (funcall (lui.draw:renderer-backdrop-effect renderer)
-                                   (%lui.layout:make-box :x 40 :y 20 :width 160 :height 80)
+                          (lui.protocols:renderer-backdrop-effect renderer
+                                   (lui:box-make :x 40 :y 20 :width 160 :height 80)
                                    20 8)))))
  :title WINDOW_TITLE :width 240 :height 120)
 '''

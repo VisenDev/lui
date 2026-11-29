@@ -49,8 +49,8 @@
     (unless *reported-gpu*
       (setf *reported-gpu* t)
       (format t "DEVICE cpu=~S pixels=~Dx~D logical=~Dx~D gl=~S~%"
-              (machine-version) (%lui.gl:gpu-width gpu) (%lui.gl:gpu-height gpu)
-              (%lui.gl:gpu-logical-width gpu) (%lui.gl:gpu-logical-height gpu)
+              (machine-version) (lui.backend:gl-gpu-width gpu) (lui.backend:gl-gpu-height gpu)
+              (lui.backend:gl-gpu-logical-width gpu) (lui.backend:gl-gpu-logical-height gpu)
               (cffi:foreign-string-to-lisp
                (cffi:foreign-funcall "glGetString" :uint #x1f01 :pointer))))
     (funcall original gpu)))
@@ -93,14 +93,14 @@
                       (setf *current* (when (>= index %lui.benchmark:*warmup*)
                                         (gethash case *records*)))
                       case))))
-       (loop :for symbol :in '(%lui.frame:call-with-frame
+       (loop :for symbol :in '(lui:call-with-frame
                                %lui.example.demo:draw
-                               %lui.layout:solve
-                               %lui.gl:begin-gpu-frame
-                               lui.draw:%paint-frame
-                               %lui.gl:present-gpu)
+                               lui:solve
+                               lui.backend:gl-begin-gpu-frame
+                               lui:%paint-frame
+                               lui.backend:gl-present-gpu)
              :for i :from 0 :do (install symbol (timer i)))
-       (install '%lui.gl:begin-gpu-frame #'gpu-report)
+       (install 'lui.backend:gl-begin-gpu-frame #'gpu-report)
        (if (uiop:getenv "LUI_PROFILE")
            (progn
              (eval '(sb-sprof:with-profiling

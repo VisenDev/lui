@@ -20,47 +20,47 @@
            (setf (symbol-function (car entry)) (cdr entry)))))))
 
 (defun test-x11-paste-queue ()
-  (let ((window (%lui.x11::make-x-window))
+  (let ((window (lui.backend:x11-make-x-window))
         (requests 0)
         (delivered nil)
         (chunk "A")
         (incremental nil))
     (with-functions
-        ((%lui.x11::intern-atom
+        ((lui.backend:intern-atom
           (lambda (display name flag)
             (declare (ignore display flag))
             (cond ((string= name "UTF8_STRING") 1)
                   ((string= name "INCR") 2)
                   (t 3))))
-         (%lui.x11::convert-selection
+         (lui.backend:convert-selection
           (lambda (&rest args) (declare (ignore args)) (incf requests)))
-         (%lui.x11::read-clipboard-property
+         (lui.backend:x11-read-clipboard-property
           (lambda (window property)
             (declare (ignore property))
             (cffi:with-foreign-string ((bytes size) chunk :encoding :utf-8)
-              (%lui.x11::clipboard-chunk
+              (lui.backend:x11-clipboard-chunk
                window bytes (if incremental 2 1) 8
                (1- size) 0)))))
       (cffi:with-foreign-object (event :long 24)
         (setf (cffi:mem-ref event :int) 31
               (cffi:foreign-slot-value
-               event '(:struct %lui.x11::selection-notify)
-               '%lui.x11::property) 3)
+               event '(:struct lui.backend:selection-notify)
+               'lui.backend:property) 3)
         (labels ((request (id)
-                   (%lui.x11::paste-clipboard
+                   (lui.backend:x11-paste-clipboard
                     window (lambda (text) (push (list id text) delivered))))
                  (reply ()
-                   (if (%lui.x11::x-window-paste-incremental-p window)
+                   (if (lui.backend:x11-x-window-paste-incremental-p window)
                        (setf (cffi:mem-ref event :int) 28
                              (cffi:foreign-slot-value
-                              event '(:struct %lui.x11::property-notify)
-                              '%lui.x11::atom) 3
+                              event '(:struct lui.backend:property-notify)
+                              'lui.backend:atom) 3
                              (cffi:foreign-slot-value
-                              event '(:struct %lui.x11::property-notify)
-                              '%lui.x11::state) 0)
+                              event '(:struct lui.backend:property-notify)
+                              'lui.backend:state) 0)
                        ;; else
                        (setf (cffi:mem-ref event :int) 31))
-                   (%lui.x11::receive-clipboard window event)))
+                   (lui.backend:x11-receive-clipboard window event)))
           (request 1)
           (request 2)
           (assert (= requests 1))
@@ -84,8 +84,8 @@
           (assert (= requests 4))
           (setf chunk "E"
                 (cffi:foreign-slot-value
-                 event '(:struct %lui.x11::selection-notify)
-                 '%lui.x11::property) 3)
+                 event '(:struct lui.backend:selection-notify)
+                 'lui.backend:property) 3)
           (reply)
           (assert (equal (reverse delivered)
                          '((1 "A") (2 "B") (3 "CD") (4 "E"))))
@@ -93,21 +93,21 @@
           (request 5)
           (request 6)
           (setf (cffi:foreign-slot-value
-                 event '(:struct %lui.x11::selection-notify)
-                 '%lui.x11::property) 0)
+                 event '(:struct lui.backend:selection-notify)
+                 'lui.backend:property) 0)
           (reply)
           (assert (= requests 6)))))))
 
 (defun test-wayland-paste-queue ()
-  (let ((window (%lui.wayland::make-wl-window))
+  (let ((window (lui.backend:wayland-make-wl-window))
         (requests 0)
         (writer nil)
         (delivered nil))
-    (setf (%lui.wayland::wl-window-clipboard-incoming window)
-          (%lui.wayland::make-clipboard-offer
+    (setf (lui.backend:wayland-wl-window-clipboard-incoming window)
+          (lui.backend:wayland-make-clipboard-offer
            :mime "text/plain;charset=utf-8"))
     (with-functions
-        ((%lui.wayland-protocol:request
+        ((lui.backend:wl-request
           (lambda (proxy opcode interface args &rest rest)
             (declare (ignore proxy opcode interface rest))
             (incf requests)
@@ -115,7 +115,7 @@
                           "dup" :int (cdr (second args)) :int)))))
       (unwind-protect
            (labels ((request (id)
-                      (%lui.wayland::paste-clipboard
+                      (lui.backend:wayland-paste-clipboard
                        window (lambda (text) (push (list id text) delivered))))
                     (reply (text)
                       (cffi:with-foreign-string ((bytes size) text :encoding :utf-8)
@@ -125,12 +125,12 @@
                          :long))
                       (cffi:foreign-funcall "close" :int writer :int)
                       (setf writer nil)
-                      (%lui.wayland::poll-paste window)))
+                      (lui.backend:wayland-poll-paste window)))
              (request 1)
              (request 2)
              (assert (= requests 1))
              (reply "α")
-             (%lui.wayland::poll-paste window)
+             (lui.backend:wayland-poll-paste window)
              (assert (= requests 2))
              (reply "β")
              (assert (equal (reverse delivered) '((1 "α") (2 "β"))))
@@ -139,15 +139,15 @@
              (request 4)
              (cffi:foreign-funcall "close" :int writer :int)
              (setf writer nil
-                   (%lui.wayland::wl-window-paste-deadline window) -1)
-             (%lui.wayland::poll-paste window)
-             (%lui.wayland::poll-paste window)
+                   (lui.backend:wayland-wl-window-paste-deadline window) -1)
+             (lui.backend:wayland-poll-paste window)
+             (lui.backend:wayland-poll-paste window)
              (assert (= requests 4))
              (reply "δ")
              (assert (equal (reverse delivered)
                             '((1 "α") (2 "β") (4 "δ")))))
         (when writer (cffi:foreign-funcall "close" :int writer :int))
-        (%lui.wayland::close-paste window)))))
+        (lui.backend:wayland-close-paste window)))))
 
 (test-x11-paste-queue)
 (test-wayland-paste-queue)

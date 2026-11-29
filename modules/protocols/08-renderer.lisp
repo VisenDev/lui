@@ -1,12 +1,4 @@
-(defpackage #:lui.renderer
-  (:use #:cl #:%lui.fn #:lui.geometry #:lui.font)
-  (:export #:paint-text #:%*paint-font-text* #:renderer #:make-renderer
-           #:renderer-font #:renderer-polygons
-           #:renderer-clip #:renderer-backdrop-effect #:renderer-text
-           #:%typed-vector #:%renderer-patterns #:%renderer-surface
-           #:%renderer-stipple #:color-components #:rounded-polygon
-           #:%trapezoids #:inset-box #:shape #:outline #:%rectangle-path))
-(in-package #:lui.renderer)
+(in-package #:lui.protocols)
 
 (defmacro %typed-vector (type &rest elements)
   "Construct a typed vector without an intermediate list of its elements."
@@ -20,33 +12,53 @@
                    :collect `(setf (aref ,result ,i) ,element))
            ,result))))
 
-(defstruct (renderer (:constructor make-renderer))
-  "Native drawing callbacks and font shared by the graphical backends."
+(defstruct (renderer (:constructor renderer-make) (:copier renderer-copy))
+  "Drawing target extended by engine and native renderer implementations."
   (font nil :type (or null font))
-  ;; POLYGONS takes contours, #rrggbb color, and opacity. Native API does rasterization.
-  (polygons nil :type (or null function))
-  (clip nil :type (or null function))
-  ;; Optional toolkit-independent backdrop effect: bounds, corner radius,
-  ;; blur radius. Sample the existing surface before painting its tint.
-  (backdrop-effect nil :type (or null function))
-  ;; Optional native glyph cache: font, text, baseline x/y, and color.
-  (text nil :type (or null function))
-  ;; Optional rectangle primitives avoid contour allocation in browser APIs.
-  (surface nil :type (or null function))
-  (stipple nil :type (or null function))
   (patterns (make-hash-table :test 'equal) :type hash-table))
 
-(fn (%renderer-patterns hash-table) ((renderer renderer))
-  "Return the renderer's internal paint-pattern cache."
-  (renderer-patterns renderer))
-
-(fn (%renderer-surface (or null function)) ((renderer renderer))
-  "Return the backend's optional rectangle primitive."
-  (renderer-surface renderer))
-
-(fn (%renderer-stipple (or null function)) ((renderer renderer))
-  "Return the backend's optional stippled-rectangle primitive."
-  (renderer-stipple renderer))
+(defgeneric renderer-polygons (renderer paths color alpha)
+  (:documentation "Fill polygon contours with COLOR and ALPHA."))
+(defgeneric renderer-clip (renderer box)
+  (:documentation "Replace the target's clipping rectangle."))
+(defmethod renderer-clip ((renderer renderer) box)
+  (declare (ignore box)) (values))
+(defgeneric renderer-backdrop-effect (renderer box radius frost)
+  (:documentation "Apply an optional backdrop effect to the existing surface."))
+(defmethod renderer-backdrop-effect ((renderer renderer) box radius frost)
+  (declare (ignore box radius frost)) (values))
+(defgeneric renderer-stipple (renderer box border color)
+  (:documentation "Draw a checkerboard and return true, or NIL for the shared fallback."))
+(defmethod renderer-stipple ((renderer renderer) box border color)
+  (declare (ignore box border color)) nil)
+(defgeneric renderer-surface (renderer box radius color alpha &optional thickness)
+  (:documentation "Fill or stroke a rounded rectangle, falling back to polygons."))
+(defmethod renderer-surface ((renderer renderer) box radius color alpha &optional thickness)
+  (renderer-polygons renderer
+    (if thickness
+        (%typed-vector contour (rounded-polygon box radius)
+          (reverse (rounded-polygon (inset-box box thickness)
+                                    (max 0 (- radius thickness)))))
+        ;; else
+        (%typed-vector contour (rounded-polygon box radius))) color alpha))
+(defgeneric renderer-text (renderer font text x y color)
+  (:documentation "Draw TEXT at baseline X/Y using FONT; default uses glyph outlines."))
+(defmethod renderer-text ((renderer renderer) (font font) text x y color)
+  (let ((scale (/ (font-size font) (font-units-per-em font)))
+        (cursor x)
+        (previous nil))
+    (loop :for char :across text :do
+      (multiple-value-bind (advance kerning) (font-glyph-metrics font char previous)
+        (incf cursor (* scale kerning))
+        (renderer-polygons renderer
+          (map 'contours
+            (lambda (points)
+              (map 'contour
+                (lambda (point) (cons (+ cursor (* scale (car point)))
+                                      (- y (* scale (cdr point))))) points))
+            (font-glyph-polygons font char)) color 1)
+        (incf cursor (* scale advance)))
+      (setf previous char))))
 
 (fn (color-components (vector single-float 4))
     ((color string) &optional
@@ -140,37 +152,19 @@
 
 (fn (inset-box box) ((box box) (inset real))
   "Return a new box inset on every edge, clamping dimensions to zero."
-  (make-box :x (+ (box-x box) inset) :y (+ (box-y box) inset)
+  (box-make :x (+ (box-x box) inset) :y (+ (box-y box) inset)
             :width (max 0 (- (box-width box) (* 2 inset)))
             :height (max 0 (- (box-height box) (* 2 inset)))))
 
-(fn (shape t) ((renderer renderer) (box box) (radius real) (color string)
-               (alpha real))
-  "Fill BOX with COLOR at ALPHA opacity using rounded corners of RADIUS."
-  (if (renderer-surface renderer)
-      (funcall (renderer-surface renderer) box radius color alpha)
-      ;; else
-      (funcall (renderer-polygons renderer)
-               (make-array 1 :element-type 'contour :initial-element
-                           (rounded-polygon box radius)) color alpha)))
+(fn (renderer-shape t) ((renderer renderer) (box box) (radius real)
+                        (color string) (alpha real))
+  "Fill a rounded rectangle on RENDERER."
+  (renderer-surface renderer box radius color alpha))
 
-(fn (outline t) ((renderer renderer) (box box) (radius real) (color string)
-                 (alpha real) (thickness real))
-  "Stroke the inside edge of BOX with the given THICKNESS and corner RADIUS."
-  (if (renderer-surface renderer)
-      (funcall (renderer-surface renderer)
-               box radius color alpha thickness)
-
-      ;; else
-      (funcall (renderer-polygons renderer)
-               (%typed-vector contour (rounded-polygon box radius)
-                             (reverse
-                               (rounded-polygon (inset-box box
-                                                                  thickness)
-                                                       (max 0
-                                                         (- radius
-                                                           thickness)))))
-               color alpha)))
+(fn (renderer-outline t) ((renderer renderer) (box box) (radius real)
+                          (color string) (alpha real) (thickness real))
+  "Stroke a rounded rectangle inside its bounds."
+  (renderer-surface renderer box radius color alpha thickness))
 
 (fn (%rectangle-path contour) ((box box))
   "Return a polygon contour tracing a rectangular box."
@@ -182,16 +176,8 @@
                   (cons x
                         bottom))))
 
-(defvar %*paint-font-text* nil "Optional host outline painter.")
-
-(fn (paint-text t) ((renderer renderer) (text string) (x real) (y real)
-                    (color string))
-  "Draw text with the renderer callback, falling back to a loaded host painter."
-  (cond ((zerop (length text)) nil)
-        ((renderer-text renderer)
-         (funcall (renderer-text renderer) (renderer-font renderer)
-                  text x y color))
-        (%*paint-font-text* (funcall %*paint-font-text* renderer text x y color))
-        (t (error '%lui.conditions:configuration-error
-                  :operation :paint-text :setting :text-renderer :value nil
-                  :format-control "No text renderer is installed."))))
+(fn (renderer-paint-text t) ((renderer renderer) (text string) (x real) (y real)
+                             (color string))
+  "Draw text using the renderer's current font."
+  (unless (zerop (length text))
+    (renderer-text renderer (renderer-font renderer) text x y color)))

@@ -1,14 +1,4 @@
-(defpackage #:lui.toolkit
-  (:use #:cl #:%lui.fn)
-  (:import-from #:lui.palette #:%resolve-palette)
-  (:export
-           #:register-toolkit #:register-toolkit-rendering #:toolkit-paint
-           #:toolkit-geometry #:toolkit-native-labels-p #:toolkit-palette
-           #:toolkit-revision #:toolkit-defaults #:define-toolkit #:%*toolkit-revision*
-           #:current-toolkit #:call-with-toolkit #:with-toolkit #:control
-           #:%*toolkit* #:%*toolkit-definition* #:%find-toolkit #:%override
-           #:%without-option))
-(in-package #:lui.toolkit)
+(in-package #:lui)
 
 (fn (%without-option list) ((key symbol) (options list))
   "Return an option plist without KEY and its associated value."
@@ -34,7 +24,7 @@
 
 (fn (%find-toolkit toolkit) ((name symbol))
   "Resolve a toolkit name or signal a CONFIGURATION-ERROR for an unknown name."
-  (or (gethash name *toolkits*) (error '%lui.conditions:configuration-error
+  (or (gethash name *toolkits*) (error 'configuration-error
                                        :setting :toolkit :value name
                                        :operation :find-toolkit
                                        :format-control "Unknown toolkit ~S."
@@ -100,7 +90,7 @@ inherit only from an explicit PARENT."
   (loop :for ancestor := parent
         :then (%toolkit-parent (%find-toolkit ancestor))
         :while ancestor :when (eq ancestor name)
-        :do (error '%lui.conditions:configuration-error
+        :do (error 'configuration-error
                    :setting :toolkit :value name
                    :operation :register-toolkit
                    :format-control "Circular toolkit inheritance at ~S."
@@ -149,12 +139,12 @@ For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
         (:menu-bar (getf defaults :menu-bar-options))
         (otherwise nil))
       (list* :palette palette
-             :foreground (%lui.widgets:palette-color palette :foreground)
+             :foreground (palette-color palette :foreground)
              :background
              (or (when (member kind '(:button :tab :text-field))
-                   (%lui.widgets:palette-color palette :control-background))
-                 (%lui.widgets:palette-color palette :background))
-             :accent (%lui.widgets:palette-color palette :accent)
+                   (palette-color palette :control-background))
+                 (palette-color palette :background))
+             :accent (palette-color palette :accent)
              (%without-option
               :panel-options
               (%without-option :menu-bar-options
@@ -171,7 +161,7 @@ For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
   "Invoke a user-defined control from the current toolkit or its ancestors."
   (apply (or (%override kind (or %*toolkit-definition*
                                 (%find-toolkit %*toolkit*)))
-             (error '%lui.conditions:configuration-error
+             (error 'configuration-error
                     :setting :control :value kind
                     :operation :control
                     :format-control "No ~S control in toolkit ~S."

@@ -16,10 +16,10 @@ from playwright.sync_api import sync_playwright
 from web import ROOT
 
 PHASES = (
-    "%lui.frame::begin-frame", "%lui.docs::draw-docs", "%lui.frame::end-frame",
-    "%lui.layout:solve", "lui.draw::%measure-widget", "lui.draw::%paint-frame",
-    "lui.web::sync-overlay", "lui.debug::snapshot", "lui.debug::draw-debugger",
-    "%lui.web.input:update-accessibility",
+    "lui:begin-frame", "%lui.docs::draw-docs", "lui:end-frame",
+    "lui:solve", "lui:%measure-widget", "lui:%paint-frame",
+    "lui.backend:sync-overlay", "lui:snapshot", "lui:draw-debugger",
+    "lui:update-accessibility",
 )
 INSTRUMENT = r"""({phases, detail}) => {
     window.samples = [];
@@ -37,8 +37,8 @@ INSTRUMENT = r"""({phases, detail}) => {
             return result;
         });
     }
-    const draw = jscl.evaluateString("(symbol-function 'lui.web::draw-frame)");
-    patch('lui.web::draw-frame', function(...args) {
+    const draw = jscl.evaluateString("(symbol-function 'lui.backend:web-draw-frame)");
+    patch('lui.backend:web-draw-frame', function(...args) {
         const start = performance.now();
         current = {start, scroll: scrollY};
         const result = draw(...args);

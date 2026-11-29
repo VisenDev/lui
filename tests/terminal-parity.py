@@ -23,7 +23,7 @@ def program(backend, toolkit, page):
     return f'''(load "scripts/setup.lisp")
 {load}
 (asdf:load-system "lui/demo")
-(setf (symbol-function '%lui.frame::frame-rate-label)
+(setf (symbol-function 'lui:frame-rate-label)
       (lambda (&rest state) (declare (ignore state)) "Frame rate: parity"))
 (let ((gallery (%lui.example.demo:make-gallery :toolkit :{toolkit} :page :{page}
                                        :name "A界é 🦊" :editor "Unicode 界é 🦊 clipped text"))
@@ -32,8 +32,8 @@ def program(backend, toolkit, page):
              (%lui.example.demo:draw gallery)
              (when first
                (setf first nil
-                     (%lui.frame:context-focus %lui.frame:*context*) :{focus}
-                     (%lui.frame:context-focus-visible-p %lui.frame:*context*) t)))
+                     (lui:context-focus lui:*context*) :{focus}
+                     (lui:context-focus-visible-p lui:*context*) t)))
            :backend :terminal))
 '''
 

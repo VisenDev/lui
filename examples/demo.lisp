@@ -123,9 +123,9 @@
 
 (defun positioning-scene (g)
   (let* ((previous (lui:previous-box :position-stage))
-         (x (+ (if previous (lui:box-x previous) 0)
+         (x (+ (if previous (lui.protocols:box-x previous) 0)
                (lui:resolve-units (lui:units (gallery-manual-x g)))))
-         (y (+ (if previous (lui:box-y previous) 0)
+         (y (+ (if previous (lui.protocols:box-y previous) 0)
                (lui:resolve-units (lui:units (gallery-manual-y g))))))
     (unless previous (lui:request-frame))
     (lui:panel
@@ -379,7 +379,7 @@
 (defun draw-gallery (g)
   (lui:panel (:id :window :width (lui:grow) :height (lui:grow)
               :background (let ((colors
-                                          (lui.toolkit:toolkit-palette)))
+                                          (lui:toolkit-palette)))
                                     (getf colors :window-background (getf
               colors :background)))
               :opacity 1 :radius 0 :frost 0
@@ -398,7 +398,7 @@
         (lui:button
           "Show debugger"
           :id :debugger-toggle :disabled-p (modal-p g))
-        (lui.debug:set-debugger-enabled t)))
+        (lui:set-debugger-enabled t)))
     (lui:row (:width (lui:grow) :gap (lui:units 1) :cross-align
       :center)
       (lui:label (format nil "Palette: ~A" (string-capitalize (symbol-name

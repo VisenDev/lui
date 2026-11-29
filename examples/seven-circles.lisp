@@ -44,17 +44,17 @@
     (when box
       (loop for event across (lui:events-for :circle-canvas) do
         (when (and (not (modal-p state))
-                   (member (lui:event-kind event) '(:move :press)))
-          (let* ((x (/ (- (lui:event-x event) (lui:box-x box)) lui:*unit*))
-                 (y (/ (- (lui:event-y event) (lui:box-y box)) lui:*unit*))
+                   (member (lui.protocols:event-kind event) '(:move :press)))
+          (let* ((x (/ (- (lui.protocols:event-x event) (lui.protocols:box-x box)) lui.protocols:*unit*))
+                 (y (/ (- (lui.protocols:event-y event) (lui.protocols:box-y box)) lui.protocols:*unit*))
                  (circle (%lui.seven.model:circle-hit model x y)))
             (setf (state-hover state) (when circle (%lui.seven.model:circle-id
                     circle)))
-            (when (eq (lui:event-kind event) :press)
-              (cond ((and circle (eq (lui:event-button event) :secondary))
+            (when (eq (lui.protocols:event-kind event) :press)
+              (cond ((and circle (eq (lui.protocols:event-button event) :secondary))
                      (begin-adjust state (%lui.seven.model:circle-id circle)))
                     ((and (null circle)
-                          (eq (lui:event-button event) :primary))
+                          (eq (lui.protocols:event-button event) :primary))
                      (%lui.seven.model:circle-add model x y 2.5)
                      (lui:request-frame))))))))))
 
@@ -102,7 +102,7 @@
           (lui:focus-visible-p)
       (state-focus-visible-p state)
           (state-restore-focus-p state) nil))
-  (when (and (modal-p state) (lui:key-pressed-p lui.key:escape))
+  (when (and (modal-p state) (lui:key-pressed-p lui.protocols:key-escape))
     (finish-adjust state nil))
   (unless (modal-p state) (canvas-input state))
   (let ((model (state-model state)))

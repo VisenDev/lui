@@ -1,29 +1,4 @@
-(defpackage #:lui.draw
-  (:use #:cl #:%lui.fn #:%lui.layout #:%lui.frame #:%lui.widgets #:lui.font #:lui.renderer)
-  (:export #:%typed-vector #:%renderer-patterns #:%rectangle-path
-           #:%standard-geometry #:%paint-widget-text #:%paint-text-field
-           #:%paint-shared-widget #:%paint-desktop-scrollbar
-           #:%register-standard-painter #:%copy-selection
-           #:%make-text-selection
-           #:%selectable-nodes
-           #:%selection-area
-           #:renderer #:make-renderer #:renderer-font #:renderer-polygons
-           #:renderer-clip #:renderer-backdrop-effect #:renderer-text
-           #:%renderer-surface #:%renderer-stipple
-           #:%make-render-context #:%paint-frame #:%measure-widget
-           #:widget-font
-           #:focused-p #:shape
-           #:outline #:inset-box
-           #:geometry #:make-geometry #:geometry-left #:geometry-top
-           #:geometry-right #:geometry-value-p #:geometry-text-p
-           #:geometry-bottom
-           #:geometry-min-width #:geometry-min-height
-           #:geometry-center-x #:geometry-center-y #:geometry-offset-x
-           #:geometry-offset-y
-           #:widget-geometry #:text-box #:rounded-polygon #:color-components
-           #:%trapezoids #:paint-text))
-
-(in-package #:lui.draw)
+(in-package #:lui)
 
 
 (fn (widget-font font) ((renderer renderer) (widget widget))
@@ -41,8 +16,8 @@
 
 (fn (widget-geometry geometry) ((widget widget))
   "Return the active toolkit's shared text geometry for WIDGET."
-  (funcall (or (lui.toolkit:toolkit-geometry (widget-style widget))
-               (error '%lui.conditions:configuration-error
+  (funcall (or (toolkit-geometry (widget-style widget))
+               (error 'configuration-error
                       :setting :geometry :value (widget-style widget)
                       :operation :widget-geometry
                       :format-control "Toolkit ~S has no graphical geometry."
@@ -69,13 +44,13 @@
                      (widget-display-value widget)
                      ;; else
                      (widget-text widget))))
-         (size (%lui.frame:memoized
-                (list :measure font (%font-loader font) (font-size font)
+         (size (memoized
+                (list :measure font (font-size font)
                       text width horizontal vertical
                       (geometry-min-width g) (geometry-min-height g))
                 (lambda ()
                   (let ((lines (if text
-                                   (wrap-text font text
+                                   (font-wrap-text font text
                                               (when width
                                                 (max 0
                                                      (-
@@ -85,11 +60,11 @@
                                    #()))
                         (widest 0))
                     (dotimes (i (length lines))
-                      (setf widest (max widest (text-width font (aref lines
+                      (setf widest (max widest (font-text-width font (aref lines
                                                                       i)))))
                     (cons (max (geometry-min-width g) (+ horizontal widest))
                           (max (geometry-min-height g)
-                               (+ vertical (* (length lines) (line-height
+                               (+ vertical (* (length lines) (font-line-height
                                                               font))))))))))
     (values (car size) (cdr size))))
 
@@ -97,7 +72,7 @@
     ((widget widget) (box box) &optional ((pressed boolean) nil))
   "Return the toolkit's text area, including pressed displacement."
   (let ((g (widget-geometry widget)))
-    (make-box :x (+ (box-x box) (geometry-left g)
+    (box-make :x (+ (box-x box) (geometry-left g)
                    (if pressed
                      (geometry-offset-x g)
                        ;; else
@@ -123,14 +98,14 @@
   "Dispatch widget painting to its explicit painter or its registered toolkit painter."
   (let* ((widget (element-content node))
          (paint (or (widget-painter widget)
-                    (lui.toolkit:toolkit-paint (widget-style widget))
-                    (error '%lui.conditions:configuration-error
+                    (toolkit-paint (widget-style widget))
+                    (error 'configuration-error
                            :setting :painter :value (widget-style widget)
                            :operation :paint-widget
                            :format-control "Toolkit ~S has no graphical painter."
                            :format-arguments (list (widget-style widget)))))
          (font (renderer-font renderer)))
-    (funcall (renderer-clip renderer) (element-clip node))
+    (renderer-clip renderer (element-clip node))
     (unwind-protect
          (progn (setf (renderer-font renderer) (widget-font renderer widget))
                 (funcall paint renderer node))
@@ -150,7 +125,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
                (setf palette (widget-palette widget))
                (return-from found)))))))
     (unless palette
-      (setf palette (lui.toolkit:toolkit-palette)))
+      (setf palette (toolkit-palette)))
     (or (palette-color palette :window-background)
         (palette-color palette :background)
         "#ffffff")))
@@ -169,10 +144,10 @@ Fall back to its background role, or the current toolkit for an empty frame."
   (let ((*context* context)
         (selection (finish-selection context))
         (surface (or viewport
-                      (make-box :width (context-width context)
+                      (box-make :width (context-width context)
                                 :height (context-height context)))))
-    (funcall (renderer-clip renderer) surface)
-    (shape renderer surface 0 (frame-background context) 1)
+    (renderer-clip renderer surface)
+    (renderer-shape renderer surface 0 (frame-background context) 1)
     (visible-elements
      (context-root context)
      (lambda (node)
@@ -191,8 +166,8 @@ Fall back to its background role, or the current toolkit for an empty frame."
     (let ((node (gethash (context-focus context) (context-ids context))))
       (when (and node (element-clickable-p node)
                  (context-focus-visible-p context))
-        (funcall (renderer-clip renderer) (element-clip node))
-        (outline renderer (inset-box (element-box node) 1) 0
+        (renderer-clip renderer (element-clip node))
+        (renderer-outline renderer (inset-box (element-box node) 1) 0
                  (element-focus-color node) 1 2)))))
 
 (defstruct selection-endpoint
@@ -228,7 +203,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
                     (widget-p (element-content node))
                     (eq (widget-kind (element-content node)) :text-field)
                     (not (widget-disabled-p (element-content node))))
-           (push (make-event :kind :text :id id :value text)
+           (push (event-make :kind :text :id id :value text)
                  (context-posted-events context))
            (setf (context-next-frame context) 0))))))
   (values))
@@ -242,11 +217,11 @@ Fall back to its background role, or the current toolkit for an empty frame."
              (or (null field) (gethash field (context-ids context))))
     (let ((text (selected-text context (%selectable-nodes context)
                                (context-selection context) field)))
-      (when (lui:menu-item "Copy" :disabled-p
+      (when (menu-item "Copy" :disabled-p
                            (not (and (context-copy context)
                                      (plusp (length text)))))
         (funcall (context-copy context) text)))
-    (when (lui:menu-item "Paste" :disabled-p
+    (when (menu-item "Paste" :disabled-p
                          (not (and field (context-paste context))))
       (request-paste context field))
     t))
@@ -283,8 +258,8 @@ Fall back to its background role, or the current toolkit for an empty frame."
   #-(or jscl lui-ecl-web)
   (when (and (null (context-popup-draw context))
              (eq (event-kind event) :key)
-             (eq (event-key event) lui.key:paste)
-             (%lui.widgets:text-field-focused-p context))
+             (eq (event-key event) key-paste)
+             (text-field-focused-p context))
     (request-paste context (context-focus context)) t))
 
 (fn (%selectable-nodes (values (vector element) (or null hash-table)))
@@ -322,7 +297,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
      (or (context-modal context) (context-root context))
      (lambda (node)
        (when (and (widget-p (element-content node))
-                  (%lui.frame:contains-p (element-clip node) x y))
+                  (contains-p (element-clip node) x y))
          (setf target node))))
     target))
 
@@ -344,10 +319,10 @@ Fall back to its background role, or the current toolkit for an empty frame."
     (when (geometry-center-y g)
       (incf (box-y area) (max 0 (/ (- (box-height area)
                                       (* (length
-                                          (wrap-text font
+                                          (font-wrap-text font
                                                      (selection-text node)
                                                      (box-width area)))
-                                         (line-height font))) 2))))
+                                         (font-line-height font))) 2))))
     area))
 
 (fn (selection-left real) ((font font) (node element) (area box) (line
@@ -355,7 +330,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
   "Compute a line's left edge, accounting for centered text."
   (+ (box-x area) (if (geometry-center-x (widget-geometry (element-content
                                                            node)))
-                      (max 0 (/ (- (box-width area) (text-width font line))
+                      (max 0 (/ (- (box-width area) (font-text-width font line))
                                 2))
 
                       ;; else
@@ -368,14 +343,14 @@ Fall back to its background role, or the current toolkit for an empty frame."
   (let ((left 0)
         #-(or jscl lui-ecl-web) (previous nil)
         #-(or jscl lui-ecl-web)
-        (scale (/ (font-size font) (lui.font:font-units-per-em font))))
+        (scale (/ (font-size font) (font-units-per-em font))))
     (dotimes (i (length line) (length line))
       ;; Browsers measure prefixes; native fonts advance with pair kerning.
       (let ((right #+(or jscl lui-ecl-web)
-                   (text-width font (subseq line 0 (1+ i)))
+                   (font-text-width font (subseq line 0 (1+ i)))
                    #-(or jscl lui-ecl-web)
                    (multiple-value-bind (advance kerning)
-                       (%glyph-metrics font (char line i) previous)
+                       (font-glyph-metrics font (char line i) previous)
                      (+ left (* scale (+ advance kerning))))))
         ;; Each glyph's midpoint separates the two adjacent caret positions.
         (when (< at (if (eq unit :character) (/ (+ left right) 2) right))
@@ -390,18 +365,18 @@ Fall back to its background role, or the current toolkit for an empty frame."
   (let* ((area (%selection-area renderer node))
          (font (widget-font renderer (element-content node)))
          (text (selection-text node))
-         (lines (wrap-text font text (box-width area)))
+         (lines (font-wrap-text font text (box-width area)))
          (start 0)
          (top (box-y area)))
     (loop :for line :across lines :do
       ;; Only the line under the pointer needs per-character measurement.
-      (when (< y (+ top (line-height font)))
+      (when (< y (+ top (font-line-height font)))
         (return-from selection-index
           (+ start (line-selection-index
                     font line (- x (selection-left font node area line)) unit))))
 
       (incf start (1+ (length line)))
-      (incf top (line-height font)))
+      (incf top (font-line-height font)))
     (length text)))
 
 (fn (selection-range (values (or null integer) &optional (or null integer)))
@@ -510,13 +485,13 @@ Fall back to its background role, or the current toolkit for an empty frame."
                (let ((block (or inherited-block
                                 (element-interactive-p node)
                                 (element-disabled-p node))))
-                 (when (%lui.frame:contains-p (element-clip node) x y)
+                 (when (contains-p (element-clip node) x y)
                    (setf scope node blocked block))
                  (loop :for child :across (element-children node)
                        :do (visit child block)))))
       (visit (or (context-modal context) (context-root context)) nil))
     (when (and scope (not blocked)
-               (%lui.frame:contains-p
+               (contains-p
                 (inset-box (element-box scope) (element-padding scope)) x y))
       (let ((candidates (make-array 0 :element-type 'element
                                      :adjustable t :fill-pointer 0)))
@@ -639,20 +614,20 @@ Fall back to its background role, or the current toolkit for an empty frame."
     ((renderer renderer) (context context) (nodes (vector element))
      (selection text-selection) (event event))
   "Apply one unconsumed pointer or copy event in arrival order."
-  (when (%lui.frame:pointer-cancel-p event)
+  (when (pointer-cancel-p event)
     (setf (text-selection-dragging-p selection) nil))
   (let* ((kind (event-kind event))
          (x (event-x event))
          (y (event-y event))
          (target
           (find-if (lambda (node)
-                     (%lui.frame:contains-p (element-clip node) x y))
+                     (contains-p (element-clip node) x y))
                    nodes :from-end t)))
     (when (and (null target) (text-selection-dragging-p selection)
                (member kind '(:move :release)))
       (setf target (nearest-selection-node nodes x y)))
     (cond
-      ((and (eq kind :key) (eq (event-key event) lui.key:copy))
+      ((and (eq kind :key) (eq (event-key event) key-copy))
        (setf (text-selection-pending-copy-p selection) t))
       ((and (eq kind :press) (eq (event-button event) :primary))
        (setf selection
@@ -678,7 +653,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
                       (text-selection-dragging-p (context-selection context)))
                  (eq (event-kind event) :press)
                  (and (eq (event-kind event) :key)
-                      (eq (event-key event) lui.key:copy))))
+                      (eq (event-key event) key-copy))))
     (setf (context-selection context)
           (selection-event renderer context (%selectable-nodes context)
                            (or (context-selection context)
@@ -693,27 +668,27 @@ Fall back to its background role, or the current toolkit for an empty frame."
     (let ((font (widget-font renderer
                              (element-content node)))
           (offset 0))
-      (funcall (renderer-clip renderer) (element-clip node))
+      (renderer-clip renderer (element-clip node))
       (loop :for line :across
-            (wrap-text font text
+            (font-wrap-text font text
                        (box-width area))
             :for y :from (box-y area)
-            :by (line-height font)
+            :by (font-line-height font)
             :for left := (max start offset)
             :for right := (min end (+ offset (length line)))
             :do
             (when (< left right)
-              (let ((x (text-width
+              (let ((x (font-text-width
                         font (subseq text offset left))))
-                (shape renderer
-                       (make-box
+                (renderer-shape renderer
+                       (box-make
                         :x (+ (selection-left font node area line) x) :y y
-                        :width (- (text-width
+                        :width (- (font-text-width
                                    font
                                    (subseq text offset
                                            right))
                                   x)
-                        :height (line-height font))
+                        :height (font-line-height font))
                        0 (widget-color (element-content
                                         node) :accent)
                        0.4f0)))
@@ -764,7 +739,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
                (some (lambda (event)
                        (or (member (event-kind event) '(:text :change))
                            (and (eq (event-kind event) :key)
-                                (not (eq (event-key event) lui.key:copy)))))
+                                (not (eq (event-key event) key-copy)))))
                      focused))
       (setf (text-selection-anchor selection) nil
             (text-selection-focus selection) nil
@@ -794,7 +769,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
      :min-width (if (member kind '(:slider :text-field)) 160 0)
      :center-x (or (member kind '(:button :tab))
                    (and (eq kind :list-item)
-                        (%lui.widgets:widget-center-text-p widget)))
+                        (widget-center-text-p widget)))
      :center-y (member kind '(:button :tab)))))
 
 (fn (%paint-widget-text t) ((renderer renderer) (node element) (color string))
@@ -817,27 +792,27 @@ Fall back to its background role, or the current toolkit for an empty frame."
        ((center-height (or null real)) nil))
   "Paint wrapped text, optionally centered within the supplied dimensions."
   (let* ((font (renderer-font renderer))
-         (line-height (line-height font))
-         (lines (wrap-text font text wrap-width))
+         (font-line-height (font-line-height font))
+         (lines (font-wrap-text font text wrap-width))
          (top (+ y (if center-height
                        (max 0 (/ (- center-height (* (length lines)
-                                                     line-height)) 2))
+                                                     font-line-height)) 2))
 
                        ;; else
                        0))))
     (loop :for line :across lines
-          :for baseline :from (+ top (baseline font)) :by line-height
-          :do (paint-text renderer line
+          :for font-baseline :from (+ top (font-baseline font)) :by font-line-height
+          :do (renderer-paint-text renderer line
                           (+ x
                              (if center-width
                                  (max 0
                                       (/
-                                       (- center-width (text-width font
+                                       (- center-width (font-text-width font
                                                                    line)) 2))
 
                                  ;; else
                                  0))
-                          baseline color)))
+                          font-baseline color)))
   (values))
 
 (fn (paint-calendar-icon t) ((renderer renderer) (box box) (color string))
@@ -845,10 +820,10 @@ Fall back to its background role, or the current toolkit for an empty frame."
   (let ((x (+ (box-x box) (/ (- (box-width box) 14) 2)))
         (y (+ (box-y box) (/ (- (box-height box) 14) 2))))
     (flet ((bar (dx dy w h)
-             (shape renderer (make-box :x (+ x dx) :y (+ y dy) :width w
+             (renderer-shape renderer (box-make :x (+ x dx) :y (+ y dy) :width w
                                        :height h)
                     0 color 1)))
-      (outline renderer (make-box :x x :y (+ y 2) :width 14 :height 12) 1
+      (renderer-outline renderer (box-make :x x :y (+ y 2) :width 14 :height 12) 1
                color 1 1.5f0)
       (bar 1 5 12 1.5f0) (bar 3 0 2 4) (bar 9 0 2 4))))
 
@@ -871,30 +846,30 @@ Fall back to its background role, or the current toolkit for an empty frame."
 
     ;; Empty editors show their placeholder instead of an empty value.
     (when (zerop (length text))
-      (paint-text renderer (widget-text widget) x (+ y (baseline font))
-                  (%lui.widgets:muted-ink (widget-foreground widget)
+      (renderer-paint-text renderer (widget-text widget) x (+ y (font-baseline font))
+                  (muted-ink (widget-foreground widget)
                                           (widget-background widget))))
 
     ;; Paint each wrapped line's selection behind its glyphs.
-    (loop :for line :across (wrap-text font text width)
-          :for top :from y :by (line-height font)
+    (loop :for line :across (font-wrap-text font text width)
+          :for top :from y :by (font-line-height font)
           :for end := (+ start (length line))
           :do (when (and cursor (/= cursor anchor))
                 (let ((left (max start (min cursor anchor)))
                       (right (min end (max cursor anchor))))
                   (when (< left right)
-                    (shape renderer
-                           (make-box
-                            :x (+ x (text-width
+                    (renderer-shape renderer
+                           (box-make
+                            :x (+ x (font-text-width
                                      font (subseq text start left)))
                             :y top
-                            :width (- (text-width
+                            :width (- (font-text-width
                                        font (subseq text start right))
-                                      (text-width
+                                      (font-text-width
                                        font (subseq text start left)))
-                            :height (line-height font))
+                            :height (font-line-height font))
                            0 (widget-accent widget) 0.35f0))))
-          (paint-text renderer line x (+ top (baseline font))
+          (renderer-paint-text renderer line x (+ top (font-baseline font))
                       (if (widget-disabled-p widget) (widget-color widget
                                                                    :disabled)
 
@@ -903,28 +878,28 @@ Fall back to its background role, or the current toolkit for an empty frame."
 
           ;; Draw the caret last so it remains visible over text and selection.
           (when (and cursor (<= start cursor end))
-            (shape renderer
-                   (make-box :x (+ x (text-width
+            (renderer-shape renderer
+                   (box-make :x (+ x (font-text-width
                                       font (subseq text start cursor)))
-                             :y top :width 1 :height (line-height font))
+                             :y top :width 1 :height (font-line-height font))
                    0 (widget-foreground widget) 1))
           ;; Wrapping and explicit newlines each consume one separator.
           (setf start (min (length text) (1+ end)))))
   (values))
 
-(fn (paint-canvas (values)) ((renderer renderer) (node element))
+(fn (draw-paint-canvas (values)) ((renderer renderer) (node element))
   "Execute a widget's custom canvas commands through the active renderer."
   (let ((widget (element-content node))
         (box (element-box node)))
-    (shape renderer box 0 (widget-background widget) 1)
+    (renderer-shape renderer box 0 (widget-background widget) 1)
     (dolist (command (widget-value widget))
       (destructuring-bind (kind cx cy radius stroke fill) command
         (assert (eq kind :circle))
-        (let ((circle (make-box :x (+ (box-x box) cx (- radius))
+        (let ((circle (box-make :x (+ (box-x box) cx (- radius))
                                 :y (+ (box-y box) cy (- radius))
                                 :width (* 2 radius) :height (* 2 radius))))
-          (when fill (shape renderer circle radius fill 1))
-          (when stroke (outline renderer circle radius stroke 1 1))))))
+          (when fill (renderer-shape renderer circle radius fill 1))
+          (when stroke (renderer-outline renderer circle radius stroke 1 1))))))
   (values))
 
 (fn (paint-cell t) ((renderer renderer) (node element))
@@ -933,10 +908,10 @@ Fall back to its background role, or the current toolkit for an empty frame."
          (box (element-box node))
          (selected (widget-value widget))
          (text (widget-text widget)))
-    (shape renderer box 0 (if selected (widget-color widget :selection)
+    (renderer-shape renderer box 0 (if selected (widget-color widget :selection)
                               ;; else
                               (widget-background widget)) 1)
-    (outline renderer box 0 (if selected (widget-accent widget)
+    (renderer-outline renderer box 0 (if selected (widget-accent widget)
                                 ;; else
                                 (widget-color
                                  widget :border))
@@ -950,7 +925,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
              (focused-p node) (context-focus-visible-p *context*))
     (let ((widget (element-content node))
           (box (element-box node)))
-      (outline renderer (inset-box box 2) (max 0 (- radius 2))
+      (renderer-outline renderer (inset-box box 2) (max 0 (- radius 2))
                (widget-accent widget) 1 2))))
 
 (fn (paint-calendar-button (values))
@@ -960,13 +935,13 @@ Fall back to its background role, or the current toolkit for an empty frame."
   (let* ((width (max 0 (- (box-width box) shadow)))
          (height (max 0 (- (box-height box) shadow)))
          (size (min 20 width height))
-         (mark (make-box :x (+ (box-x box) (/ (- width size) 2))
+         (mark (box-make :x (+ (box-x box) (/ (- width size) 2))
                          :y (+ (box-y box) (/ (- height size) 2))
                          :width size :height size)))
     (when (hovered-p (element-id node))
-      (shape renderer mark (/ size 2) foreground 0.12f0))
+      (renderer-shape renderer mark (/ size 2) foreground 0.12f0))
     (when (and (focused-p node) (context-focus-visible-p *context*))
-      (outline renderer mark (/ size 2) foreground 1 1))
+      (renderer-outline renderer mark (/ size 2) foreground 1 1))
     (paint-calendar-icon renderer mark foreground))
   (values))
 
@@ -974,16 +949,16 @@ Fall back to its background role, or the current toolkit for an empty frame."
     ((renderer renderer) (node element) (widget widget) (box box)
      (foreground string))
   "Paint a selectable list row, its focus outline, and its text."
-  (shape renderer box 0
+  (renderer-shape renderer box 0
          (if (widget-value widget) (widget-accent widget)
              ;; else
              (widget-background widget)) 1)
   (when (and (not (widget-value widget))
              (hovered-p (element-id node)))
-    (shape renderer box 0 foreground 0.12f0))
-  (when (and (%lui.widgets:widget-center-text-p widget) (focused-p node)
+    (renderer-shape renderer box 0 foreground 0.12f0))
+  (when (and (widget-center-text-p widget) (focused-p node)
              (context-focus-visible-p *context*))
-    (outline renderer box 1 (if (widget-value widget)
+    (renderer-outline renderer box 1 (if (widget-value widget)
                                 (widget-color widget
                                               :on-accent)
 
@@ -1019,8 +994,8 @@ Fall back to its background role, or the current toolkit for an empty frame."
                (x (- (+ center-x (* orbit dx)) (/ diameter 2)))
                (y (- (+ center-y (* orbit dy)) (/ diameter 2)))
                (opacity (- 1 (* 0.11f0 (mod (- phase i) 8)))))
-          (shape renderer
-                 (make-box :x x :y y :width diameter :height diameter)
+          (renderer-shape renderer
+                 (box-make :x x :y y :width diameter :height diameter)
                  (/ diameter 2) color opacity)))))
   (values))
 
@@ -1029,15 +1004,15 @@ Fall back to its background role, or the current toolkit for an empty frame."
   (let* ((widget (element-content node))
          (box (element-box node))
          (rail (if (eq (widget-orientation widget) :horizontal)
-                   (make-box :x (box-x box) :width (box-width box)
+                   (box-make :x (box-x box) :width (box-width box)
                              :y (+ (box-y box) (/ (box-height box) 2) -1)
                              :height 2)
 
                    ;; else
-                   (make-box :x (+ (box-x box) (/ (box-width box) 2) -1)
+                   (box-make :x (+ (box-x box) (/ (box-width box) 2) -1)
                              :y (box-y box) :width 2
                              :height (box-height box)))))
-    (shape renderer rail 0 (widget-accent widget)
+    (renderer-shape renderer rail 0 (widget-accent widget)
            (if (hovered-p (element-id node)) 1 0.5f0))))
 
 (fn (%paint-shared-widget t) ((renderer renderer) (node element) (radius real)
@@ -1058,10 +1033,10 @@ Fall back to its background role, or the current toolkit for an empty frame."
       ((eq kind :scrollbar) (funcall scrollbar renderer node))
       ((eq kind :splitter) (paint-splitter renderer node))
       ((eq kind :highlight)
-       (shape renderer box 0 (widget-accent widget)
+       (renderer-shape renderer box 0 (widget-accent widget)
               (widget-opacity widget))
-       (outline renderer box 0 (widget-accent widget) 1 1))
-      ((eq (%lui.widgets:widget-icon widget) :calendar)
+       (renderer-outline renderer box 0 (widget-accent widget) 1 1))
+      ((eq (widget-icon widget) :calendar)
        ;; The field owns the surface and its rounded border.
        (paint-calendar-button renderer node box shadow foreground))
       ((eq kind :list-item)
@@ -1069,16 +1044,16 @@ Fall back to its background role, or the current toolkit for an empty frame."
 
       ;; Progress and drawing primitives render directly into their solved boxes.
       ((eq kind :gauge)
-       (shape renderer box radius (widget-background widget) 1)
-       (let ((fill (make-box :x (box-x box) :y (box-y box)
+       (renderer-shape renderer box radius (widget-background widget) 1)
+       (let ((fill (box-make :x (box-x box) :y (box-y box)
                              :width (* (box-width box) (widget-value widget))
                              :height (box-height box))))
-         (shape renderer fill radius (widget-accent widget) 1))
-       (outline renderer box radius foreground 1 1))
+         (renderer-shape renderer fill radius (widget-accent widget) 1))
+       (renderer-outline renderer box radius foreground 1 1))
       ((member kind '(:hr :vr))
-       (shape renderer box 0 (widget-foreground widget) 1))
+       (renderer-shape renderer box 0 (widget-foreground widget) 1))
       ((eq kind :spinner) (paint-spinner renderer widget box))
-      ((eq kind :canvas) (paint-canvas renderer node))
+      ((eq kind :canvas) (draw-paint-canvas renderer node))
       (t (funcall body renderer node)))
 
     ;; Keyboard focus feedback is the final layer for every control kind.
@@ -1092,27 +1067,27 @@ Fall back to its background role, or the current toolkit for an empty frame."
                         (widget-minimum widget))
                      (- (widget-maximum widget)
                         (widget-minimum widget))))
-        (track (make-box
+        (track (box-make
                 :x (+ (box-x box) 8)
                 :y (+ (box-y box) (/ (box-height box) 2) -2)
                 :width (max 0 (- (box-width box) 16)) :height 4)))
-    (shape renderer track 2 (widget-color widget :track) 1)
+    (renderer-shape renderer track 2 (widget-color widget :track) 1)
     (setf (box-width track) (* fraction (box-width track)))
-    (shape renderer track 2
+    (renderer-shape renderer track 2
            (if disabled (widget-color widget :disabled-accent)
                ;; else
                (widget-accent
                                                                 widget)) 1)
-    (let ((thumb (make-box :x (+ (box-x track) (box-width track) -7)
+    (let ((thumb (box-make :x (+ (box-x track) (box-width track) -7)
                            :y (- (box-y track) 5) :width 14 :height 14)))
-      (shape renderer thumb (if (or translucent flat) 7 0)
+      (renderer-shape renderer thumb (if (or translucent flat) 7 0)
              (widget-color widget (if disabled :disabled-surface
                                       ;; else
                                       (if flat
                                           :thumb
                                           ;; else
                                           :light))) 1)
-      (when flat (outline renderer thumb 7 (widget-color widget :border)
+      (when flat (renderer-outline renderer thumb 7 (widget-color widget :border)
                           0.6f0 1))))
   (values))
 
@@ -1136,26 +1111,22 @@ Fall back to its background role, or the current toolkit for an empty frame."
      (disabled boolean) (pressed boolean) (translucent boolean)
      (flat boolean) (bevel (or null function)) (foreground string))
   "Paint the standard checkbox indicator using the toolkit surface policy."
-  (let ((indicator (make-box :x x :y y :width 16 :height 16)))
-    (shape renderer indicator (if (or translucent flat) 4 0)
+  (let ((indicator (box-make :x x :y y :width 16 :height 16)))
+    (renderer-shape renderer indicator (if (or translucent flat) 4 0)
            (checkbox-fill-color widget translucent flat disabled)
            1)
     (unless (or translucent (and flat (widget-value widget)))
       (funcall bevel renderer widget indicator
                (or pressed (not (null (widget-value widget)))) disabled))
     (when (widget-value widget)
-      (funcall
-       (renderer-polygons renderer)
-       (make-array 1 :element-type 'contour :initial-element
+      (renderer-polygons renderer (make-array 1 :element-type 'contour :initial-element
                    (make-array 6 :element-type 'point :initial-contents
                                (mapcar
                                 (lambda (point)
                                   (cons (+ x (car point)) (+ y (cdr
                                                                 point))))
                                 '((3 . 7) (6 . 10) (12 . 3) (14 . 5)
-                                  (6 . 13) (2 . 9)))))
-       (if (or translucent flat) (widget-color widget :on-accent) foreground)
-       1)))
+                                  (6 . 13) (2 . 9))))) (if (or translucent flat) (widget-color widget :on-accent) foreground) 1)))
   (%paint-widget-text renderer node foreground)
   (values))
 
@@ -1164,18 +1135,18 @@ Fall back to its background role, or the current toolkit for an empty frame."
      (disabled boolean) (translucent boolean) (flat boolean)
      (foreground string))
   "Paint the standard radio indicator using the toolkit surface policy."
-  (let ((indicator (make-box :x x :y (+ y 1)
+  (let ((indicator (box-make :x x :y (+ y 1)
                              :width 16 :height 16)))
-    (shape renderer indicator 8
+    (renderer-shape renderer indicator 8
            (if (or translucent flat) (widget-color widget :light)
                ;; else
                (widget-background widget)) 1)
-    (outline renderer indicator 8
+    (renderer-outline renderer indicator 8
              (if disabled (widget-color widget :disabled)
                  ;; else
                  (if flat (widget-color widget :border) foreground)) 1 1)
     (when (widget-value widget)
-      (shape renderer (inset-box indicator 5) 3
+      (renderer-shape renderer (inset-box indicator 5) 3
              (if disabled (widget-color widget :disabled)
                  ;; else
                  (if (or translucent flat) (widget-accent widget)
@@ -1191,14 +1162,12 @@ Fall back to its background role, or the current toolkit for an empty frame."
   "Paint the control background, optional backdrop effect, and toolkit bevel."
   (unless (or (eq kind :label) (and flat (member kind '(:checkbox :radio
                                                         :slider))))
-    (when (and translucent (< (widget-opacity widget) 1)
-               (renderer-backdrop-effect renderer))
-      (funcall (renderer-backdrop-effect renderer)
-               box radius (widget-frost widget)))
-    (shape renderer box radius (widget-background widget)
+    (when (and translucent (< (widget-opacity widget) 1))
+      (renderer-backdrop-effect renderer box radius (widget-frost widget)))
+    (renderer-shape renderer box radius (widget-background widget)
            (if translucent (widget-opacity widget) 1))
     (if translucent
-        (outline renderer box radius (widget-color widget :light)
+        (renderer-outline renderer box radius (widget-color widget :light)
                  (if disabled 0.15f0 0.4f0) 1)
 
         ;; else
@@ -1239,17 +1208,17 @@ Fall back to its background role, or the current toolkit for an empty frame."
       (cond
         ((and (hovered-p (element-id node))
               (equal (element-id node) (context-active *context*)))
-         (shape renderer box radius (widget-color widget :shadow) 0.2f0))
+         (renderer-shape renderer box radius (widget-color widget :shadow) 0.2f0))
         ((hovered-p (element-id node))
-         (shape renderer box radius (widget-color widget :light) 0.14f0)))
+         (renderer-shape renderer box radius (widget-color widget :light) 0.14f0)))
       (when (and (eq kind :tab) (widget-value widget))
-        (if flat (shape renderer (inset-box box 1) radius
+        (if flat (renderer-shape renderer (inset-box box 1) radius
                    (widget-color
                      widget :selection) 1)
 
             ;; else
-            (shape renderer
-                   (make-box :x (+ (box-x box) 3)
+            (renderer-shape renderer
+                   (box-make :x (+ (box-x box) 3)
                              :y (+ (box-y box) (box-height box) -3)
                              :width (max 0 (- (box-width box) 6)) :height 3)
                    0 (widget-accent widget) 1))))
@@ -1274,8 +1243,8 @@ Fall back to its background role, or the current toolkit for an empty frame."
   "Paint a desktop scrollbar using the supplied track and thumb colors."
   (let ((widget (element-content node))
         (thumb (scrollbar-thumb node)))
-    (shape renderer (element-box node) 0 (widget-color widget :track) 1)
-    (shape renderer thumb 0 (widget-background widget) 1)
+    (renderer-shape renderer (element-box node) 0 (widget-color widget :track) 1)
+    (renderer-shape renderer thumb 0 (widget-background widget) 1)
     (funcall bevel renderer widget thumb nil (widget-disabled-p widget))))
 
 (fn (%register-standard-painter symbol)
@@ -1285,7 +1254,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
   "Register standard control painting with toolkit-specific surface callbacks."
   (let ((body (lambda (renderer node)
                 (paint-standard-body renderer node translucent bevel flat))))
-    (lui.toolkit:register-toolkit-rendering
+    (register-toolkit-rendering
      name :geometry #'%standard-geometry :native-labels t
      :paint (lambda (renderer node)
               (%paint-shared-widget
@@ -1294,11 +1263,10 @@ Fall back to its background role, or the current toolkit for an empty frame."
                0 scrollbar body)))))
 
 
-(setf %lui.session:*graphics-client*
-      (%lui.session:make-client
-       (lambda (renderer options)
-         (apply #'%make-render-context renderer options))
-       (lambda (renderer context arguments)
-         (apply #'%paint-frame renderer context arguments))))
+(defmethod backend-create ((kind (eql :immediate))
+                                        (renderer renderer) &rest options)
+  (apply #'%make-render-context renderer :renderer renderer options))
 
-(setf lui.session:*client* %lui.session:*graphics-client*)
+(defmethod backend-draw ((context context) (renderer renderer)
+                                      &rest arguments)
+  (apply #'%paint-frame renderer context arguments))

@@ -28,25 +28,26 @@ in `AGENTS.md` and application documentation in docstrings and
 - Collection APIs use vectors with declared element types: wrapped strings,
   events, layout children, contours, and colors. Configuration plists, control
   alists, Lisp forms, and internal pending-event queues can remain lists.
-- Use one package per core source file; backend files may group related
-  packages. Implementation packages may use `:use`.
+- Use one package per module: `lui.protocols`, `lui` (immediate UI),
+  `lui.backend`, and `lui.retained`. Each module declares its exports in
+  `package.lisp`. Implementation packages may use `:use`.
+- Define backend, font and renderer protocols with standard generic functions
+  and methods on typed structures. Prefix protocol operations with `backend-`,
+  `font-`, or `renderer-`. Keep implementation data in provider structures;
+  do not introduce callback records or keyword capability dispatch tables.
   Demos and examples must use only Common Lisp in `:use`; qualify their LUI API
   references. Demos must not call internal LUI APIs or packages; use public
   APIs and ordinary DEFUN for example functions. Keep local variables and structure slot names ordinary local
   symbols. Qualify or explicitly import other external API symbols.
 - Side-effect-only functions declare `(values)` and end with `(values)`,
   including early function exits; reserve `null` for an actual NIL result.
-- Declare application API symbols in `lui`'s `defpackage`. Specialized font,
-  drawing, palette inspection, toolkit extension, debugger, terminal, and PDF
-  APIs belong to their owning packages. Keep everyday palette construction,
-  presets, and palette/toolkit scopes available through `lui`.
-  Do not mutate exports through private macros.
-- Access other LUI packages through exported symbols; declare shared internals
-  in their owning package exports instead of using double-colon references.
-- Prefix internal-only packages with `%` (for example, `%lui.frame`). Keep
-  dual-use package names such as `lui.toolkit`; prefix only their internal
-  exported symbols with `%` (for example, `lui.toolkit:%find-toolkit`).
-  Keep definitions in their owning source files, without facade packages.
+- Declare application API symbols in `lui`'s module package. Backend-neutral
+  font, renderer and backend contracts belong to `lui.protocols`; platform
+  implementations belong to `lui.backend`. Retained constructors belong to
+  `lui.retained`. Do not create facade packages or mutate exports with macros.
+- Access other modules through exported symbols. Keep local variables and
+  structure slot names ordinary local symbols; qualify external APIs when the
+  owning package is not used or imported.
 - Normally wrap Lisp code at 78 columns; use keyword LOOP clauses.
 - Keep functions visually easy to scan: separate substantial conditional
   branches with blank lines and brief intent comments, and label major steps.
@@ -84,26 +85,23 @@ the change and report material limitations instead of claiming untested support.
   composes host backends and UI. `lui/terminal-ui` is the optional immediate
   terminal adapter; browser UI adapters are explicit browser build components.
 - Backend runners own their update loop and resource lifetime. The shared
-  `lui.runtime:run-backend` dispatcher invokes a registered runner without
+  `lui.protocols:backend-run` generic invokes a platform method without
   constructing UI state; `lui:run` supplies immediate-mode scheduling policy.
 
 - Keep portable source files numbered in dependency order (`01-fn.lisp`
   through `17-retained.lisp`). Palette and toolkit support precede the application
   facade in `07-palette.lisp`, `08-toolkit.lisp`, and `09-lui.lisp`.
   The debugger and retained layer remain optional ASDF systems.
-- Keyboard constants live in `modules/protocols/02-key.lisp` (`lui.key`), loaded before
-  text/frame support. Always qualify keycodes with `lui.key:`; do not use
-  or import that package. Keycode constants evaluate to their own symbols.
-- Each core file owns one matching package. Ignore numeric prefixes and
-  the leading `%`, and map package dots to filename hyphens. Tests use
-  `%lui.tests.` and gallery packages use `%lui.example.`; script packages also
-  follow their filenames.
-- Backend files may group related packages. Keep each platform in
-  `backend-<platform>.lisp`; share font/drawing support in `backend-common.lisp`,
-  OpenGL in `backend-common-gl.lisp`, and browser rendering/input in
-  `backend-common-web.lisp`.
+- Keyboard constants live in `modules/protocols/02-key.lisp` (`lui.protocols`), loaded before
+  text/frame support. Always use the `key-` prefixed constants from `lui.protocols`. Keycode constants evaluate to their own symbols.
+- Each module owns one package across its files. Tests use `%lui.tests.` and
+  gallery packages use `%lui.example.`. Backend helper names include their
+  platform when needed to avoid collisions within `lui.backend`.
+- Keep each platform in `backend-<platform>.lisp`; share font support in
+  `backend-common.lisp`, OpenGL in `backend-common-gl.lisp`, and browser
+  surfaces/input in `backend-common-web.lisp`.
 - Built-in graphical painters and registrations belong in `paint-<toolkit>.lisp`
-  (`lui.paint-<toolkit>`), loaded after the shared renderer. Keep toolkit names
+  , loaded after the shared renderer. Keep toolkit names
   out of backend dispatch; backdrop effects are shared rendering capabilities.
 - ECL Lisp interop belongs in `backend-ecl-emscripten.lisp`; C/JavaScript
   build support belongs in `scripts/ecl-web.c` and `scripts/ecl-web.js`.
@@ -112,21 +110,22 @@ the change and report material limitations instead of claiming untested support.
 
 ## Architecture and contracts
 
-- `lui.session` defines the backend/client boundary. Backends create a session,
-  deliver surface dimensions and events through `update-session`, prepare their
-  rendering surface, call `paint-session`, and present it. They own waiting and
-  cleanup. Sessions capture a `client` with create/update/paint/query callbacks
-  and opaque state. UI input, layout, selection and widget painting remain in
-  immediate adapters. `session-query` supplies optional input and pacing intents.
-- `lui/protocols` includes geometry, events, font-operation callbacks and renderer
-  callbacks, with no external dependencies. `lui.renderer:make-renderer` and
-  `lui.font:make-font :operations` support engine-owned rendering and measurement.
-  `examples/engine.lisp` demonstrates this without any built-in backend.
-- Loading immediate selects its graphical client for subsequent sessions.
-  Bind `lui.session:*client*` to NIL to use raw backend drawing in an image that
-  also contains UI modules. In a raw draw callback, `lui.session:*session*`
-  exposes the renderer, input vector and logical dimensions. Terminal UI needs
-  `lui/terminal-ui`; browser UI needs both `web-input.lisp` and `web-ui.lisp`.
+- `lui.protocols` defines generic backend, font and renderer contracts without
+  dependencies. Hosts call `backend-create`, `backend-update`, and
+  `backend-draw`; they own input polling, presentation, waiting and cleanup.
+  Raw backend state and immediate contexts share one structure's pacing and
+  close state, and one implementation of deadlines and close guards.
+- `lui:run` selects `:immediate` explicitly; `backend-open` defaults to `:raw`.
+  Loading a module does not change that selection. Engine loops may implement
+  `backend-run`, extend `font` and `renderer`, and specialize their named
+  generic functions. `examples/engine.lisp` demonstrates dependency-free
+  engine integration. There are no client records or capability-query tables.
+- `lui/core` and `lui/immediate` load layout and widgets only. Graphical
+  measurement and painters require `lui/graphics`, also dependency-free.
+  Terminal UI requires `lui/terminal-ui`. The aggregate `lui` composes these
+  adapters and host backends. Browser UI uses explicit build components.
+- JSCL is unsupported by the structure-specialized generic protocols. Browser
+  builds use ECL/Emscripten. Do not add JSCL dispatch workarounds.
 
 - LUI is a Common Lisp UI library with an immediate-mode core and an optional
   data-driven retained layer (`lui/retained`). Applications own their model
@@ -214,7 +213,7 @@ the change and report material limitations instead of claiming untested support.
 
 ### Browser behavior and performance
 
-- The browser uses JSCL or ECL/Emscripten and one high-DPI Canvas 2D surface per window, with
+- The browser uses ECL/Emscripten and one high-DPI Canvas 2D surface per window, with
   read-only native HTML labels for selection/accessibility. Preserve native
   text selection, normal browser context menus, and accessible control actions.
   Occluded labels may be painted on canvas; a shared textarea handles editing,
@@ -223,21 +222,11 @@ the change and report material limitations instead of claiming untested support.
   paint or geometry defaults to canvas labels unless native-label support is
   explicitly declared. Do not assume arbitrary custom painters support overlays.
 - Touch-first standalone apps without an explicit height default to page
-  scrolling. `lui.web:mount` shares that behavior. `:scroll-mode :viewport`
+  scrolling. `lui.backend:web-mount` shares that behavior. `:scroll-mode :viewport`
   selects a bounded embedded view; `:page` expands on any device. Paint the next
   canvas viewport before moving the page to avoid blank areas during scrolling.
 - Preserve DOM label reuse and avoid needless style/layout work. Profile before
   optimizing; do not sacrifice selection or accessibility to improve FPS.
-- JSCL's general LOOP expansions can use expensive exception-based jumps.
-  Indexed `dotimes` loops and direct traversal are useful in measured hot paths.
-  Fixed polygon vectors use `typed-vector` to avoid expensive generic
-  `make-array :initial-contents` traversal while retaining element types.
-- The JSCL-only standard `defstruct` expansion override in `modules/protocols/01-fn.lisp` omits
-  generated constructor/writer slot checks but retains slot metadata and
-  initializer checks. It lowers BOA constructor &AUX bindings to LET* because
-JSCL otherwise treats them as keyword arguments. Native Lisp builds use their
-standard `defstruct`.
-
 Host selection uses `trivial-features` as an ASDF definition dependency; core
 source loading remains dependency-free. Native font lookup searches configured
 directories and filenames, then uses upstream `font-discovery`/Fontconfig on
@@ -259,8 +248,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | Linux clipboard queues | `make test-native-clipboard` (X11 protocol mocks and Wayland pipes; no display server) |
 | Font lookup | `make test-fonts` (fresh process, Linux saved executable and simulated Darwin exclusion) |
 | Portable source runner | `sbcl --script tests/run.lisp`, `clisp -q -q tests/run.lisp`, `ecl -shell tests/run.lisp` |
-| JSCL source runner | `node /path/to/jscl/dist/jscl-node.js tests/run.lisp` |
-| Browser build / serve | `make web-build` / `make web-demo`; `JSCL` defaults to `~/clone/jscl`, `PORT` to 8000 |
+| Browser build / serve | `make web-ecl-build` / `make web-ecl-demo`; `PORT` defaults to 8000 |
 | ECL browser | `make web-ecl-build` / `make web-ecl-demo`; see ECL/WebAssembly setup below for the matching host and wasm toolchain |
 | Backend isolation | `make test-modules test-backend-modules test-backend-web` |
 | Browser tests | `make test PLATFORM=web` or, after building, `python3 tests/web.py`; requires Playwright and Chromium |
@@ -395,17 +383,14 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
   A numeric limit must be at least `:min-fps`; NIL leaves idle scheduling
   unchanged. Wayland requests EGL swap interval zero when uncapped; browser
   animation callbacks and platform presentation may still constrain throughput.
-- Core application APIs use `lui:`. Font, drawing, debugger, terminal, and PDF
-  helpers use `lui.font:`, `lui.draw:`, `lui.debug:`, `lui.terminal-ui:`, and
-  `lui.pdf:` respectively; load the corresponding optional system first.
-  Control macros cannot be passed to FUNCALL/APPLY. Toolkit
-  overrides remain functions receiving resolved IDs, positional arguments, and
-  an options list. `lui:control` invokes a registered custom control.
-- Palette readers use `lui.palette:`. Toolkit registration, rendering policies,
-  resolved defaults, and revision tracking use `lui.toolkit:`. Built-in defaults
-  belong to their toolkit packages, such as `lui.qt:*qt-defaults*`.
-  `lui:make-palette`, palette presets, `lui:with-palette`, `lui:with-toolkit`,
-  and `lui:current-toolkit` remain everyday application APIs.
+- Application layout, controls, palettes, toolkits, graphical widget helpers,
+  debugger and terminal UI helpers use `lui:`. Generic rendering and fonts use
+  `lui.protocols:`; PDF and browser hosting use `lui.backend:`. Load
+  `lui/graphics`, `lui/debug`, `lui/terminal-ui`, or the platform backend as
+  needed. Control macros cannot be passed to FUNCALL/APPLY.
+- Palette and toolkit APIs live together in `lui`, including built-in defaults
+  such as `lui:*qt-defaults*`. Widgets retain their own captured palettes and
+  toolkit rendering policies remain independently definable.
 - Each control call site has a stable ID. Instance keys are combined with that
   site, so different control sites may share a key. Use stable item keys rather
   than indices when rows can move. Repeated unkeyed sites or duplicate instance
@@ -485,7 +470,7 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
   paint, geometry, and native-label policy. Geometry callbacks return text
   insets, minimum size, alignment, and pressed displacement. `text-box` exposes
   the same text area to custom painters. `shape`, `outline`, and `paint-text`
-  use the active renderer. `renderer-backdrop-effect` is an optional callback
+  use the active renderer. `renderer-backdrop-effect` is an optional generic operation
   taking bounds, corner radius, and blur radius; paint the tint afterward.
 - Palette presets are returned by `available-palettes` as a vector. `with-palette`
   accepts preset names/constants or `make-palette` instances, not raw plists.
@@ -662,9 +647,8 @@ Supported families are
 defaults to 612×792, and renders one display-free frame. Use `render-pdf` directly
 or bind `*pdf-output*` (default `lui.pdf`) and run with `:backend :pdf`.
 
-JSCL builds need Node.js and a built JSCL checkout. `make web-demo` serves
-`build/index.html` from localhost (`PORT`, default 8000); open its printed root
-URL and stop with Ctrl-C. `make web-build` builds without starting a server.
+Legacy JSCL launchers are unsupported by the generic protocols. Use the
+ECL browser targets below.
 Windows testing can prefix launches with `RUNNER=wine` and an existing Windows
 SBCL command/core in `SBCL`; configure WINEPREFIX and ASDF dependencies first.
 `scripts/test-win32.lisp` is the direct Windows SBCL test launcher. Portable
@@ -677,8 +661,7 @@ Wayland callback checks live in `tests/wayland.lisp`; load `lui/wayland` and
 The ECL browser build compiles Lisp to C, then links with Emscripten; it does not
 use JSCL. `build/web-ecl/index.html` embeds its loader and WebAssembly and opens
 as one static file without a server. `examples/web-ecl.html` is the development
-template, not the standalone artifact. Browser interaction support is shared,
-but performance and coverage must be validated separately for ECL and JSCL.
+template, not the standalone artifact. Browser interaction support is implemented by the immediate web adapter.
 
 On a fresh Linux host, install Git, GNU Make, Bash, Python 3, a native C/C++
 toolchain, and ECL's native prerequisites; SBCL generates the docs reference.
@@ -716,7 +699,7 @@ without JavaScript generation or Lisp text parsing. Set
   100×40 cells. The native/core 240-frame/30-warmup default spans 65 cases; require
   at least one measured frame per selected case and nonnegative warmup. Per-case results include
   mean, median, p95, maximum, and FPS.
-- `make benchmark-web-parity` compares existing JSCL/ECL builds with matching
+- The historical `make benchmark-web-parity` compares existing JSCL/ECL builds with matching
   viewports and steady redraws. BENCH_FRAMES/WARMUP are per case for this target,
   unlike the general benchmark. `PROFILE=1` saves ECL CPU profiles under
   `build/profiles/`. `make benchmark PLATFORM=web-ecl` builds both first.

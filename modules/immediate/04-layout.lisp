@@ -1,36 +1,4 @@
-(defpackage #:%lui.layout
-  (:use #:cl #:%lui.fn #:lui.geometry)
-  (:import-from #:lui.runtime
-                #:object-id)
-  (:export #:units #:units-p #:units-count #:resolve-units #:*unit*
-           #:resolve-sizing #:resolve-layout-options
-           #:sizing-kind #:sizing-value #:sizing-minimum
-           #:sizing-maximum
-           #:position-mode #:element-position
-           #:object-id #:point #:contour #:contours #:sizing #:fit #:grow
-           #:fixed #:percent #:box #:box-x #:box-y
-           #:box-width #:box-height #:box-right #:box-bottom #:make-box
-           #:element #:make-element
-           #:element-id #:element-children #:element-box #:element-content
-           #:element-measure #:element-width #:element-height
-           #:element-padding
-           #:element-popup-anchor #:element-popup-reveal #:element-direction
-           #:element-popup-side #:element-popup-content-width-p
-           #:element-gap #:element-align
-           #:element-cross-align #:element-pointer-focus-p
-           #:element-interactive-p #:element-keyboard-focus-p
-           #:element-context-menu #:element-clickable-p #:element-disabled-p #:element-focus-color
-           #:element-accessible-name
-           #:append-child #:solve #:walk-elements
-           #:do-children
-           #:element-clip #:element-clip-p #:element-scroll-p
-           #:element-scrollbar-p #:element-scrollbar-width #:scroll-gutter
-           #:element-scroll-x
-           #:element-scroll-y #:element-scroll-limit-y
-           #:element-offset-x
-           #:element-offset-y #:intersect-boxes #:visible-elements))
-
-(in-package #:%lui.layout)
+(in-package #:lui)
 
 
 (deftype position-mode ()
@@ -132,7 +100,7 @@ Offsets use surface coordinates for :FIXED and parent coordinates otherwise."
   content
   (children (make-array 0 :element-type 'element :adjustable t :fill-pointer
                         0) :type (vector element))
-  (box (make-box) :type box)
+  (box (box-make) :type box)
   (width (fit) :type sizing)
   (height (fit) :type sizing)
   (direction :column :type (member :row :column))
@@ -156,7 +124,7 @@ Offsets use surface coordinates for :FIXED and parent coordinates otherwise."
   (keyboard-focus-p t :type boolean)
   (pointer-focus-p nil :type boolean)
   (clip-p nil :type boolean)
-  (clip (make-box) :type box)
+  (clip (box-make) :type box)
   (scroll-p nil :type boolean)
   (scrollbar-p nil :type boolean)
   (scrollbar-width 0 :type real)
@@ -622,7 +590,7 @@ With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport
 
   ;; Floating panes stay in the visible viewport even when the page is taller.
   (let ((*popup-viewport* (when page-top
-                            (make-box
+                            (box-make
                              :y (min page-top
                                      (- (element-size-on-axis root :y)
                                         height))
@@ -698,7 +666,7 @@ With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport
         (padding (element-padding node))
         (gutter (scroll-gutter node)))
     (if (and clipping (or (plusp padding) (plusp gutter)))
-        (make-box :x (+ (box-x box) padding)
+        (box-make :x (+ (box-x box) padding)
                   :y (+ (box-y box) padding)
                   :width (max 0 (- (box-width box) (* 2 padding) gutter))
                   :height (max 0 (- (box-height box) (* 2 padding))))

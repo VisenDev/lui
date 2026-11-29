@@ -1,12 +1,4 @@
-(defpackage #:lui.glass
-  (:use #:cl)
-  (:import-from #:lui.toolkit #:define-toolkit)
-  (:export #:label #:button #:checkbox #:radio #:slider #:text-field #:panel
-           #:tab
-           #:canvas #:gauge #:list-item #:cell
-           #:*glass-defaults*))
-
-(in-package #:lui.glass)
+(in-package #:lui)
 
 (defvar *glass-defaults*
   '(:panel-options (:padding 2)
@@ -16,6 +8,6 @@
   "Glass uses rounded, translucent surfaces. Bind this plist to change their
 tint, corner radius, opacity, or frost for a group of controls.")
 
-(define-toolkit :glass *glass-defaults* panel
-                label button tab checkbox radio slider text-field cell
-                list-item gauge canvas)
+(define-toolkit :glass *glass-defaults* glass-panel
+                glass-label glass-button glass-tab glass-checkbox glass-radio glass-slider glass-text-field glass-cell
+                glass-list-item glass-gauge glass-canvas)

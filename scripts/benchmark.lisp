@@ -14,8 +14,8 @@
 (asdf:load-system (if (string= *platform* "core") "lui/core"
                      (concatenate 'string "lui/" *platform*)))
 (asdf:load-system "lui/demo")
-(when (string= *platform* "terminal")
-  (asdf:load-system "lui/terminal-ui"))
+(cond ((string= *platform* "terminal") (asdf:load-system "lui/terminal-ui"))
+      ((not (string= *platform* "core")) (asdf:load-system "lui/graphics")))
 
 (defparameter *uncapped* (equal (uiop:getenv "BENCH_UNCAPPED") "1"))
 
@@ -139,46 +139,46 @@
         (when (>= index *warmup*)
           (sample-since case (- (ticks) started) bytes gc-time))))))
 
-(%lui.fn:fn benchmark-core ()
+(lui.protocols:fn benchmark-core ()
   (let ((context
-          (%lui.frame:make-context
+          (lui:make-context
            :text-mode-p t
            :measure
            (lambda (widget width)
-             (let ((lines (%lui.text:wrap-lines
-                           (%lui.widgets:widget-terminal-text widget) width
+             (let ((lines (lui.protocols:wrap-lines
+                           (lui:widget-terminal-text widget) width
                            (lambda (text start end)
                              (declare (ignore text)) (- end start)))))
-               (values (max (if (eq (%lui.widgets:widget-kind widget) :slider)
+               (values (max (if (eq (lui:widget-kind widget) :slider)
                       12 0)
                             (loop for line across lines maximize (length
                         line)))
                        (length lines))))))
-        (lui:*unit* 1))
+        (lui.protocols:*unit* 1))
     (benchmark-loop
      (lambda ()
-       (%lui.frame:with-frame (context *width* *height*)
+       (lui:with-frame (context *width* *height*)
          (%lui.example.demo:draw *gallery*))))))
 
 (defun benchmark-terminal ()
-  (let ((context (call :lui.terminal-ui :make-terminal-context)) (lui:*unit* 1))
+  (let ((context (call :lui :make-terminal-context)) (lui.protocols:*unit* 1))
     (benchmark-loop
      (lambda ()
-       (%lui.frame:with-frame (context *width* *height*)
+       (lui:with-frame (context *width* *height*)
          (%lui.example.demo:draw *gallery*))
-       (call :lui.terminal-ui :render-terminal context)))))
+       (call :lui :render-terminal context)))))
 
 (defun benchmark-gl ()
-  (let* ((font (call :lui.font :open-font))
-         (gpu nil) (lui:*unit* 8))
+  (let* ((font (call :lui.protocols :font-open))
+         (gpu nil) (lui.protocols:*unit* 8))
     (unwind-protect
          (progn
-           (setf gpu (call :%lui.gl :open-gpu nil nil font *width* *height*))
-           (let* ((renderer (call :%lui.gl :gpu-renderer gpu))
+           (setf gpu (call :lui.backend :gl-open-gpu nil nil font *width* *height*))
+           (let* ((renderer (call :lui.backend :gl-gpu-renderer gpu))
                   (context
-                    (%lui.frame:make-context
+                    (lui:make-context
                      :measure (lambda (widget width)
-                                (call :lui.draw :%measure-widget
+                                (call :lui :%measure-widget
                                       renderer widget width))))
                   ;; Compile CFFI only on the GL path; CORE stays dependency-free.
                   (finish (compile nil
@@ -187,14 +187,14 @@
                                 "glFinish" :void)))))
              (benchmark-loop
               (lambda ()
-                (%lui.frame:with-frame (context *width* *height*)
+                (lui:with-frame (context *width* *height*)
                   (%lui.example.demo:draw *gallery*))
-                (call :%lui.gl :begin-gpu-frame gpu)
-                (call :lui.draw :%paint-frame renderer context)
-                (call :%lui.gl :present-gpu gpu)
+                (call :lui.backend :gl-begin-gpu-frame gpu)
+                (call :lui :%paint-frame renderer context)
+                (call :lui.backend :gl-present-gpu gpu)
                 (funcall finish)))))
-      (when gpu (call :%lui.gl :close-gpu gpu))
-      (call :lui.font :close-font font))))
+      (when gpu (call :lui.backend :gl-close-gpu gpu))
+      (call :lui.protocols :font-close font))))
 
 (defun percentile (sorted fraction)
   (nth (max 0 (1- (ceiling (* fraction (length sorted))))) sorted))

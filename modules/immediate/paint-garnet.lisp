@@ -1,12 +1,9 @@
-(defpackage #:%lui.paint-garnet
-  (:use #:cl #:%lui.fn #:%lui.layout #:%lui.frame #:%lui.widgets #:lui.draw))
-(in-package #:%lui.paint-garnet)
+(in-package #:lui)
 
 (fn (garnet-fill t) ((renderer renderer) (box box) (color string))
   "Fill a Garnet widget rectangle through the renderer's polygon callback."
   (when (and (plusp (box-width box)) (plusp (box-height box)))
-    (funcall (renderer-polygons renderer)
-             (make-array 1 :element-type 'contour :initial-element
+    (renderer-polygons renderer (make-array 1 :element-type 'contour :initial-element
                          (%rectangle-path box)) color 1)))
 
 (fn (garnet-outline t) ((renderer renderer) (widget widget) (box box)
@@ -14,31 +11,26 @@
   "Paint a rectangular Garnet outline at the requested thickness."
   (when (and (plusp (box-width box)) (plusp (box-height box)))
     (let ((inner (inset-box box thickness)))
-      (funcall (renderer-polygons renderer)
-               (if (and (plusp (box-width inner)) (plusp (box-height inner)))
+      (renderer-polygons renderer (if (and (plusp (box-width inner)) (plusp (box-height inner)))
                    (%typed-vector contour (%rectangle-path box)
                                  (reverse
                                   (%rectangle-path inner)))
 
                    ;; else
                    (make-array 1 :element-type 'contour :initial-element
-                               (%rectangle-path box)))
-               (widget-color widget :outline) 1))))
+                               (%rectangle-path box))) (widget-color widget :outline) 1))))
 
 (fn (garnet-stipple t) ((renderer renderer) (widget widget) (box box)
                         &optional ((border (or null real)) nil))
   "Paint a checkerboard fill or border for Garnet emphasis."
 
   ;; Use the backend's pattern primitive when one is available.
-  (when (%renderer-stipple renderer)
-    (return-from garnet-stipple
-      (funcall (%renderer-stipple renderer) box border
-        (widget-color widget
-          :outline))))
+  (when (renderer-stipple renderer box border (widget-color widget :outline))
+    (return-from garnet-stipple t))
   ;; One cached contour batch, with opaque white underlay supplied by the face.
   (let* ((key (list (box-x box) (box-y box) (box-width box)
                     (box-height box) border))
-         (cache (%renderer-patterns renderer))
+         (cache (renderer-patterns renderer))
          (paths (gethash key cache)))
 
     ;; Otherwise cache the clipped checkerboard contours for this geometry.
@@ -71,11 +63,10 @@
 
     ;; Submit the whole pattern as one contour batch.
     (when paths
-      (funcall (renderer-polygons renderer) paths
-        (widget-color widget
+      (renderer-polygons renderer paths (widget-color widget
           :outline) 1))))
 
-(fn (garnet-slider t) ((renderer renderer) (widget widget) (track box) (thumb
+(fn (paint-garnet-slider t) ((renderer renderer) (widget widget) (track box) (thumb
                                                                         box)
                        (background string) (hover boolean))
   "Paint Garnet's slider track and value-dependent thumb."
@@ -91,14 +82,14 @@
                        (background string)
                        &optional ((pressed boolean) nil) ((band integer) 3))
   "Paint a raised or pressed Garnet control face."
-  (let* ((shadow (make-box :x (+ (box-x box) +garnet-shadow-offset+) :y
+  (let* ((shadow (box-make :x (+ (box-x box) +garnet-shadow-offset+) :y
                            (+
                             (box-y box) +garnet-shadow-offset+)
                            :width (max 0 (- (box-width box)
                                             +garnet-shadow-offset+))
                            :height (max 0 (- (box-height box)
                                              +garnet-shadow-offset+))))
-         (face (make-box :x (+ (box-x box) (if pressed +garnet-shadow-offset+
+         (face (box-make :x (+ (box-x box) (if pressed +garnet-shadow-offset+
                                                ;; else
                                                0))
                          :y (+ (box-y box) (if pressed +garnet-shadow-offset+
@@ -121,7 +112,7 @@
     ((renderer renderer) (node element) (widget widget) (box box)
      (hover boolean) (pressed boolean) (ink string))
   "Paint the Garnet checkbox indicator and its interaction feedback."
-  (let* ((square (make-box :x (- (box-right box) 24)
+  (let* ((square (box-make :x (- (box-right box) 24)
                            :y (+ (box-y box)
                                  (max 0 (/ (- (box-height box) 24) 2)))
                            :width 24 :height 24))
@@ -140,8 +131,7 @@
                         (list (cons (+ x 8) y) (cons (+ x 10) y)
                               (cons (+ x 2) (+ y 10))
                               (cons x (+ y 10)))))
-          (funcall (renderer-polygons renderer)
-                   (make-array 1 :element-type 'contour
+          (renderer-polygons renderer (make-array 1 :element-type 'contour
                                :initial-element
                                (make-array 4 :element-type
                                  'point :initial-contents stroke)) ink 1))))
@@ -152,33 +142,33 @@
     ((renderer renderer) (node element) (widget widget) (box box)
      (hover boolean) (ink string))
   "Paint the Garnet radio indicator and its interaction feedback."
-  (let ((indicator (make-box :x (- (box-right box) 22)
+  (let ((indicator (box-make :x (- (box-right box) 22)
                              :y (+ (box-y box)
                                    (max 0 (/ (- (box-height box) 18) 2)))
                              :width 18 :height 18)))
-    (shape renderer indicator 9 (widget-color widget :light) 1)
-    (outline renderer indicator 9 ink 1 1)
+    (renderer-shape renderer indicator 9 (widget-color widget :light) 1)
+    (renderer-outline renderer indicator 9 ink 1 1)
     (when (widget-value widget)
-      (shape renderer (inset-box indicator 5) 4 ink 1))
+      (renderer-shape renderer (inset-box indicator 5) 4 ink 1))
     (when hover (garnet-outline renderer widget indicator 2))
     (%paint-widget-text renderer node ink))
   (values))
 
-(fn (paint-garnet-slider (values))
+(fn (paint-paint-garnet-slider (values))
     ((renderer renderer) (widget widget) (box box) (hover boolean))
   "Paint the Garnet slider indicator and its interaction feedback."
-  (let* ((track (make-box :x (+ (box-x box) 8)
+  (let* ((track (box-make :x (+ (box-x box) 8)
                           :y (+ (box-y box) (/ (box-height box) 2) -6)
                           :width (max 0 (- (box-width box) 16))
                           :height 12))
          (fraction (/ (- (widget-value widget) (widget-minimum widget))
                       (- (widget-maximum widget)
                          (widget-minimum widget))))
-         (thumb (make-box :x (+ (box-x track)
+         (thumb (box-make :x (+ (box-x track)
                                 (* fraction
                                    (max 0 (- (box-width track) 18))))
                           :y (- (box-y track) 3) :width 18 :height 18)))
-    (garnet-slider renderer widget track thumb (widget-background widget)
+    (paint-garnet-slider renderer widget track thumb (widget-background widget)
                    hover))
   (values))
 
@@ -232,7 +222,7 @@
       (:radio
        (paint-garnet-radio renderer node widget box hover ink))
       (:slider
-       (paint-garnet-slider renderer widget box hover))
+       (paint-paint-garnet-slider renderer widget box hover))
       (:text-field
        (garnet-fill renderer box (widget-background widget))
        (garnet-outline renderer widget box)
@@ -244,7 +234,7 @@
   (let* ((widget (element-content node))
          (thumb (scrollbar-thumb node))
          (inset (min 2 (/ (min (box-width thumb) (box-height thumb)) 4))))
-    (garnet-slider renderer widget (element-box node) (inset-box thumb
+    (paint-garnet-slider renderer widget (element-box node) (inset-box thumb
                                                                  (min 1
                                                                       inset))
                    (widget-background widget)
@@ -273,5 +263,5 @@
       (otherwise nil))
     g))
 
-(lui.toolkit:register-toolkit-rendering :garnet :paint #'paint-garnet-widget
+(register-toolkit-rendering :garnet :paint #'paint-garnet-widget
                                 :geometry #'garnet-geometry :native-labels t)

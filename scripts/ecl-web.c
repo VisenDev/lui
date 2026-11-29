@@ -63,12 +63,12 @@ static void initialize_bridge(void)
 {
     if (transport_id) return;
     /* Interned symbols remain rooted by their packages. */
-    cl_object package = ecl_find_package("%LUI.ECL-EMSCRIPTEN");
-    transport_id = _ecl_intern("TRANSPORT-ID", package);
-    reference_for = _ecl_intern("REFERENCE-FOR", package);
-    root_value = _ecl_intern("ROOT-VALUE", package);
-    dispatch = _ecl_intern("DISPATCH", package);
-    release_root = _ecl_intern("RELEASE-ROOT", package);
+    cl_object package = ecl_find_package("LUI.BACKEND");
+    transport_id = _ecl_intern("ECL-TRANSPORT-ID", package);
+    reference_for = _ecl_intern("ECL-REFERENCE-FOR", package);
+    root_value = _ecl_intern("ECL-ROOT-VALUE", package);
+    dispatch = _ecl_intern("ECL-DISPATCH", package);
+    release_root = _ecl_intern("ECL-RELEASE-ROOT", package);
     constants[0] = ecl_make_keyword("NULL");
     constants[1] = ecl_make_keyword("UNDEFINED");
     constants[2] = ecl_make_keyword("FALSE");

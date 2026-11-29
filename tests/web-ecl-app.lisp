@@ -9,38 +9,38 @@
 (defvar *count* 0)
 
 (defun check-bridge ()
-  (let* ((%lui.ecl-emscripten:*owner* (list :bridge-check))
-         (object (%lui.ecl-emscripten:new (%lui.ecl-emscripten:global
+  (let* ((lui.backend:*ecl-owner* (list :bridge-check))
+         (object (lui.backend:ecl-new (lui.backend:ecl-global
               "Object")))
-         (nested (%lui.ecl-emscripten:new (%lui.ecl-emscripten:global
+         (nested (lui.backend:ecl-new (lui.backend:ecl-global
               "Object")))
          (opaque (list :lisp-object)))
     (unwind-protect
          (progn
-           (assert (eq (%lui.ecl-emscripten:global "window")
-                       (%lui.ecl-emscripten:global "window")))
-           (assert (eq :undefined (%lui.ecl-emscripten:oget object "missing")))
-           (setf (%lui.ecl-emscripten:oget object "nested") nested
-                 (%lui.ecl-emscripten:oget object "opaque") opaque)
-           (assert (eq opaque (%lui.ecl-emscripten:oget object "opaque")))
+           (assert (eq (lui.backend:ecl-global "window")
+                       (lui.backend:ecl-global "window")))
+           (assert (eq :undefined (lui.backend:ecl-oget object "missing")))
+           (setf (lui.backend:ecl-oget object "nested") nested
+                 (lui.backend:ecl-oget object "opaque") opaque)
+           (assert (eq opaque (lui.backend:ecl-oget object "opaque")))
            (dolist (value (list 0 -42 1.25d0 :null :true :false :undefined
                                "café 漢字 😀" (string (code-char 0))))
-             (setf (%lui.ecl-emscripten:oget object "nested" "value") value)
+             (setf (lui.backend:ecl-oget object "nested" "value") value)
              (assert (equalp value
-                             (%lui.ecl-emscripten:oget object "nested"
+                             (lui.backend:ecl-oget object "nested"
                   "value"))))
            ;; A synchronous browser call reenters Lisp, which calls JS again.
-           (setf (%lui.ecl-emscripten:oget object "callback")
+           (setf (lui.backend:ecl-oget object "callback")
                  (lambda (value)
-                   (setf (%lui.ecl-emscripten:oget object "nested" "value")
+                   (setf (lui.backend:ecl-oget object "nested" "value")
                 value)))
-           (%lui.ecl-emscripten:invoke (%lui.ecl-emscripten:oget object "callback") "nested")
+           (lui.backend:ecl-invoke (lui.backend:ecl-oget object "callback") "nested")
            (assert (equal "nested"
-                          (%lui.ecl-emscripten:oget object "nested" "value")))
+                          (lui.backend:ecl-oget object "nested" "value")))
            (assert (handler-case
-                       (progn (%lui.ecl-emscripten:invoke 123) nil)
+                       (progn (lui.backend:ecl-invoke 123) nil)
                      (error () t))))
-      (%lui.ecl-emscripten:release-owner %lui.ecl-emscripten:*owner*))))
+      (lui.backend:ecl-release-owner lui.backend:*ecl-owner*))))
 
 (check-bridge)
 
@@ -58,19 +58,19 @@
       (lui:label (format nil "Count: ~D" *count*))
       (when (lui:button "Collect garbage" :id :gc)
         (ext:gc t)
-        (setf (%lui.ecl-emscripten:oget (%lui.ecl-emscripten:global "window") "eclLiveRoots")
-              (hash-table-count %lui.ecl-emscripten::*roots*))))))
+        (setf (lui.backend:ecl-oget (lui.backend:ecl-global "window") "eclLiveRoots")
+              (hash-table-count lui.backend:*ecl-roots*))))))
 
-(if (equal (%lui.ecl-emscripten:oget (%lui.ecl-emscripten:global "location") "search")
+(if (equal (lui.backend:ecl-oget (lui.backend:ecl-global "location") "search")
            "?fixture")
     (progn
       (setf *app* (lui:run #'draw-fixture :width 500 :height 300))
-      (setf (%lui.ecl-emscripten:oget (%lui.ecl-emscripten:global "window") "eclUnmount")
+      (setf (lui.backend:ecl-oget (lui.backend:ecl-global "window") "eclUnmount")
             (lambda ()
-              (lui.web:unmount *app*)
+              (lui.backend:web-unmount *app*)
               (setf *app* nil)
               (ext:gc t)
-              (setf (%lui.ecl-emscripten:oget (%lui.ecl-emscripten:global "window")
+              (setf (lui.backend:ecl-oget (lui.backend:ecl-global "window")
                                      "eclRemainingRoots")
-                    (hash-table-count %lui.ecl-emscripten::*roots*)))))
+                    (hash-table-count lui.backend:*ecl-roots*)))))
     (%lui.example.demo:main))

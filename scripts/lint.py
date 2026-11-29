@@ -36,7 +36,7 @@ def ordinary_parameters(source, parameters):
 def normalize(source):
     """Desugar FN headers and typed parameters without moving body line numbers."""
     for form, parts in reversed(list(definitions(source))):
-        if parts[0].text(source).lower() not in ('fn', '%lui.fn:fn'):
+        if parts[0].text(source).lower() not in ('fn', 'lui.protocols:fn'):
             continue
         name = parts[1]
         if name.text(source).startswith('('):
@@ -58,8 +58,10 @@ def main():
         target = Path(directory)
         source_paths = {}
         for source in sorted((ROOT / 'modules').glob('*/*.lisp')):
-            source_paths[source.name] = str(source.relative_to(ROOT))
-            (target / source.name).write_text(normalize(source.read_text()))
+            destination = target / source.relative_to(ROOT / 'modules')
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            source_paths[str(destination)] = str(source.relative_to(ROOT))
+            destination.write_text(normalize(source.read_text()))
         result = subprocess.run([
             'mallet', str(target), '--strict', '--disable', 'no-package-use',
             '--enable', 'cyclomatic-complexity', '--enable', 'function-length',
@@ -69,7 +71,7 @@ def main():
             raise SystemExit(result.stderr or result.stdout)
         report = json.loads(result.stdout)
         for file in report:
-            file['file'] = source_paths[Path(file['file']).name]
+            file['file'] = source_paths[str(Path(file['file']).resolve())]
             for item in file['violations']:
                 print(f"{file['file']}:{item['line']}: {item['severity']}: "
                       f"{item['message']} [{item['rule']}]")
