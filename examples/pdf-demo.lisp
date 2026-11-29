@@ -1,5 +1,6 @@
 (load "scripts/setup.lisp")
 (asdf:load-system "lui/pdf")
+(asdf:load-system "lui/immediate")
 
 (defpackage #:%lui.pdf-demo
   (:use #:cl)

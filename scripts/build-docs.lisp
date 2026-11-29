@@ -4,6 +4,8 @@
 (load "scripts/setup.lisp")
 (defparameter *platform* (uiop:getenv "PLATFORM"))
 (asdf:load-system (concatenate 'string "lui/" *platform*))
+(when (string= *platform* "terminal")
+  (asdf:load-system "lui/terminal-ui"))
 (asdf:load-system "lui/demo")
 (load "examples/docs.lisp")
 (load "build/docs-data.lisp")
