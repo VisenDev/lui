@@ -27,7 +27,6 @@
                           &rest (extra list))
   (list (+ value increment) supplied-p extra))
 
-#-jscl
 (fn (typed-aux integer) ((value integer) &aux ((total integer) (1+ value)))
   total)
 
@@ -328,7 +327,7 @@
       (check (equal '(7 t (1 "two" :three))
                     (typed-bindings 3 4 1 "two" :three)))
       (check (= (typed-example 2) 3))
-      #-jscl (check (= (typed-aux 2) 3))
+      (check (= (typed-aux 2) 3))
       (check (equal '(5 nil nil) (typed-bindings 3)))
       (check (equal '(7 t (a b)) (typed-bindings 3 4 'a 'b)))
       (check (equal '(nil nil) (supplied-option)))

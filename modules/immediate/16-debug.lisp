@@ -93,9 +93,9 @@
          (*print-level* 2)
          (*print-length* 4))
     (memoized
-     (list :caption kind name status *package* #-jscl *print-case*
+     (list :caption kind name status *package* *print-case*
            *print-base*
-           *print-radix* #-jscl *print-pretty* *print-circle* *readtable*)
+           *print-radix* *print-pretty* *print-circle* *readtable*)
      (lambda () (format nil "~A ~A~A" kind name status)))))
 
 (fn (sizing-label string) ((rule sizing))
@@ -116,7 +116,7 @@
   "Preview a short flat list, bounding traversal even for circular lists."
   (let ((items nil)
         (tail value))
-    ;; JSCL ignores printer length limits, so bound traversal ourselves.
+    ;; Bound traversal before printing potentially recursive application data.
     (dotimes (i 5)
       (when (consp tail)
         (push (car tail) items)

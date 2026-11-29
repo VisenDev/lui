@@ -13,9 +13,9 @@
   (activation-focused-p context))
 (defmethod backend-cursor ((context context) x y)
   (cursor-at context x y))
-(defmethod backend-root ((context context)) (context-root context))
+
 (defmethod backend-posted-events ((context context)) (context-posted-events context))
-(defmethod backend-page-height ((context context)) (context-height context))
+
 (defmethod backend-take-page-scroll ((context context))
   (shiftf (context-requested-page-top context) nil))
 (defmethod backend-page-viewport ((context context) page-p top)

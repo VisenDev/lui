@@ -1,6 +1,5 @@
 (in-package #:lui)
 
-
 (fn (widget-font font) ((renderer renderer) (widget widget))
   "Select the widget’s font face and size for this renderer."
   (let ((font (font-face (renderer-font renderer)
@@ -23,13 +22,6 @@
                       :format-control "Toolkit ~S has no graphical geometry."
                       :format-arguments (list (widget-style widget))))
            widget))
-
-(fn (%make-render-context context) ((renderer renderer) &rest (options list))
-  "Create a frame context measured by RENDERER, with backend-specific OPTIONS."
-  (apply #'make-context
-         :measure (lambda (widget width)
-                    (%measure-widget renderer widget width))
-         options))
 
 (fn (%measure-widget (values number number))
     ((renderer renderer) (widget
@@ -85,7 +77,6 @@
                                (geometry-right g)))
               :height (max 0 (- (box-height box) (geometry-top g)
                                 (geometry-bottom g))))))
-
 
 (fn (focused-p boolean) ((node element))
   "Return true when NODE has input focus in the current frame."
@@ -229,9 +220,9 @@ Fall back to its background role, or the current toolkit for an empty frame."
 (fn (text-menu-provider (or null function))
     ((renderer renderer) (context context) (target element) (event event))
   "Provide standard text actions to the generic widget context-menu router."
-  #+(or jscl lui-ecl-web) (declare (ignore renderer context target event))
-  #+(or jscl lui-ecl-web) nil
-  #-(or jscl lui-ecl-web)
+  #+lui-ecl-web (declare (ignore renderer context target event))
+  #+lui-ecl-web nil
+  #-lui-ecl-web
   (let ((widget (element-content target)))
     (when (and (widget-p widget)
                (member (widget-kind widget) '(:label :text-field)))
@@ -253,9 +244,9 @@ Fall back to its background role, or the current toolkit for an empty frame."
 
 (fn (clipboard-input boolean) ((context context) (event event))
   "Intercept native Paste shortcuts without owning context-menu routing."
-  #+(or jscl lui-ecl-web) (declare (ignore context event))
-  #+(or jscl lui-ecl-web) nil
-  #-(or jscl lui-ecl-web)
+  #+lui-ecl-web (declare (ignore context event))
+  #+lui-ecl-web nil
+  #-lui-ecl-web
   (when (and (null (context-popup-draw context))
              (eq (event-kind event) :key)
              (eq (event-key event) key-paste)
@@ -341,14 +332,14 @@ Fall back to its background role, or the current toolkit for an empty frame."
      ((unit symbol) :character))
   "Find the nearest caret or containing character for unit selection."
   (let ((left 0)
-        #-(or jscl lui-ecl-web) (previous nil)
-        #-(or jscl lui-ecl-web)
+        #-lui-ecl-web (previous nil)
+        #-lui-ecl-web
         (scale (/ (font-size font) (font-units-per-em font))))
     (dotimes (i (length line) (length line))
       ;; Browsers measure prefixes; native fonts advance with pair kerning.
-      (let ((right #+(or jscl lui-ecl-web)
+      (let ((right #+lui-ecl-web
                    (font-text-width font (subseq line 0 (1+ i)))
-                   #-(or jscl lui-ecl-web)
+                   #-lui-ecl-web
                    (multiple-value-bind (advance kerning)
                        (font-glyph-metrics font (char line i) previous)
                      (+ left (* scale (+ advance kerning))))))
@@ -356,7 +347,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
         (when (< at (if (eq unit :character) (/ (+ left right) 2) right))
           (return-from line-selection-index i))
         (setf left right)
-        #-(or jscl lui-ecl-web) (setf previous (char line i))))))
+        #-lui-ecl-web (setf previous (char line i))))))
 
 (fn (selection-index integer)
     ((renderer renderer) (node element) (x real) (y real) &optional
@@ -1262,10 +1253,17 @@ Fall back to its background role, or the current toolkit for an empty frame."
                (or radius (widget-radius (element-content node)))
                0 scrollbar body)))))
 
+(defmethod backend-create :around ((kind (eql :immediate))
+                                    (renderer renderer) &rest options)
+  (declare (ignore options))
+  (let ((context (call-next-method)))
+    (setf (context-measure context)
+          (lambda (widget width) (%measure-widget renderer widget width)))
+    context))
 
 (defmethod backend-create ((kind (eql :immediate))
                                         (renderer renderer) &rest options)
-  (apply #'%make-render-context renderer :renderer renderer options))
+  (apply #'make-context :renderer renderer options))
 
 (defmethod backend-draw ((context context) (renderer renderer)
                                       &rest arguments)

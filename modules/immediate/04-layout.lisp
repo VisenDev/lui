@@ -1,10 +1,8 @@
 (in-package #:lui)
 
-
 (deftype position-mode ()
   "Automatic flow, parent-relative absolute placement, or fixed surface placement."
   '(member :automatic :absolute :fixed))
-
 
 (defstruct (units (:constructor units (count)) (:copier nil))
   "A deferred spacing amount, independent of the backend at construction time.
@@ -89,9 +87,7 @@ Use UNITS in dimensional options; RESOLVE-UNITS converts for arithmetic."
                  (resolve-units value))
                 (otherwise value)))))
 
-
 (declaim (inline box-right box-bottom))
-
 
 (defstruct element
   "One layout declaration with children, sizing, solved geometry, and clip state.
@@ -597,7 +593,6 @@ With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport
                              :width width :height height))))
     (clip-elements root (element-box root) 0 0))
   root)
-
 
 (fn (place-dropdown-box (values)) ((box box) (anchor box) (viewport box))
   "Place a dropdown below its anchor, or above when that side has more room."

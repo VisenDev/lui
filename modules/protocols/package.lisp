@@ -1,6 +1,6 @@
 (defpackage #:lui.protocols
   (:use #:cl)
-  (:export #:backend-run #:*backend-names* #:min-fps #:max-fps #:on-close
+  (:export #:backend-check-rates #:backend-begin-frame #:backend-run #:*backend-names* #:min-fps #:max-fps #:on-close
     #:%*default-backend-function* #:%rectangle-path #:%trapezoids
    #:%typed-vector #:*active-backend* #:*backend* #:*backend-kind*
    #:*backend-options* #:*event-modifiers* #:*font-directories* #:*font-discovery-p*
@@ -10,9 +10,9 @@
    #:backend-cursor #:backend-draw #:backend-error #:backend-focus
    #:backend-height #:backend-input-events #:backend-install-input #:backend-limit-rate
    #:backend-max-fps #:backend-min-fps #:backend-next-frame #:backend-on-close
-   #:backend-overlay #:backend-p #:backend-page-height #:backend-page-viewport
+   #:backend-overlay #:backend-p #:backend-page-viewport
    #:backend-pending-input #:backend-posted-events #:backend-ready-p #:backend-renderer
-   #:backend-request-close #:backend-request-frame #:backend-root #:backend-slider-input
+   #:backend-request-close #:backend-request-frame #:backend-slider-input
    #:backend-take-page-scroll #:backend-text-input-p #:backend-time #:backend-update
    #:backend-wait #:backend-width #:box #:box-bottom
    #:box-height #:box-p #:box-right #:box-width

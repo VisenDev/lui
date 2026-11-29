@@ -518,7 +518,7 @@
       (setf (element-id node) '(:new 42))
       (caption)
       (assert (search "NEW" second))
-      #-jscl (let ((*print-case* :downcase))
+      (let ((*print-case* :downcase))
         (caption)
         (assert (search "new" second)))
       (setf (widget-kind widget) :button)

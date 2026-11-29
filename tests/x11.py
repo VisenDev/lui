@@ -381,7 +381,7 @@ class X11Tests(unittest.TestCase):
     def test_native_clipboard_utf8_targets_and_ownership(self):
         source = r'''
 (defvar *clipboard-text* "Native café 🦊")
-(lui.backend:run-x11
+(lui.protocols:backend-run :x11
  (lambda ()
    (setf *clipboard-text*
      (lui:motif-text-field :id :copy :value *clipboard-text*))
@@ -519,7 +519,7 @@ class X11Tests(unittest.TestCase):
         source = r'''
 (asdf:load-system "lui/debug")
 (let ((state (lui:make-debugger-state)) (first t))
-  (lui.backend:run-x11
+  (lui.protocols:backend-run :x11
    (lambda ()
      (lui:button "Target" :id :target)
      (when first
@@ -579,7 +579,7 @@ class X11Tests(unittest.TestCase):
 (asdf:load-system "lui/demo")
 (asdf:load-system "lui/graphics")
 (let ((gallery (%lui.example.demo:make-gallery)))
-(lui.backend:run-x11
+(lui.protocols:backend-run :x11
  (lambda ()
    (%lui.example.demo:draw gallery)
    (when (lui:previous-box :hello)
@@ -651,7 +651,7 @@ class X11Tests(unittest.TestCase):
 
     def test_blur_strength_and_odd_resize_keep_global_sampling(self):
         source = r'''
-(lui.backend:run-x11
+(lui.protocols:backend-run :x11
  (lambda ()
    (lui:glass-button "" :id :blur :width (lui:grow) :height (lui:grow)
                       :painter
@@ -703,7 +703,7 @@ class X11Tests(unittest.TestCase):
 
     def test_glx_glass_blurs_backdrop_inside_rounded_mask(self):
         source = r'''
-(lui.backend:run-x11
+(lui.protocols:backend-run :x11
  (lambda ()
    (lui:column (:width (lui:grow))
      (lui:glass-button "" :id :blur :width (lui:fixed 240) :height (lui:fixed 120)

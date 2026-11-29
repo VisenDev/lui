@@ -4,8 +4,6 @@
 
 (in-package #:%lui.tests.cocoa)
 
-
-
 (fn (rect-values list) (rect)
   (let ((origin (sb-alien:slot rect 'lui.backend:origin))
         (size (sb-alien:slot rect 'lui.backend:cocoa-size)))
@@ -114,7 +112,7 @@
          (sb-alien:alien-callable-function
           'lui.backend:draw-view)
          view (sb-sys:int-sap 0) dirty))
-      (setf (context-root context) (make-element))
+      (call-with-frame context 10 10 (lambda () (values)))
       (let ((lookup (symbol-function 'lui.backend:cocoa-objc-class)))
         (unwind-protect
              (progn
@@ -183,8 +181,8 @@
                     (context (make-context))
                     (lui.backend:*cocoa-app*
                      (lui.backend:cocoa-make-cocoa-app :view view :context context)))
-               (setf (context-root context) (make-element)
-                     (symbol-function 'lui.backend:cocoa-objc-class)
+               (call-with-frame context 1 1 (lambda () (values)))
+               (setf (symbol-function 'lui.backend:cocoa-objc-class)
                      (lambda (name)
                        (declare (ignore name))
                        (setf observed (sb-int:get-floating-point-modes))

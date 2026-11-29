@@ -2,8 +2,6 @@
   (:use #:cl #:lui))
 (in-package #:%lui.tests.wayland)
 
-
-
 (cffi:defcstruct keymap-names
   (rules :pointer) (model :pointer) (layout :pointer)
   (variant :pointer) (options :pointer))

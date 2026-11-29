@@ -44,17 +44,32 @@
 
 (asdf:load-system "lui/immediate")
 (asdf:load-system "lui/retained")
+;; Custom loops may never create shared backend state; RUN still validates rates.
+(assert (handler-case
+            (progn (lui:run (lambda () (error "Must not run"))
+                           :backend :test-engine :min-fps 0) nil)
+          (lui.protocols:configuration-error () t)))
 (assert (null (find-package "LUI.BACKEND")))
 ;; Contexts share the same state and deadline implementation as raw backends.
 (let* ((context (lui:make-context :min-fps 2 :max-fps 100))
        (lui:*context* context))
   (setf (lui.protocols:backend-time context) 10)
   (lui:request-frame 0.05)
-  (assert (< (abs (- (lui:frame-wait context nil 10) 0.05)) 0.00001))
+  (assert (< (abs (- (lui.protocols:backend-wait context nil 10) 0.05)) 0.00001))
   (lui:set-frame-rate-limit 50)
   (assert (= 50 (lui.protocols:backend-max-fps context)))
   (lui:request-close)
   (assert (lui.protocols:backend-close-p context)))
+;; Readiness means a completed frame, including direct WITH-FRAME users.
+(let ((context (lui:make-context)))
+  (assert (not (lui.protocols:backend-ready-p context)))
+  (lui:call-with-frame context 20 10
+    (lambda () (assert (not (lui.protocols:backend-ready-p context)))))
+  (assert (lui.protocols:backend-ready-p context))
+  (handler-case
+      (lui:call-with-frame context 20 10 (lambda () (error "Aborted frame")))
+    (simple-error () nil))
+  (assert (not (lui.protocols:backend-ready-p context))))
 (assert (not (fboundp 'lui:%paint-frame)))
 (asdf:load-system "lui/graphics")
 (load "examples/engine.lisp")

@@ -1,6 +1,6 @@
 (defpackage #:lui.backend
   (:use #:cl #:lui.protocols)
-  (:export
+  (:export #:web-canvas-renderer
    #:*cocoa-app* #:*cocoa-selectors* #:*cocoa-stacktrace-method*
    #:*cocoa-stacktrace-placeholder* #:*cocoa-stacktrace-reported-p*
    #:*ecl-owner* #:*ecl-roots* #:*pdf-output* #:*terminal-rect*
@@ -32,7 +32,7 @@
    #:native-measure-text #:open-clipboard #:open-display #:origin
    #:pointer-button #:pointer-enter #:pointer-leave #:pointer-motion
    #:preferred-buffer-scale #:property #:property-notify #:release-capture
-   #:render-pdf #:reset-clip #:run-x11 #:seat-capabilities #:selection-notify
+   #:render-pdf #:reset-clip #:seat-capabilities #:selection-notify
    #:state #:terminal-cell-edge #:terminal-cell-style
    #:terminal-cell-visible-p #:terminal-display-frame #:terminal-input
    #:terminal-input-events #:terminal-make-buffer #:terminal-make-input
@@ -65,12 +65,8 @@
    #:wayland-wl-window-viewport-width #:wayland-wl-window-width
    #:wayland-wl-window-x #:wayland-wl-window-xkb-context
    #:wayland-wl-window-y #:web-app #:web-app-canvas #:web-app-context
-   #:web-app-overlay #:web-app-overlay-cache #:web-app-overlay-geometry
-   #:web-app-overlay-order #:web-app-renderer #:web-app-stage
-   #:web-css-pixels #:web-dom-widget #:web-dom-widget-element
-   #:web-dom-widget-geometry #:web-dom-widget-hidden-p #:web-dom-widget-key
-   #:web-dom-widget-state #:web-dom-widget-style #:web-dom-widget-text
-   #:web-draw-frame #:web-make-dom-widget #:web-mount #:web-queue-event
+   #:web-app-overlay #:web-app-renderer #:web-app-stage
+   #:web-css-pixels #:web-draw-frame #:web-mount #:web-queue-event
    #:web-queue-page-scroll #:web-refresh #:web-unmount #:width
    #:win32-blur-backdrop #:win32-checked #:win32-clip-window
    #:win32-cursor-id #:win32-draw-polygons #:win32-key-input #:win32-key-name

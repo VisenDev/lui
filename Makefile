@@ -8,7 +8,6 @@ SBCL_FLAGS ?= --noinform --non-interactive
 RUNNER ?=
 RUN_ARGS ?=
 PYTHON ?= python3
-JSCL ?= $(HOME)/clone/jscl
 ECL ?= $(if $(wildcard build/deps/ecl-host/bin/ecl),$(CURDIR)/build/deps/ecl-host/bin/ecl,ecl)
 EMCC ?= emcc
 ECL_WASM ?= $(CURDIR)/build/deps/ecl-wasm
@@ -26,7 +25,7 @@ ASDF_OUTPUT_TRANSLATIONS ?= (:output-translations (t ("$(CURDIR)/build/cache/" :
 export ASDF_OUTPUT_TRANSLATIONS
 
 NATIVE_PLATFORMS := terminal x11 wayland win32 cocoa
-TEST_PLATFORMS := $(NATIVE_PLATFORMS) web web-ecl core native gl
+TEST_PLATFORMS := $(NATIVE_PLATFORMS) web-ecl core native gl
 SOURCES := $(wildcard modules/*/*.lisp examples/*.lisp examples/daw/*.lisp) lui.asd \
 	scripts/setup.lisp scripts/build.lisp
 SUFFIX := $(if $(filter win32,$(PLATFORM)),.exe,)
@@ -39,7 +38,7 @@ DOC_DATA := build/docs-data.lisp
 DOC_BIN := build/bin/docs-$(PLATFORM)$(SUFFIX)
 
 .PHONY: retained-demo manual-demo docs docs-html docs-pages test-docs test-terminal-parity help check-platform build demo pdf pdf-demo test test-platform \
-	test-backend-web test-backend-modules test-modules test-core test-native test-native-clipboard test-fonts test-macos test-executables web-build web-demo terminal-demo loc benchmark benchmark-platform benchmark-retained benchmark-wayland benchmark-wayland-uncapped
+	test-backend-web test-backend-modules test-modules test-core test-native test-native-clipboard test-fonts test-macos test-executables terminal-demo loc benchmark benchmark-platform benchmark-retained benchmark-wayland benchmark-wayland-uncapped
 help:
 	@echo 'make docs                 Build and open the native documentation browser'
 	@echo 'make docs-html            Build standalone build/docs.html with ECL/wasm'
@@ -58,21 +57,16 @@ help:
 	@echo 'make benchmark-wayland-uncapped  Measure continuous uncapped Wayland frames'
 	@echo 'make benchmark-retained   Compare immediate/retained core time and allocation'
 	@echo 'make loc                  Report source line counts with cloc'
-	@echo 'make web-demo             Build and serve the browser demo at /'
 	@echo 'make terminal-demo        Build and run the terminal demo'
-	@echo 'make web-build            Build the JSCL browser demo'
 	@echo 'make web-ecl-build        Compile the ECL / Emscripten browser demo'
 	@echo 'PLATFORM=terminal|x11|wayland|win32|cocoa|web|web-ecl (auto-detected by default)'
-	@echo 'Test-only platforms: core native gl. Options: SBCL, SBCL_FLAGS, JSCL, PYTHON'
+	@echo 'Test-only platforms: core native gl. Options: SBCL, SBCL_FLAGS, PYTHON'
 
 check-platform:
 	@case ' $(TEST_PLATFORMS) ' in *' $(PLATFORM) '*) ;; \
 	  *) echo 'Unknown PLATFORM=$(PLATFORM)' >&2; exit 2;; esac
 
-ifeq ($(PLATFORM),web)
-build: web-build
-demo: web-demo
-else ifeq ($(PLATFORM),web-ecl)
+ifeq ($(PLATFORM),web-ecl)
 build: web-ecl-build
 demo: web-ecl-demo
 else
@@ -178,10 +172,6 @@ $(DOC_DATA): scripts/docs-data.lisp scripts/setup.lisp $(DOC_SOURCES)
 	@mkdir -p build
 	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --load scripts/docs-data.lisp
 
-build/jscl.js: $(JSCL)/dist/jscl.js
-	@mkdir -p build
-	cp "$<" "$@"
-
 build/docs.html: $(DOC_DATA) $(DOC_SOURCES) scripts/start-docs-web.lisp \
 		scripts/build-web-ecl.sh scripts/build-web-ecl.lisp \
 		scripts/ecl-web-reader.lisp scripts/package-web-ecl.py \
@@ -200,23 +190,12 @@ test-macos:
 terminal-demo:
 	$(MAKE) --no-print-directory demo PLATFORM=terminal
 
-web-build: build/jscl.js
-	@mkdir -p build
-	node "$(JSCL)/dist/jscl-node.js" scripts/build-web.lisp
-	sed 's#../build/##g' examples/web.html > build/index.html
-
-test-backend-web: build/jscl.js
-	node "$(JSCL)/dist/jscl-node.js" scripts/build-backend-web.lisp
+test-backend-web:
+	ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" PYTHON="$(PYTHON)" \
+		bash scripts/build-web-ecl.sh backend
 	$(PYTHON) tests/backend-web.py
 
-web-demo: web-build
-	@echo 'Open http://localhost:$(PORT)/'
-	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory build
-
-.PHONY: web-ecl-toolchain web-ecl-build web-ecl-demo benchmark-web-parity
-benchmark-web-parity:
-	$(PYTHON) -u tests/benchmark-web-parity.py
-
+.PHONY: web-ecl-toolchain web-ecl-build web-ecl-demo
 web-ecl-toolchain:
 	bash scripts/build-ecl-toolchain.sh
 
@@ -270,15 +249,7 @@ test-terminal-parity:
 	$(PYTHON) -u tests/terminal-parity.py
 
 test-platform: check-platform
-ifeq ($(PLATFORM),web)
-	@echo '[JSCL core] RUN'
-	node "$(JSCL)/dist/jscl-node.js" tests/run.lisp
-	@echo '[JSCL core] PASS'
-	$(MAKE) --no-print-directory web-build
-	@echo '[browser] RUN'
-	$(PYTHON) -u tests/web.py
-	@echo '[browser] PASS'
-else ifeq ($(PLATFORM),web-ecl)
+ifeq ($(PLATFORM),web-ecl)
 	ECL_WEB_APP=tests/web-ecl-app.lisp $(MAKE) --no-print-directory web-ecl-build
 	$(PYTHON) -u tests/web-ecl.py
 	$(PYTHON) -u tests/web-ecl-startup.py
@@ -344,12 +315,9 @@ benchmark-retained:
 		tee "build/logs/benchmark-retained-$$(date +%Y%m%d-%H%M%S)-$$$$.log"
 
 benchmark-platform: check-platform
-ifeq ($(PLATFORM),web)
-	$(MAKE) --no-print-directory web-build
+ifeq ($(PLATFORM),web-ecl)
+	$(MAKE) --no-print-directory web-ecl-build
 	$(PYTHON) -u tests/benchmark-web.py
-else ifeq ($(PLATFORM),web-ecl)
-	$(MAKE) --no-print-directory web-build web-ecl-build
-	$(PYTHON) -u tests/benchmark-web-parity.py
 else
 	$(SBCL) $(SBCL_FLAGS) --load scripts/benchmark.lisp
 endif

@@ -94,12 +94,8 @@
                                     :for angle := (* (+ base (* i 11.25f0))
                                                      (/ pi 180))
                                     :collect
-                                    (cons (+ cx (* r #-jscl (cos angle)
-                                                   #+jscl (#j:Math:cos
-                                                           angle)))
-                                          (+ cy (* r #-jscl (sin angle)
-                                                   #+jscl (#j:Math:sin
-                                                           angle)))))))))
+                                    (cons (+ cx (* r (cos angle)))
+                                          (+ cy (* r (sin angle)))))))))
 
 (fn (%trapezoids (values)) ((contours contours) (emit function))
   "Convert contours into nonzero-winding trapezoids for native triangle APIs."

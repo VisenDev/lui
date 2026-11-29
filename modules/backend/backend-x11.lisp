@@ -690,8 +690,8 @@
   (close-display display)
   (values))
 
-(fn (run-x11 backend) ((draw function) &key title width height (interactive
-                                                                t))
+(defmethod backend-run ((name (eql :x11)) draw
+                        &key title width height (interactive t))
   "Run DRAW in an Xlib window using the shared OpenGL renderer via GLX."
   (let* ((display (open-display (cffi:null-pointer)))
          (w (or width 720))
@@ -747,6 +747,4 @@
       ;; Release the window, GL context, font, and display on every exit path.
       (x11-close-x11-window window display glx gl-gpu font))))
 
-(defmethod backend-run ((name (eql :x11)) draw &key title width height (interactive t))
-  (run-x11 draw :title title :width width :height height :interactive interactive))
 (pushnew :x11 *backend-names*)

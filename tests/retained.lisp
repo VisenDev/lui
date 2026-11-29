@@ -646,8 +646,7 @@
         (parent (lui.retained:make-column)))
     (frame (%lui.tests.support:make-test-context)
            (cl:vector child
-                               #-jscl (copy-structure child)
-                               #+jscl (lui.retained:make-label "same")))
+                               (copy-structure child)))
     (assert (invalid-p (cl:vector child child)))
     (assert (invalid-p (cl:vector
                         (lui.retained:make-button "A" :id :same)
@@ -657,8 +656,6 @@
     (setf (luir:column-children parent) parent)
     (assert (invalid-p parent)))
   (assert (invalid-p (lui.retained:make-button nil)))
-  ;; JSCL deliberately omits generated DEFSTRUCT constructor slot checks.
-  #-jscl
   (assert (handler-case
               (progn (funcall (symbol-function 'lui:units) "bad") nil)
             (type-error () t)))
@@ -720,10 +717,8 @@
                                               :id (retained-id :edit context)
                                               :value "changed")))
            (assert (equal (reverse result) '(:new "changed"))))
-      #-jscl (fmakunbound callback)
-      #-jscl (fmakunbound change)
-      #+jscl (setf (symbol-function callback) #'identity
-                   (symbol-function change) #'identity))))
+      (fmakunbound callback)
+      (fmakunbound change))))
 
 (defun test-discarded-callbacks ()
   (let* ((context (%lui.tests.support:make-test-context))

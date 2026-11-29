@@ -22,15 +22,13 @@ may show only their generic tab-close prompt after user interaction; explicit
 REQUEST-CLOSE closes the mounted app. UNMOUNT remains unconditional cleanup.
 Double-click selects words; triple-click selects newline-delimited paragraphs.
 INTERACTIVE NIL renders one frame (useful for tests and terminal snapshots)."
-  (assert (< 0 min-fps))
-  (assert (or (null max-fps) (<= min-fps max-fps)))
+  (backend-check-rates min-fps max-fps)
   (let ((*backend-options*
           (list :min-fps min-fps :max-fps max-fps :on-close on-close))
         (*backend-kind* :immediate)
         (*context-menu-p* context-menu-p))
     (backend-open draw :backend backend :title title
                              :width width :height height :interactive interactive)))
-
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defparameter *widget-option-groups*

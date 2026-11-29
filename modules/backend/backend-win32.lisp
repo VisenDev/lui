@@ -803,8 +803,8 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
     (win32-checked (startup out input (cffi:null-pointer)))
     (cffi:mem-ref out :uintptr)))
 
-(fn (run-win32 backend)
-    ((draw function) &key (title "LUI") width height (interactive t))
+(defmethod backend-run ((name (eql :win32)) draw
+                        &key title width height (interactive t))
   "Open a Win32 window and run the shared DRAW callback; INTERACTIVE NIL renders a single frame."
   (let ((window (win32-make-win-window))
         (font nil)
@@ -860,6 +860,4 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
         (when registered (unregister-class name instance))
         (when token (shutdown token))))))
 
-(defmethod backend-run ((name (eql :win32)) draw &key title width height (interactive t))
-  (run-win32 draw :title title :width width :height height :interactive interactive))
 (pushnew :win32 *backend-names*)

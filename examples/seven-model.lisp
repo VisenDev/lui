@@ -16,8 +16,7 @@
            #:cell-display #:cell-index #:cell-address #:parse-formula))
 (in-package #:%lui.seven.model)
 
-;; JSCL's source reader does not recognize the named Return character.
-(defparameter *whitespace* (mapcar #'code-char '(9 10 13 32)))
+(defparameter *whitespace* '(#\Tab #\Newline #\Return #\Space))
 
 (defun whitespace-p (char)
   (not (null (find char *whitespace*))))

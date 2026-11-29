@@ -14,11 +14,15 @@
   (or (uiop:getenv "ECL_TARGET_INFO")
       (error "Set ECL_TARGET_INFO to the wasm ECL target-info.lsp file.")))
 (defparameter *docs-p* (equal (uiop:getenv "ECL_WEB_KIND") "docs"))
+(defparameter *raw-p* (equal (uiop:getenv "ECL_WEB_KIND") "backend"))
 (defparameter *output*
-  (if *docs-p* #p"build/docs-ecl/" #p"build/web-ecl/"))
+  (cond (*docs-p* #p"build/docs-ecl/")
+        (*raw-p* #p"build/backend-web-ecl/")
+        (t #p"build/web-ecl/")))
 (defparameter *entry*
-  (if *docs-p* "scripts/start-docs-web.lisp"
-      (or (uiop:getenv "ECL_WEB_APP") "scripts/start-demo.lisp")))
+  (cond (*docs-p* "scripts/start-docs-web.lisp")
+        (*raw-p* "tests/backend-web-app.lisp")
+        (t (or (uiop:getenv "ECL_WEB_APP") "scripts/start-demo.lisp"))))
 (defparameter *sources*
   '("modules/protocols/package.lisp"
     "modules/protocols/01-fn.lisp"
@@ -65,6 +69,14 @@
               (when *docs-p*
                 '("examples/docs.lisp" "build/docs-data.lisp"))))
 
+(when *raw-p*
+  (setf *sources*
+        (remove-if-not
+         (lambda (source)
+           (or (search "modules/protocols/" source)
+               (search "modules/backend/" source)))
+         *sources*)))
+
 (ensure-directories-exist *output*)
 (pushnew :lui-ecl-web *features*)
 (defparameter *target-info* (c::read-target-info *target*))
@@ -96,7 +108,8 @@
   (if (member source '("modules/backend/backend-common.lisp"
                       "modules/backend/backend-common-web.lisp"
                       "modules/immediate/web-input.lisp"
-    "modules/immediate/web-ui.lisp") :test #'equal)
+    "modules/immediate/web-ui.lisp"
+                      "tests/backend-web-app.lisp") :test #'equal)
       (let ((output (merge-pathnames (file-namestring source) *output*)))
         (with-open-file (in source)
           (with-open-file (out output :direction :output

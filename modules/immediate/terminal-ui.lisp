@@ -1,6 +1,5 @@
 (in-package #:lui)
 
-
 (fn (paint-panel boolean) ((cells array) (borders array) style
                            (node element) (widget widget))
   "Paint a terminal panel's background and toolkit border characters."

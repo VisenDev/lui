@@ -663,8 +663,7 @@
     (listen-input-session session)
     (values (lambda () (dispose-input-session session)))))
 
-
-(fn (update-accessibility t) (canvas (context context))
+(defmethod backend-accessibility ((context context) canvas)
   "Describe the focused canvas control through the shared browser input sink."
   (let* ((host (lui.backend:ecl-oget canvas "parentNode"))
          (sink ((lui.backend:ecl-oget host "querySelector") #j"textarea"))

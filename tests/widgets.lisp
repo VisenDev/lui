@@ -485,8 +485,8 @@
         (assert (<= 0 (widget-value widget) 7))
         (assert (= 1 (length (widget-terminal-text widget))))
         (assert (< 0 (- (context-next-frame context)
-                        #+jscl sample
-                        #-jscl (coerce sample 'double-float)) 0.11d0)))
+
+                        (coerce sample 'double-float)) 0.11d0)))
 
       ;; Pausing or removing the spinner must stop animation deadlines.
       (draw t t)
@@ -1123,13 +1123,13 @@
         (request-frame 1)
         (request-frame 2)
         (assert (< (abs (- (- (context-next-frame context)
-                              #+jscl now
-                              #-jscl (coerce now 'double-float)) 1))
+
+                              (coerce now 'double-float)) 1))
                    0.000001d0))
         (request-frame 0.25)
         (assert (< (abs (- (- (context-next-frame context)
-                              #+jscl now
-                              #-jscl (coerce now 'double-float)) 0.25d0))
+
+                              (coerce now 'double-float)) 0.25d0))
                    0.000001d0))
         (assert (= now (frame-time)))))
     (with-frame (context 20 5)

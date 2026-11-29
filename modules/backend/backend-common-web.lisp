@@ -1,17 +1,12 @@
 (in-package #:lui.backend)
 
-(defstruct (web-dom-widget (:constructor web-make-dom-widget) (:copier web-copy-dom-widget)) key element text style state geometry hidden-p)
-
 (defstruct (web-app (:constructor web-make-web-app) (:copier web-copy-web-app))
-  #+lui-ecl-web (ffi-owner nil :type list)
+  (ffi-owner nil :type list)
   host stage overlay canvas graphics renderer context callback cleanup
   observer resize before-unload
   scrollport (scroll-listener nil :type (or null function)) (viewport-offset
                                                              0)
   (scroll-delta 0) (velocity 0) (scroll-time 0)
-  (overlay-order (make-array 0 :element-type 'web-dom-widget)
-                 :type (vector web-dom-widget))
-  overlay-geometry overlay-cache
   animation-frame deadline-timer events pending-p (alive-p t))
 
 (fn (web-page-scrollport t) (host)
@@ -189,7 +184,6 @@
       :tile tile :ink ((ecl-oget tile "getContext") #j"2d")
       :sample sample :blur ((ecl-oget sample "getContext") #j"2d"))))
 
-
 (fn (web-queue-event t) ((app web-app) (event event))
   "Queue an application input event and request a redraw."
   (when (web-app-alive-p app)
@@ -259,7 +253,7 @@
   (let* ((context (web-app-context app))
          (canvas (web-app-canvas app))
          (stage (web-app-stage app))
-         (page-height (or (backend-page-height context) (backend-height context)))
+         (page-height (backend-height context))
          (requested (backend-take-page-scroll context)))
     (when requested (setf delta (- requested origin)))
     (let ((offset (max 0 (min (- page-height height) (+ origin delta)))))
@@ -287,8 +281,7 @@
          (events (nreverse (shiftf (web-app-events app) nil))))
     ;; Solve the frame against the current viewport and pending scroll input.
     (web-resize-canvas-bitmap canvas width height scale)
-    (backend-page-viewport context (not (null port)) (max 0 (min (- (or (backend-page-height context)
-                                      (backend-height context)) height)
+    (backend-page-viewport context (not (null port)) (max 0 (min (- (backend-height context) height)
                                (+ origin delta))))
     (backend-update context width height (web-app-callback app) :events events)
     (when (backend-close-p context)
@@ -321,10 +314,8 @@
 
 (fn (web-refresh t) ((app web-app))
   "Request one redraw of a mounted application, coalescing pending requests."
-  #+lui-ecl-web
   (let ((*ecl-owner* (web-app-ffi-owner app)))
-    (web-schedule-refresh app))
-  #-lui-ecl-web (web-schedule-refresh app))
+    (web-schedule-refresh app)))
 
 (fn (web-schedule-refresh t) ((app web-app))
   "Arrange an animation callback while honoring the application's frame pacing."
@@ -420,7 +411,7 @@
   "Mount a Canvas 2D app in HOST. SCROLL-MODE is :PAGE for content expansion or
 :VIEWPORT for a fixed embedded view; the default is :PAGE on coarse pointers."
   (assert (< 0 min-fps)) (assert (or (null max-fps) (<= min-fps max-fps)))
-  (let* (#+lui-ecl-web (*ecl-owner* (list :web-app))
+  (let* ((*ecl-owner* (list :web-app))
                        (page-scroll-p (eq scroll-mode :page))
                        (port (and page-scroll-p (web-page-scrollport host)))
                        (stage (#j:document:createElement #j"div"))
@@ -431,8 +422,8 @@
                        (context
                         (backend-create kind renderer :min-fps min-fps :max-fps max-fps :on-close on-close))
                        (app (web-make-web-app
-                             #+lui-ecl-web :ffi-owner
-                             #+lui-ecl-web *ecl-owner*
+                             :ffi-owner
+                             *ecl-owner*
                              :host host :stage stage :overlay labels
                              :canvas canvas :graphics g :renderer renderer
                              :context context :callback callback :scrollport
@@ -472,10 +463,8 @@
 
 (fn (web-unmount t) ((app web-app))
   "Cancel scheduled work and release the mounted canvas and input listeners."
-  #+lui-ecl-web
   (let ((*ecl-owner* (web-app-ffi-owner app)))
-    (web-dispose-app app))
-  #-lui-ecl-web (web-dispose-app app))
+    (web-dispose-app app)))
 
 (fn (web-dispose-app t) ((app web-app))
   "Release APP's listeners, timers, rendering resources, and mounted DOM elements."
@@ -494,22 +483,17 @@
        #j"scroll" (web-app-scroll-listener app)))
     (funcall (web-app-cleanup app))
     (font-close (renderer-font (web-app-renderer app)))
-    (setf (web-app-overlay-order app)
-          (make-array 0 :element-type 'web-dom-widget)
-          (web-app-overlay-cache app) nil
-          (web-app-overlay-geometry app) nil)
+
     ((ecl-oget (web-app-stage app) "remove"))
-    #+lui-ecl-web
-    (progn
-      (setf (ecl-oget (web-app-canvas app) "luiApp") #j:null)
-      (ecl-release-owner (web-app-ffi-owner app)))))
+    (setf (ecl-oget (web-app-canvas app) "luiApp") #j:null)
+    (ecl-release-owner (web-app-ffi-owner app))))
 
 (fn (web-css-size t) (value fallback)
   "Convert a numeric CSS size to pixels, preserving strings and using FALLBACK for NIL."
   (if value ((ecl-oget (#j:String value) "concat") #j"px") fallback))
 
-(fn (run-web web-app) ((draw function) &key title width height (interactive
-                                                                t))
+(defmethod backend-run ((name (eql :web-ecl)) draw
+                        &key title width height (interactive t))
   "Create a browser host and mount DRAW with the requested title and dimensions."
   (declare (ignore interactive))
   (setf (ecl-oget #j:document "title") (ecl-jsstring title))
@@ -524,9 +508,7 @@
     (#j:document:body:appendChild host)
     (web-mount host draw :scroll-mode scroll-mode)))
 
-(defmethod backend-run ((name (eql #+lui-ecl-web :web-ecl #-lui-ecl-web :web)) draw &key title width height (interactive t))
-  (run-web draw :title title :width width :height height :interactive interactive))
-(pushnew #+lui-ecl-web :web-ecl #-lui-ecl-web :web *backend-names*)
+(pushnew :web-ecl *backend-names*)
 
 (fn (web-css-pixels t) ((n real))
   "Convert a numeric dimension to a JavaScript CSS pixel string."

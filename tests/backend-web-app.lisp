@@ -14,10 +14,10 @@
                          (lui.protocols:box-make :width 80 :height 40)
                          0 "#ff0000" 1)
      (loop :for event :across (lui.protocols:backend-input-events session)
-           :do (setf (jscl/ffi:oget #j:window "rawLastEvent")
-                     (jscl/ffi:jsstring
+           :do (setf (lui.backend:ecl-oget #j:window "rawLastEvent")
+                     (lui.backend:ecl-jsstring
                       (symbol-name (lui.protocols:event-kind event)))
-                    (jscl/ffi:oget #j:window "rawModifiers")
+                    (lui.backend:ecl-oget #j:window "rawModifiers")
                     (lui.protocols:event-modifiers event)))
-     (setf (jscl/ffi:oget #j:window "rawReady") #j:true)))
- :backend :web :width 160 :height 100)
+     (setf (lui.backend:ecl-oget #j:window "rawReady") #j:true)))
+ :backend :web-ecl :width 160 :height 100)

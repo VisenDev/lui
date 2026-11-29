@@ -61,7 +61,6 @@
                             out))))))
       (cffi:foreign-free pixels))))
 
-
 (defun pixel-color (x y)
   (cffi:with-foreign-object (pixel :uint8 4)
     (cffi:foreign-funcall "glReadPixels"

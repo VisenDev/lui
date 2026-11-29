@@ -23,28 +23,39 @@
   (:documentation "Create raw or UI backend state for RENDERER and window OPTIONS."))
 (defmethod backend-create ((kind (eql :raw)) renderer &rest options)
   (apply #'backend-make :renderer renderer :allow-other-keys t options))
+(fn (backend-check-rates (values))
+    ((minimum real) (maximum (or null real)))
+  "Validate pacing limits at application and direct backend entry points."
+  (unless (and (plusp minimum) (or (null maximum) (<= minimum maximum)))
+    (error 'configuration-error :operation :backend-check-rates
+           :setting :frame-rate :value (list minimum maximum)
+           :format-control "Frame rates must satisfy 0 < MIN-FPS <= MAX-FPS."))
+  (values))
+
 (defmethod backend-create :around (kind renderer &rest options)
-  (let* ((options (append options *backend-options*))
-         (minimum (getf options :min-fps 1))
-         (maximum (getf options :max-fps 240)))
-    (unless (and (plusp minimum) (or (null maximum) (<= minimum maximum)))
-      (error 'configuration-error
-             :operation :backend-create :setting :frame-rate :value options
-             :format-control "Frame rates must satisfy 0 < MIN-FPS <= MAX-FPS."))
+  (let ((options (append options *backend-options*)))
+    (backend-check-rates (getf options :min-fps 1) (getf options :max-fps 240))
     (apply #'call-next-method kind renderer options)))
 
 (defgeneric backend-update (backend width height draw &key events)
   (:documentation "Deliver surface dimensions and input before preparing the drawing surface."))
-(defmethod backend-update :before ((backend backend) width height draw &key events)
-  (setf (backend-ready-p backend) t
+(fn (backend-begin-frame (values)) ((backend backend))
+  "Invalidate incomplete drawing and reset the shared clock and deadline."
+  (setf (backend-ready-p backend) nil
         (backend-next-frame backend) nil
-        (backend-callback backend) draw
-        (backend-input-events backend) (map '(vector event) #'identity events)
         (backend-time backend)
-        (/ (get-internal-real-time) internal-time-units-per-second)))
+        (/ (get-internal-real-time) internal-time-units-per-second))
+  (values))
+
+(defmethod backend-update :before ((backend backend) width height draw &key events)
+  (setf (backend-callback backend) draw
+        (backend-input-events backend) (map '(vector event) #'identity events)))
 (defmethod backend-update ((backend backend) width height draw &key events)
   (declare (ignore draw events))
-  (setf (backend-width backend) width (backend-height backend) height))
+  (backend-begin-frame backend)
+  (setf (backend-width backend) width
+        (backend-height backend) height
+        (backend-ready-p backend) t))
 
 (defgeneric backend-draw (backend renderer &rest arguments)
   (:documentation "Draw after the host prepares its surface; presentation remains host-owned."))
@@ -99,20 +110,10 @@
       (or (null (backend-on-close backend))
           (not (null (funcall (backend-on-close backend))))))))
 
-(defgeneric backend-root (backend)
-  (:documentation "Backend capability: root."))
-(defmethod backend-root ((backend backend))
-  nil)
-
 (defgeneric backend-posted-events (backend)
   (:documentation "Backend capability: posted events."))
 (defmethod backend-posted-events ((backend backend))
   nil)
-
-(defgeneric backend-page-height (backend)
-  (:documentation "Backend capability: page height."))
-(defmethod backend-page-height ((backend backend))
-  (backend-height backend))
 
 (defgeneric backend-take-page-scroll (backend)
   (:documentation "Backend capability: take page scroll."))

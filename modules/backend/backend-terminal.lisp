@@ -33,7 +33,6 @@
     (uncursed:make-style :fg (color foreground) :bg (color background)
                          :boldp bold :underlinep underline)))
 
-
 (fn (terminal-cell-edge integer) ((position real))
   "Snap every box and clip edge to the same nearest terminal-cell boundary."
   (floor (+ position 0.5f0)))
@@ -62,7 +61,6 @@
                     (lambda (condition) (declare (ignore condition))
                       (invoke-restart 'uncursed:overwrite-char))))
       (uncursed:put character (1+ row) (1+ column) *terminal-rect* style cells))))
-
 
 (fn (terminal-line (or null string (eql :quit))) ((context backend) buffer)
   "Read a fallback terminal command, update focus, and return text or a quit request."
@@ -132,7 +130,6 @@
   (let ((size (uncursed:terminal-dimensions)))
     (values (max 1 (cdr size)) (max 1 (car size)))))
 
-
 (fn (terminal-editing-input-p boolean) ((terminal-input terminal-input) (context backend))
   "Test whether the current input target is a text editor."
   (backend-text-input-p (backend-pending-input context (terminal-input-events terminal-input))))
@@ -141,7 +138,6 @@
   "Queue a semantic keyboard event in the terminal input state."
   (push (event-make :kind :key :key key) (terminal-input-events terminal-input))
   (values))
-
 
 (fn (terminal-mouse-event (values))
     ((terminal-input terminal-input) (data uncursed:mouse-data) &optional context)
@@ -337,7 +333,6 @@
                     ((> (+ column size) start) (write-char #\Space stream)))
           (incf column size))))
 
-
 (defclass terminal-screen (uncursed:tui)
   ((context :accessor screen-context) (cursor :initform nil :accessor
                                               terminal-screen-cursor))
@@ -380,8 +375,8 @@
        (return))))
   (values))
 
-(fn (%run-terminal backend)
-    ((draw function) &key title width height (interactive t))
+(defmethod backend-run ((name (eql :terminal)) draw
+                        &key title width height (interactive t))
   "Run an interactive uncursed backend with terminal restoration on every exit."
 
   ;; Redirected streams and dumb terminals use the line-input fallback.
@@ -437,8 +432,6 @@
                                              #+unix
                                              uncursed-sys:+stdin+)))))))
 
-(defmethod backend-run ((name (eql :terminal)) draw &key title width height (interactive t))
-  (%run-terminal draw :title title :width width :height height :interactive interactive))
 (pushnew :terminal *backend-names*)
 
 (fn (terminal-buffer-string string) ((cells array))

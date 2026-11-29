@@ -105,7 +105,7 @@ the change and report material limitations instead of claiming untested support.
   out of backend dispatch; backdrop effects are shared rendering capabilities.
 - ECL Lisp interop belongs in `backend-ecl-emscripten.lisp`; C/JavaScript
   build support belongs in `scripts/ecl-web.c` and `scripts/ecl-web.js`.
-  Update ASDF, both browser build manifests, and the portable test runner
+  Update ASDF, the ECL browser build manifest, and the portable test runner
   when moving code.
 
 ## Architecture and contracts
@@ -251,7 +251,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | Browser build / serve | `make web-ecl-build` / `make web-ecl-demo`; `PORT` defaults to 8000 |
 | ECL browser | `make web-ecl-build` / `make web-ecl-demo`; see ECL/WebAssembly setup below for the matching host and wasm toolchain |
 | Backend isolation | `make test-modules test-backend-modules test-backend-web` |
-| Browser tests | `make test PLATFORM=web` or, after building, `python3 tests/web.py`; requires Playwright and Chromium |
+| Browser tests | `make test PLATFORM=web-ecl` or, after building, `python3 tests/web-ecl.py`; requires Playwright and Chromium |
 | Docs | `make docs-pages`; `make test-docs` checks extraction, examples, and offline browser behavior |
 | Manual-only demo | `make manual-demo` (or `PLATFORM=x11`, `terminal`, etc.); all widgets use explicit positions outside normal flow; heights fit measured content |
 | Native executable | `make demo PLATFORM=x11` (or another backend); `RUN_ARGS=--smoke-test` renders one frame and exits |
@@ -328,13 +328,11 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
 - `make benchmark PLATFORM=...` writes timestamped logs under `build/logs/`.
   Native/core use `BENCH_CASE` (e.g. `garnet/seven/cells`); web uses
   `BENCH_TOOLKITS` and `BENCH_PAGES`. `BENCH_WIDTH`, `BENCH_HEIGHT`, `BENCH_FRAMES`,
-  and `WARMUP` make workloads reproducible. The web default has 60 cases across
-  five toolkits; 1200 measured and 240 warmup frames give 20 samples per case.
+  and `WARMUP` make workloads reproducible. Web frame and warmup counts apply
+  separately to every selected toolkit/page.
 - Web timings measure active redraw work plus a browser layout flush, excluding
-  GPU rasterization; idle animation ticks are not rendering FPS. Use
-  `7GUIs/Cells-scroll` to verify actual wheel movement. `BENCH_DETAIL=1` adds
-  phase timings, `BENCH_OUTPUT=path.json` saves results. Frame/layout/measurement
-  timings are nested and overlap; do not sum them as independent costs.
+  GPU rasterization; idle animation ticks are not rendering FPS.
+  `BENCH_OUTPUT=path.json` saves results; `PROFILE=1` captures CPU profiles.
 - Native window results include event processing, presentation, and pacing.
   Offscreen GL uses `glFinish`; core uses deterministic metrics; terminal uses
   snapshot output. Do not compare these as equivalent display FPS. The gallery's
@@ -647,7 +645,7 @@ Supported families are
 defaults to 612×792, and renders one display-free frame. Use `render-pdf` directly
 or bind `*pdf-output*` (default `lui.pdf`) and run with `:backend :pdf`.
 
-Legacy JSCL launchers are unsupported by the generic protocols. Use the
+Legacy JSCL launchers have been removed. Use the
 ECL browser targets below.
 Windows testing can prefix launches with `RUNNER=wine` and an existing Windows
 SBCL command/core in `SBCL`; configure WINEPREFIX and ASDF dependencies first.
@@ -699,16 +697,10 @@ without JavaScript generation or Lisp text parsing. Set
   100×40 cells. The native/core 240-frame/30-warmup default spans 65 cases; require
   at least one measured frame per selected case and nonnegative warmup. Per-case results include
   mean, median, p95, maximum, and FPS.
-- The historical `make benchmark-web-parity` compares existing JSCL/ECL builds with matching
-  viewports and steady redraws. BENCH_FRAMES/WARMUP are per case for this target,
-  unlike the general benchmark. `PROFILE=1` saves ECL CPU profiles under
-  `build/profiles/`. `make benchmark PLATFORM=web-ecl` builds both first.
-  These are steady redraw measurements, not input-latency or scroll benchmarks.
-- `python3 tests/profile-docs.py --output build/profiles/docs` profiles mobile
-  docs scrolling with the debugger open/closed at normal speed and 6× CPU
-  slowdown. `--bundle` selects saved HTML. Match viewport, wheels, warmup, and
-  slowdown, and compare work per wheel if redraw counts differ. CPU throttling
-  does not reproduce phone GPU/memory behavior.
+- `make benchmark PLATFORM=web-ecl` builds the ECL gallery and measures steady
+  redraws with matching viewports. BENCH_FRAMES/WARMUP are per case.
+  `PROFILE=1` saves CPU profiles under `build/profiles/`. These measurements
+  exclude GPU rasterization and do not measure input latency or scrolling.
 - Measurement/caption reuse is limited to matching previous-frame inputs.
   Geometry callbacks still execute; custom context measurement callbacks are
   not cached. Text, font, width, and resolved geometry changes invalidate reuse.

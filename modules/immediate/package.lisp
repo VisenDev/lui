@@ -2,14 +2,13 @@
   (:use #:cl #:lui.protocols)
   (:export
    #:%*default-backend-function* #:%*toolkit* #:%*toolkit-definition*
-   #:%copy-selection #:%make-render-context #:%make-text-selection
+   #:%copy-selection #:%make-text-selection
    #:%measure-widget #:%paint-frame #:%paint-text-field #:%selectable-nodes
    #:%selection-area #:%trapezoids #:%typed-vector #:*backend* #:*context*
    #:*garnet-defaults* #:*glass-defaults* #:*key-scope* #:*macos-defaults*
    #:*motif-defaults* #:*parent* #:*qt-defaults* #:*toolkits* #:*unit*
    #:*widget-option-groups* #:+palette-dark+ #:+palette-default+
-   #:+palette-forest+ #:+palette-light+ #:+palette-ocean+ #:accept-close-p
-   #:activated-ids #:activated-p #:activation-focused-p #:advance-scroll
+   #:+palette-forest+ #:+palette-light+ #:+palette-ocean+ #:activated-ids #:activated-p #:activation-focused-p #:advance-scroll
    #:append-child #:available-palettes #:backend-error #:backend-names
    #:begin-frame #:box #:box-bottom #:box-height #:box-make #:box-right
    #:box-width #:box-x #:box-y #:button #:calendar-start #:call-with-frame
@@ -49,7 +48,7 @@
    #:events-for #:extend-text-selection #:fit #:fixed #:floating-expander
    #:focus-visible-p #:focus-widget #:focused-p #:focused-widget #:font-error
    #:frame-height #:frame-rate-label #:frame-rate-limit #:frame-state-error
-   #:frame-statistics-count #:frame-time #:frame-wait #:frame-width
+   #:frame-statistics-count #:frame-time #:frame-width
    #:garnet-button #:garnet-checkbox #:garnet-label #:garnet-panel
    #:garnet-slider #:garnet-tab #:garnet-text-field #:gauge #:geometry
    #:geometry-bottom #:geometry-center-x #:geometry-center-y #:geometry-left
@@ -92,7 +91,7 @@
    #:text-selection-anchor #:text-selection-dragging-p #:text-selection-focus
    #:toolkit #:toolkit-defaults #:toolkit-geometry #:toolkit-native-labels-p
    #:toolkit-paint #:toolkit-palette #:toolkit-revision #:tree #:units
-   #:units-count #:units-p #:update-accessibility #:viewport-height
+   #:units-count #:units-p #:viewport-height
    #:visible-span #:vr #:walk-elements #:wheel-scroll #:widget
    #:widget-accent #:widget-accessible-name #:widget-background
    #:widget-color #:widget-disabled-p #:widget-display-value #:widget-font

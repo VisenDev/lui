@@ -256,8 +256,7 @@
              (handler-case
                  (when (and *cocoa-app* (cocoa-app-view *cocoa-app*)
                             (cocoa-same-object-p view (cocoa-app-view *cocoa-app*))
-                            (or (backend-ready-p (cocoa-app-context *cocoa-app*))
-                                (backend-root (cocoa-app-context *cocoa-app*))))
+                            (backend-ready-p (cocoa-app-context *cocoa-app*)))
                    (let ((graphics (cocoa-objc-class "NSGraphicsContext")))
                      (cocoa-message sb-alien:void graphics "saveGraphicsState")
                      (unwind-protect
@@ -911,7 +910,8 @@
           ;; Release every owned native resource on both normal and error exits.
           (cocoa-close-cocoa-window pool format gl gpu font)))))
 
-(fn (run-cocoa backend) ((draw function) &rest options)
+(defmethod backend-run ((name (eql :cocoa)) draw
+                        &key title width height (interactive t))
   "Run DRAW in an AppKit window on the SBCL main thread. OPTIONS are the lui:RUN window keywords."
   (unless (member :darwin *features*)
     (error 'backend-error
@@ -928,9 +928,8 @@
        "/System/Library/Frameworks/AppKit.framework/AppKit")
     (let ((*cocoa-selectors* (make-hash-table :test 'equal)))
       (cocoa-call-with-stacktrace-guard
-       (lambda () (apply #'cocoa-run-cocoa-window draw options))))))
+       (lambda () (cocoa-run-cocoa-window draw :title title :width width
+                                      :height height :interactive interactive))))))
 
 #+darwin
-(defmethod backend-run ((name (eql :cocoa)) draw &key title width height (interactive t))
-  (run-cocoa draw :title title :width width :height height :interactive interactive))
 (pushnew :cocoa *backend-names*)

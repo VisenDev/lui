@@ -42,7 +42,6 @@
                 :collect (format nil "Item ~2,'0D — selectable row" i))
           'vector))
 
-
 (defun filtered-items (g)
   (unless (equal (gallery-filter g) (gallery-last-filter g))
     (setf (gallery-last-filter g) (copy-seq (gallery-filter g))

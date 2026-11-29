@@ -13,9 +13,8 @@
   (wrapped (make-hash-table :test 'equal) :type hash-table))
 
 ;;; Browser fonts measure text through Canvas.
-#+(or jscl lui-ecl-web)
+#+lui-ecl-web
 (progn
-
 
   (defmethod font-open (&optional path (size 16))
     "Create a browser font at SIZE; PATH is accepted for API compatibility."
@@ -105,9 +104,8 @@
                    (native-uncached-wrap-text font text width)))))))
 
 ;;; Native fonts measure and outline text through zpb-ttf.
-#-(or jscl lui-ecl-web)
+#-lui-ecl-web
 (progn
-
 
   (fn (native-font-search-directories list) ()
     "Combine explicit directories with runtime Linux system and user roots."
@@ -122,7 +120,6 @@
              (or (uiop:getenvp "XDG_DATA_HOME")
                  (merge-pathnames ".local/share/" (user-homedir-pathname)))))
            (merge-pathnames ".fonts/" (user-homedir-pathname))
-           ;; JSCL reads excluded forms but does not support #P literals.
            (pathname "/usr/local/share/fonts/")
            (pathname "/usr/share/fonts/")
            (pathname "/usr/share/Fonts/"))))
@@ -326,11 +323,11 @@ Copy the returned contours before modifying them."
         ;; else
         (or (aref (native-font-faces owner) index)
             (let ((face
-                   #+(or jscl lui-ecl-web)
+                   #+lui-ecl-web
                    (native-make-native-font :loader (native-font-loader owner)
                               :size (font-size owner)
                               :family family :weight weight)
-                   #-(or jscl lui-ecl-web)
+                   #-lui-ecl-web
                    (font-open (native-resolve-face family weight)
                               (font-size owner))))
               (setf (native-font-owner face) owner

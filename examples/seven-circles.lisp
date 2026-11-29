@@ -11,7 +11,6 @@
   (focus-visible-p nil :type boolean)
   (restore-focus-p nil :type boolean))
 
-
 (defun modal-p (state)
   (not (null (%lui.seven.model:circles-editing (state-model state)))))
 

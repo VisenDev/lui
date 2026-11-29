@@ -80,7 +80,6 @@
                     :cell-background "#f5faf1" :cell-foreground "#243b28"))
   "Built-in immutable palette for WITH-PALETTE.")
 
-
 (defparameter *named-palettes*
   (list (cons :default +palette-default+)
         (cons :light +palette-light+)

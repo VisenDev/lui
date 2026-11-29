@@ -332,7 +332,6 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
               (setf cursor (widget-cursor widget)))))))
     cursor))
 
-
 (fn (line-start integer) ((text string) (cursor integer))
   "Return the start index of the line containing POSITION in TEXT."
   (let ((newline (position #\Newline text :end cursor :from-end t)))
@@ -597,7 +596,6 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
 
     ;; Report changes against the original model value, not display state.
     (values value (not (equal original value)))))
-
 
 (defstruct scrollbar-state
   node

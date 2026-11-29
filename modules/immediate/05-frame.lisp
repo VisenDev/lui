@@ -94,10 +94,6 @@ the current input event, or next frame when posted outside input routing."
   (backend-request-close *context*)
   (values))
 
-(fn (accept-close-p boolean) ((context context) &optional ((requested boolean) nil))
-  "Consult the shared backend close policy with the UI context active."
-  (backend-close-p context requested))
-
 (defmethod backend-close-p :around ((context context) &optional requested)
   (declare (ignore requested))
   (let ((*context* context)) (call-next-method)))
@@ -277,8 +273,8 @@ use the third value returned by a widget instead. IDs are local to CONTEXT."
 
 (fn (layout-clock real) ()
   "High-resolution elapsed-time clock in milliseconds."
-  #+jscl ((lui.backend:ecl-oget (jscl::%js-vref "performance") "now"))
-  #-jscl (* 1000 (/ (get-internal-real-time)
+
+  (* 1000 (/ (get-internal-real-time)
                     internal-time-units-per-second)))
 
 (fn (record-frame-statistics (values))
@@ -327,17 +323,6 @@ Browsers remain subject to their animation-frame scheduling."
            :setting :max-fps :value maximum :operation :set-frame-rate-limit
            :format-control "The active FPS limit must be at least MIN-FPS."))
   (setf (context-max-fps *context*) maximum)
-  (values))
-
-(fn (frame-wait real) ((context context) &optional ((urgent (or boolean list)) nil)
-                      ((now real) (/ (get-internal-real-time) internal-time-units-per-second)))
-  "Return the shared backend frame deadline."
-  (backend-wait context urgent now))
-
-#-jscl
-(fn (limit-frame-rate (values)) ((context context))
-  "Wait until the shared active frame deadline."
-  (backend-limit-rate context)
   (values))
 
 (fn (request-frame real) (&optional ((delay real) 0))
@@ -763,9 +748,7 @@ clock, redraw deadline, declarations, and per-frame activation state."
   (assert (and (>= width 0) (>= height 0)))
 
   ;; Start a fresh clock and route selection against completed geometry.
-  (setf (context-time context)
-        (/ (get-internal-real-time) internal-time-units-per-second)
-        (context-next-frame context) nil)
+  (backend-begin-frame context)
   (setf events (prepare-frame-input context width height events))
 
   ;; Discard transient input state before routing this batch of events.
@@ -951,7 +934,8 @@ Clear focus/hover for removed controls and return the completed root element."
           (setf (context-scroll-motion context) nil))))
 
   ;; Publish this frame's memoized results and end the construction phase.
-  (setf (context-building-p context) nil
+  (setf (backend-ready-p context) t
+        (context-building-p context) nil
         (context-memo context) (context-pending-memo context)
         (context-previous-root context) nil)
   (context-root context))
@@ -973,7 +957,8 @@ An aborted drawing or layout invalidates geometry and clears frame state."
              (setf complete t)
              (context-root context))
         (unless complete
-          (setf (context-root context) nil
+          (setf (backend-ready-p context) nil
+                (context-root context) nil
                 (context-memo context) #()
                 (context-pending-memo context) #()
                 (context-building-p context) nil

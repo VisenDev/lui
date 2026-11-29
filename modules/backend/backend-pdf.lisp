@@ -27,7 +27,6 @@
                    (pdf:close-path)))
            (pdf:fill-path))))
 
-
 (fn (render-pdf pathname) ((draw function) pathname &key ((kind symbol) *backend-kind*)
                                                       ((width real) 612)
                                                       ((height real) 792)
@@ -58,12 +57,11 @@
              (pathname pathname))
         (font-close font)))))
 
-(fn (run-pdf pathname) ((draw function) &key title width height interactive)
+(defmethod backend-run ((name (eql :pdf)) draw
+                        &key title width height (interactive t))
   "Run the application once through the PDF backend using its configured output path."
   (declare (ignore interactive))
   (render-pdf draw *pdf-output* :title title :width (or width 612)
               :height (or height 792)))
 
-(defmethod backend-run ((name (eql :pdf)) draw &key title width height (interactive t))
-  (run-pdf draw :title title :width width :height height :interactive interactive))
 (pushnew :pdf *backend-names*)

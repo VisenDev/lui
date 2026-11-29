@@ -88,7 +88,6 @@
              (lui.backend:global-unlock memory)))
       (lui.backend:close-clipboard))))
 
-
 (lui.protocols:fn test-pointer-state (window)
   (let ((saved (lui.backend:win32-win-window-events window)))
     (unwind-protect

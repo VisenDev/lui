@@ -311,7 +311,6 @@ Free all interface allocations on return or error; proxies must not outlive it."
       (dolist (pointer *wl-interface-storage*)
         (cffi:foreign-free pointer)))))
 
-
 (in-package #:lui.backend)
 
 (cffi:define-foreign-library wayland-egl
@@ -1433,8 +1432,8 @@ Free all interface allocations on return or error; proxies must not outlive it."
            (wayland-run-wayland-frames draw display interactive))
       (wayland-close-wayland-window display))))
 
-(fn (run-wayland (or null backend)) ((draw function) &key title width height
-                                                       (interactive t))
+(defmethod backend-run ((name (eql :wayland)) draw
+                        &key title width height (interactive t))
   "Run DRAW in a Wayland window using EGL and the shared OpenGL renderer.
 TITLE, WIDTH, and HEIGHT configure the window; INTERACTIVE NIL draws one frame.
 Own and release the display, protocol metadata, input devices, and GPU resources."
@@ -1443,6 +1442,4 @@ Own and release the display, protocol metadata, input devices, and GPU resources
      (wayland-run-window draw :title title :width width :height height
                  :interactive interactive))))
 
-(defmethod backend-run ((name (eql :wayland)) draw &key title width height (interactive t))
-  (run-wayland draw :title title :width width :height height :interactive interactive))
 (pushnew :wayland *backend-names*)

@@ -124,7 +124,6 @@
         (when (and index (not (eql index editing)))
           (handle-cell-events state index))))))
 
-
 (defun header (text x y width height)
   (lui:cell
     text

@@ -28,7 +28,7 @@ def main():
                 page = browser.new_page()
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
-                page.goto(f"http://127.0.0.1:{server.server_port}/tests/backend-web.html")
+                page.goto(f"http://127.0.0.1:{server.server_port}/build/backend-web-ecl/index.html")
                 page.wait_for_function("window.rawReady === true")
                 canvas = page.locator("canvas")
                 pixel = canvas.evaluate("""c => Array.from(

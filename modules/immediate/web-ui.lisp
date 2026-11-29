@@ -1,4 +1,18 @@
 (in-package #:lui)
+
+(defstruct web-dom-widget
+  key element text style state geometry hidden-p)
+
+(defstruct (web-context (:include context))
+  (label-order (make-array 0 :element-type 'web-dom-widget)
+               :type (vector web-dom-widget))
+  (label-geometry nil :type list)
+  (label-cache nil :type list))
+
+(defmethod backend-create ((kind (eql :immediate))
+                           (renderer lui.backend:web-canvas-renderer) &rest options)
+  (apply #'make-web-context :renderer renderer options))
+
 (defparameter *overlay-cache-limit* 32)
 
 (defstruct overlay-region x y right bottom candidate visible)
@@ -116,13 +130,12 @@ Check before visiting children so descendants never hide their own action."
 (fn (overlay-candidates (vector list)) ((app lui.backend:web-app) (root element))
   "Collect unoccluded native-label candidates, reusing unchanged occlusion results."
   ;; Earlier regions paint in front; an unchanged prefix retains its occlusion.
-  (let ((scan (make-overlay-scan :previous (lui.backend:web-app-overlay-geometry app))))
+  (let ((scan (make-overlay-scan :previous (web-context-label-geometry (lui.backend:web-app-context app)))))
     (visit-overlay-node scan root nil nil)
-    (setf (lui.backend:web-app-overlay-geometry app) (nreverse (overlay-scan-seen scan)))
+    (setf (web-context-label-geometry (lui.backend:web-app-context app)) (nreverse (overlay-scan-seen scan)))
     (reverse (overlay-scan-entries scan))))
 
-
-(fn (position-dom-widget (values)) ((record lui.backend:web-dom-widget) (box box) (clip box))
+(fn (position-dom-widget (values)) ((record web-dom-widget) (box box) (clip box))
   "Update an overlay's position and clipping only when its geometry changes."
   (let* ((x (box-x box))
          (y (box-y box))
@@ -134,12 +147,12 @@ Check before visiting children so descendants never hide their own action."
          (right (- w left (box-width clip)))
          (bottom (- h top (box-height
                                                                clip)))
-         (old (lui.backend:web-dom-widget-geometry record)))
+         (old (web-dom-widget-geometry record)))
     (destructuring-bind (&optional ox oy ow oh otop oright obottom oleft) old
       (unless (and (eql x ox) (eql y oy) (eql w ow) (eql h oh)
                    (eql top otop) (eql right oright) (eql bottom obottom)
                    (eql left oleft))
-        (let ((style (lui.backend:ecl-oget (lui.backend:web-dom-widget-element record) "style")))
+        (let ((style (lui.backend:ecl-oget (web-dom-widget-element record) "style")))
           (unless (eql x ox) (setf (lui.backend:ecl-oget style "left") (lui.backend:web-css-pixels
                                                         x)))
           (unless (eql y oy) (setf (lui.backend:ecl-oget style "top") (lui.backend:web-css-pixels
@@ -156,7 +169,7 @@ Check before visiting children so descendants never hide their own action."
                       ((lui.backend:ecl-oget #j"inset(" "concat")
                        top #j"px " right #j"px " bottom #j"px " left
                        #j"px)"))))
-          (setf (lui.backend:web-dom-widget-geometry record) (list x y w h top right bottom
+          (setf (web-dom-widget-geometry record) (list x y w h top right bottom
                                                    left))))))
   (values))
 
@@ -183,20 +196,20 @@ Check before visiting children so descendants never hide their own action."
        (lui.backend:ecl-jsstring (string-downcase (symbol-name kind)))))
     button))
 
-(fn (same-overlay-order-p boolean) ((records (vector lui.backend:web-dom-widget)) (entries
+(fn (same-overlay-order-p boolean) ((records (vector web-dom-widget)) (entries
                                                                    (vector
                                                                     list)))
   "Test whether overlay records already match the candidate keys in order."
   (and (= (length records) (length entries))
        (loop :for record :across records :for entry :across entries
-             :always (equal (lui.backend:web-dom-widget-key record) (second entry)))))
+             :always (equal (web-dom-widget-key record) (second entry)))))
 
 (fn (order-overlay-elements (values))
-    (layer (order (vector lui.backend:web-dom-widget)))
+    (layer (order (vector web-dom-widget)))
   "Move visible native elements into layout order while leaving cached hidden nodes in place."
   (let ((cursor (lui.backend:ecl-oget layer "firstChild")))
     (loop :for record :across order :do
-          (let ((element (lui.backend:web-dom-widget-element record)))
+          (let ((element (web-dom-widget-element record)))
             (loop :while (and (not (eq cursor #j:null))
                               (equal (lui.backend:ecl-oget cursor "style" "visibility") #j"hidden"))
                   :do (setf cursor (lui.backend:ecl-oget cursor "nextSibling")))
@@ -205,24 +218,24 @@ Check before visiting children so descendants never hide their own action."
             (setf cursor (lui.backend:ecl-oget element "nextSibling")))))
   (values))
 
-(fn (reconcile-overlay (vector lui.backend:web-dom-widget)) ((app lui.backend:web-app) (entries (vector
+(fn (reconcile-overlay (vector web-dom-widget)) ((app lui.backend:web-app) (entries (vector
                                                                      list)))
   "Reuse keyed DOM records, reconcile their order, and bound the hidden-node cache."
   ;; Look up keyed nodes and inspect DOM order only when membership or order changes.
-  (let ((order (lui.backend:web-app-overlay-order app)))
+  (let ((order (web-context-label-order (lui.backend:web-app-context app))))
     (when (same-overlay-order-p order entries)
       (return-from reconcile-overlay order))
     (let ((old (make-hash-table :test 'equal))
           (layer (lui.backend:web-app-overlay app))
-          (next (make-array 0 :element-type 'lui.backend:web-dom-widget :adjustable t
+          (next (make-array 0 :element-type 'web-dom-widget :adjustable t
                             :fill-pointer 0))
-          (cache (lui.backend:web-app-overlay-cache app))
+          (cache (web-context-label-cache (lui.backend:web-app-context app)))
           hidden)
 
       ;; Index visible and cached records by stable key for reuse.
       (loop :for record :across order
-            :do (setf (gethash (lui.backend:web-dom-widget-key record) old) record))
-      (dolist (record cache) (setf (gethash (lui.backend:web-dom-widget-key record) old)
+            :do (setf (gethash (web-dom-widget-key record) old) record))
+      (dolist (record cache) (setf (gethash (web-dom-widget-key record) old)
                                    record))
 
       ;; Reuse existing DOM elements and create only newly appearing keys.
@@ -232,43 +245,43 @@ Check before visiting children so descendants never hide their own action."
               (let* ((kind (car key))
                      (record
                       (or (gethash key old)
-                          (lui.backend:web-make-dom-widget :key key :element
+                          (make-web-dom-widget :key key :element
                                            (if (eq kind :label)
                                                (#j:document:createElement #j"span")
                                                ;; else
                                                (make-semantic-control
                                                 app node kind))))))
                 (remhash key old)
-                (when (lui.backend:web-dom-widget-hidden-p record)
-                  (setf (lui.backend:web-dom-widget-hidden-p record) nil
-                        (lui.backend:ecl-oget (lui.backend:web-dom-widget-element record) "style"
+                (when (web-dom-widget-hidden-p record)
+                  (setf (web-dom-widget-hidden-p record) nil
+                        (lui.backend:ecl-oget (web-dom-widget-element record) "style"
                               "visibility") #j"visible"))
                 (vector-push-extend record next))))
       ;; Prefer newly hidden nodes over older cached entries when evicting.
       (loop :for record :across order :do
-            (when (gethash (lui.backend:web-dom-widget-key record) old)
-              (setf (lui.backend:web-dom-widget-hidden-p record) t
-                    (lui.backend:ecl-oget (lui.backend:web-dom-widget-element record) "style" "visibility")
+            (when (gethash (web-dom-widget-key record) old)
+              (setf (web-dom-widget-hidden-p record) t
+                    (lui.backend:ecl-oget (web-dom-widget-element record) "style" "visibility")
                     #j"hidden")
               (push record hidden)))
       (setf hidden
             (nconc hidden
                    (loop :for record :in cache
-                         :when (gethash (lui.backend:web-dom-widget-key record) old)
+                         :when (gethash (web-dom-widget-key record) old)
                          :collect record)))
 
       ;; Bound the hidden cache, then reconcile the surviving DOM order.
       (loop :for record :in (nthcdr *overlay-cache-limit* hidden)
-            :do ((lui.backend:ecl-oget (lui.backend:web-dom-widget-element record) "remove")))
+            :do ((lui.backend:ecl-oget (web-dom-widget-element record) "remove")))
       (when (nthcdr *overlay-cache-limit* hidden)
         (setf (cdr (nthcdr (1- *overlay-cache-limit*) hidden)) nil))
-      (setf (lui.backend:web-app-overlay-cache app) hidden)
+      (setf (web-context-label-cache (lui.backend:web-app-context app)) hidden)
       (setf order next)
       (order-overlay-elements layer order)
-      (setf (lui.backend:web-app-overlay-order app) order))))
+      (setf (web-context-label-order (lui.backend:web-app-context app)) order))))
 
 (fn (sync-semantic-state (values))
-    ((record lui.backend:web-dom-widget) (node element) element (kind symbol))
+    ((record web-dom-widget) (node element) element (kind symbol))
   "Update native disabled and checked/pressed attributes only when widget state changes."
   (let* ((widget (element-content node))
          (state (if (eq kind :container)
@@ -280,8 +293,8 @@ Check before visiting children so descendants never hide their own action."
                      (widget-disabled-p widget)
                      (widget-popup-kind widget)
                      (widget-expanded-p widget)))))
-    (unless (equal state (lui.backend:web-dom-widget-state record))
-      (setf (lui.backend:web-dom-widget-state record) state
+    (unless (equal state (web-dom-widget-state record))
+      (setf (web-dom-widget-state record) state
             (lui.backend:ecl-oget element "disabled") (if (second state) #j:true
                                           ;; else
                                           #j:false))
@@ -304,10 +317,10 @@ Check before visiting children so descendants never hide their own action."
   (values))
 
 (fn (sync-label-style (values))
-    ((app lui.backend:web-app) (record lui.backend:web-dom-widget) widget element appearance interactive
+    ((app lui.backend:web-app) (record web-dom-widget) widget element appearance interactive
      label)
   "Update label font, color, alignment, and pointer policy only when appearance changes."
-  (unless (equal appearance (lui.backend:web-dom-widget-style record))
+  (unless (equal appearance (web-dom-widget-style record))
     (let ((font (widget-font (lui.backend:web-app-renderer app)
                                        widget))
           (style (lui.backend:ecl-oget element "style")))
@@ -327,7 +340,7 @@ Check before visiting children so descendants never hide their own action."
                                                widget))) #j"center"
                 ;; else
                 #j"left")
-            (lui.backend:web-dom-widget-style record) appearance)))
+            (web-dom-widget-style record) appearance)))
   (values))
 
 (fn (overlay-name string) ((node element) (kind symbol))
@@ -341,9 +354,9 @@ Check before visiting children so descendants never hide their own action."
       (t (or (widget-accessible-name widget)
              (widget-text widget))))))
 
-(fn (sync-overlay hash-table) ((app lui.backend:web-app))
+(defmethod backend-overlay ((context web-context) app)
   "Update native labels and accessible controls; return the nodes painted by the DOM."
-  (let* ((entries (overlay-candidates app (context-root (lui.backend:web-app-context app))))
+  (let* ((entries (overlay-candidates app (context-root context)))
          (records (reconcile-overlay app entries))
          (external (make-hash-table :test 'eq)))
 
@@ -355,7 +368,7 @@ Check before visiting children so descendants never hide their own action."
                  (widget
                                                             (element-content
                                                              node))
-                 (element (lui.backend:web-dom-widget-element record))
+                 (element (web-dom-widget-element record))
                  (text (overlay-name node kind))
                  (appearance (and label (list interactive
                                               (widget-font-size
@@ -370,7 +383,7 @@ Check before visiting children so descendants never hide their own action."
                                                (widget-geometry widget))))))
 
             ;; Initialize styling once, then update geometry and appearance separately.
-            (unless (lui.backend:web-dom-widget-geometry record)
+            (unless (web-dom-widget-geometry record)
               (setf (lui.backend:ecl-oget element "style" "cssText")
                     (if label
                         #j"position:absolute;display:block;margin:0;padding:0;border:0;white-space:pre-wrap;overflow:hidden;user-select:text;-webkit-user-select:text;cursor:text"
@@ -390,28 +403,27 @@ Check before visiting children so descendants never hide their own action."
                 (sync-semantic-state record node element kind))
 
             ;; Only changed text touches the DOM, preserving native selections.
-            (unless (equal text (lui.backend:web-dom-widget-text record))
+            (unless (equal text (web-dom-widget-text record))
               (if label (setf (lui.backend:ecl-oget element "textContent")
                               (lui.backend:ecl-jsstring text))
 
                   ;; else
                   ((lui.backend:ecl-oget element "setAttribute") #j"aria-label"
                    (lui.backend:ecl-jsstring text)))
-              (setf (lui.backend:web-dom-widget-text record) text))))
+              (setf (web-dom-widget-text record) text))))
     external))
 
-
-(fn (web-input function) ((context context) (app lui.backend:web-app) (page-scroll-p boolean))
-  "Install the UI editor, native selection and accessibility event adapter."
-  (install-input
-   (lui.backend:web-app-stage app) (lui.backend:web-app-canvas app) context
-   (lambda (event) (lui.backend:web-queue-event app event)) :page-scroll-p page-scroll-p
-   :scroll-page (lambda (delta &optional (speed 0))
-                  (lui.backend:web-queue-page-scroll app delta speed))))
-
-(defmethod backend-install-input ((context context) app page-p)
-  (web-input context app page-p))
-(defmethod backend-overlay ((context context) app)
-  (declare (ignore context)) (sync-overlay app))
-(defmethod backend-accessibility ((context context) canvas)
-  (update-accessibility canvas context))
+(defmethod backend-install-input ((context web-context) app page-p)
+  (let ((cleanup
+          (install-input
+           (lui.backend:web-app-stage app) (lui.backend:web-app-canvas app)
+           context (lambda (event) (lui.backend:web-queue-event app event))
+           :page-scroll-p page-p
+           :scroll-page (lambda (delta &optional (speed 0))
+                          (lui.backend:web-queue-page-scroll app delta speed)))))
+    (lambda ()
+      (funcall cleanup)
+      (setf (web-context-label-order context)
+            (make-array 0 :element-type 'web-dom-widget)
+            (web-context-label-cache context) nil
+            (web-context-label-geometry context) nil))))
