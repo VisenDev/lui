@@ -57,6 +57,9 @@ help:
 	@echo 'make benchmark-wayland-uncapped  Measure continuous uncapped Wayland frames'
 	@echo 'make benchmark-retained   Compare immediate/retained core time and allocation'
 	@echo 'make loc                  Report source line counts with cloc'
+	@echo 'make glfw-demo           Custom GLFW backend with ordinary widgets'
+	@echo 'make tetris-demo         Raw backend Tetris (PLATFORM selects host)'
+	@echo 'make test-modular-demos  Verify demo logic and module isolation'
 	@echo 'make terminal-demo        Build and run the terminal demo'
 	@echo 'make web-ecl-build        Compile the ECL / Emscripten browser demo'
 	@echo 'PLATFORM=terminal|x11|wayland|win32|cocoa|web|web-ecl (auto-detected by default)'
@@ -325,3 +328,20 @@ endif
 .PHONY: lint
 lint:
 	$(PYTHON) scripts/lint.py
+
+.PHONY: glfw-demo tetris-demo test-modular-demos
+glfw-demo:
+	LUI_MODULAR_DEMO=glfw \
+	  LUI_SMOKE_TEST=$(if $(filter --smoke-test,$(RUN_ARGS)),1,0) \
+	  $(SBCL) $(SBCL_FLAGS) --load scripts/run-modular-demo.lisp
+
+tetris-demo:
+	LUI_MODULAR_DEMO=tetris \
+	  LUI_SMOKE_TEST=$(if $(filter --smoke-test,$(RUN_ARGS)),1,0) \
+	  $(SBCL) $(SBCL_FLAGS) --load scripts/run-modular-demo.lisp
+
+test-modular-demos:
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp \
+	  --eval '(asdf:load-system "lui/tetris-demo")' --load tests/tetris-demo.lisp
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp \
+	  --eval '(asdf:load-system "lui/glfw-demo")' --load tests/glfw-demo.lisp

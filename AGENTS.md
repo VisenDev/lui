@@ -119,7 +119,10 @@ the change and report material limitations instead of claiming untested support.
   Loading a module does not change that selection. Engine loops may implement
   `backend-run`, extend `font` and `renderer`, and specialize their named
   generic functions. `examples/engine.lisp` demonstrates dependency-free
-  engine integration. There are no client records or capability-query tables.
+  engine integration. `lui/glfw-demo` supplies its own GLFW window loop, font
+  and renderer without loading built-in backends. `lui/tetris-demo` uses raw
+  backend rendering without either UI module. These optional demos do not
+  add dependencies to core or the aggregate library. There are no client records or capability-query tables.
 - `lui/core` and `lui/immediate` load layout and widgets only. Graphical
   measurement and painters require `lui/graphics`, also dependency-free.
   Terminal UI requires `lui/terminal-ui`. The aggregate `lui` composes these
@@ -253,6 +256,9 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | Backend isolation | `make test-modules test-backend-modules test-backend-web` |
 | Browser tests | `make test PLATFORM=web-ecl` or, after building, `python3 tests/web-ecl.py`; requires Playwright and Chromium |
 | Docs | `make docs-pages`; `make test-docs` checks extraction, examples, and offline browser behavior |
+| Custom GLFW demo | `make glfw-demo`; requires Shinmera's `glfw` ASDF system, loads graphics/UI but no built-in backend module |
+| Raw Tetris demo | `make tetris-demo PLATFORM=...`; loads host backends, no immediate or retained UI; arrows move, Up/X/Z rotate, Space drops, P pauses, R restarts, Q quits |
+| Modularity demo tests | `make test-modular-demos`; fresh-process isolation, game rules, raw drawing and GLFW input/font checks; no display required |
 | Manual-only demo | `make manual-demo` (or `PLATFORM=x11`, `terminal`, etc.); all widgets use explicit positions outside normal flow; heights fit measured content |
 | Native executable | `make demo PLATFORM=x11` (or another backend); `RUN_ARGS=--smoke-test` renders one frame and exits |
 | Terminal | `make test PLATFORM=terminal`; `python3 tests/terminal.py --lisp sbcl` runs POSIX PTY checks |
