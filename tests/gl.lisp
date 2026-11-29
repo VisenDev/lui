@@ -2,6 +2,37 @@
   (:use #:cl #:lui #:lui.font #:lui.draw #:%lui.frame #:%lui.gl #:%lui.layout))
 (in-package #:%lui.tests.gl)
 
+#+sbcl
+(let ((original (sb-int:get-floating-point-modes)))
+  (unwind-protect
+       (progn
+         (sb-int:set-floating-point-modes
+          :traps '(:invalid :divide-by-zero :overflow)
+          :current-exceptions nil :accrued-exceptions nil)
+         (let ((before (sb-int:get-floating-point-modes)))
+           (assert
+            (equal '(1 2)
+                   (multiple-value-list
+                    (with-driver-float-mode
+                      (assert (null (getf (sb-int:get-floating-point-modes)
+                                         :traps)))
+                      (sb-int:set-floating-point-modes :rounding-mode :zero)
+                      (values 1 2)))))
+           (assert (equal before (sb-int:get-floating-point-modes)))
+           (assert (eq :escaped
+                       (catch 'driver-exit
+                         (with-driver-float-mode
+                           (sb-int:set-floating-point-modes :rounding-mode :zero)
+                           (throw 'driver-exit :escaped)))))
+           (assert (equal before (sb-int:get-floating-point-modes)))
+           (handler-case
+               (with-driver-float-mode
+                 (sb-int:set-floating-point-modes :rounding-mode :zero)
+                 (error "Simulated driver initialization failure"))
+             (simple-error () nil))
+           (assert (equal before (sb-int:get-floating-point-modes)))))
+    (apply #'sb-int:set-floating-point-modes original)))
+
 (defun capture-frame ()
   (let ((pixels (cffi:foreign-alloc :uint8 :count (* 720 520 4))))
     (unwind-protect
@@ -362,6 +393,7 @@
   (format t "Garnet stipples match polygon fallback at 1x and 1.5x.~%"))
 
 (let* ((font (open-font))
+       #+sbcl (modes (sb-int:get-floating-point-modes))
        (gpu (open-gpu nil nil font 720 520))
        (renderer (gpu-renderer gpu))
        (context (make-context
@@ -371,6 +403,8 @@
        (*unit* 8))
   (unwind-protect
        (progn
+         #+sbcl
+         (assert (equal modes (sb-int:get-floating-point-modes)))
          (test-surface-cache gpu renderer)
          (test-opaque-compositing gpu renderer context)
          (test-fractional-resolution gpu renderer)

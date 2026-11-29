@@ -1,6 +1,6 @@
 (defpackage #:%lui.gl
   (:use #:cl #:%lui.fn #:lui.geometry #:lui.renderer #:lui.font)
-  (:export #:gpu #:attach-gpu #:open-gpu #:close-gpu #:gpu-renderer
+  (:export #:with-driver-float-mode #:gpu #:attach-gpu #:open-gpu #:close-gpu #:gpu-renderer
            #:gpu-width
            #:gpu-height #:gpu-logical-width #:gpu-logical-height
            #:begin-gpu-frame #:present-gpu))
@@ -12,6 +12,20 @@
     (:darwin (:framework "OpenGL"))
   (:unix (:or "libGL.so.1" "libGL.so")))
 (cffi:use-foreign-library opengl)
+
+(defmacro with-driver-float-mode (&body body)
+  "Initialize native drivers with traps masked, restoring the caller's FP state."
+  ;; Mesa worker threads inherit their creator's floating-point environment.
+  ;; Mask before EGL creates them; masking only later drawing calls is too late.
+  #+sbcl
+  (let ((modes (gensym "MODES")))
+    `(let ((,modes (sb-int:get-floating-point-modes)))
+       (unwind-protect
+            (sb-int:with-float-traps-masked
+                (:invalid :divide-by-zero :overflow :underflow :inexact)
+              ,@body)
+         (apply #'sb-int:set-floating-point-modes ,modes))))
+  #-sbcl `(progn ,@body))
 
 (defmacro call-gl (name &rest args)
   "Call a named OpenGL entry point through CFFI with explicit foreign argument types."
@@ -610,37 +624,38 @@ void main() {
 (fn (open-gpu gpu) (native-display native-window font
                     (width integer) (height integer))
   "Use a Wayland EGL window, or NIL/NIL for a surfaceless test buffer."
-  (cffi:use-foreign-library egl)
-  (let* ((display
-          (if native-display
-              (call-egl "eglGetDisplay" :pointer native-display :pointer)
-              ;; else
-              (call-egl "eglGetPlatformDisplay" :uint #x31dd
+  (with-driver-float-mode
+    (cffi:use-foreign-library egl)
+    (let* ((display
+            (if native-display
+                (call-egl "eglGetDisplay" :pointer native-display :pointer)
+                ;; else
+                (call-egl "eglGetPlatformDisplay" :uint #x31dd
+                          :pointer (cffi:null-pointer)
+                          :pointer (cffi:null-pointer) :pointer)))
+           (gpu (make-gpu :display display :width width :height height
+                          :logical-width width :logical-height height))
+           (complete nil))
+      (unwind-protect
+           (progn
+             (egl-check display "eglGetDisplay")
+             (egl-check
+              (call-egl "eglInitialize" :pointer display
                         :pointer (cffi:null-pointer)
-                        :pointer (cffi:null-pointer) :pointer)))
-         (gpu (make-gpu :display display :width width :height height
-                        :logical-width width :logical-height height))
-         (complete nil))
-    (unwind-protect
-         (progn
-           (egl-check display "eglGetDisplay")
-           (egl-check
-            (call-egl "eglInitialize" :pointer display
-                      :pointer (cffi:null-pointer)
-                      :pointer (cffi:null-pointer) :uint)
-            "eglInitialize")
-           (egl-check (call-egl "eglBindAPI" :uint #x30a2 :uint)
-                      "eglBindAPI")
-           (create-egl-surface gpu display native-window width height)
-           (egl-check
-            (call-egl "eglMakeCurrent" :pointer display
-                      :pointer (gpu-surface gpu) :pointer (gpu-surface gpu)
-                      :pointer (gpu-context gpu) :uint)
-            "eglMakeCurrent")
-           (initialize-gpu gpu font)
-           (setf complete t)
-           gpu)
-      (unless complete (close-gpu gpu)))))
+                        :pointer (cffi:null-pointer) :uint)
+              "eglInitialize")
+             (egl-check (call-egl "eglBindAPI" :uint #x30a2 :uint)
+                        "eglBindAPI")
+             (create-egl-surface gpu display native-window width height)
+             (egl-check
+              (call-egl "eglMakeCurrent" :pointer display
+                        :pointer (gpu-surface gpu) :pointer (gpu-surface gpu)
+                        :pointer (gpu-context gpu) :uint)
+              "eglMakeCurrent")
+             (initialize-gpu gpu font)
+             (setf complete t)
+             gpu)
+        (unless complete (close-gpu gpu))))))
 
 (fn (begin-gpu-frame (values)) ((gpu gpu))
   "Clear the back buffer and set the viewport, projection, clipping, and blending."
