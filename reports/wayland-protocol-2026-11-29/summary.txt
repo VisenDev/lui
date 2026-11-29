@@ -1,0 +1,87 @@
+Wayland protocol-refactor comparison — 2026-11-29
+
+Master: 144a768b9e2cdf2b52ad6e5a8f0ce29081affea1
+Branch: f11dede2f652557a196f4d53c9136499dc240031
+
+Conclusion: the branch is smaller, but has no demonstrated throughput gain.
+Paced throughput is effectively unchanged. In longer uncapped runs the branch
+has 2.8% lower median throughput and about 0.3% lower Lisp allocation.
+Three-repeat FPS ranges overlap slightly, so treat the size of the slowdown
+as machine/workload-specific, not a universal generic-dispatch penalty.
+
+Library source: master 17,300 physical / 15,307 code lines; branch 17,292
+physical / 15,289 code lines. This cleanup removes 63 library physical lines
+and 1,967 net repository lines relative to c4b5a4a.
+
+MEDIANS OF THREE RUNS
+Mode       Metric                       Master          Branch         Change
+capped     full-loop FPS                  143.7364        143.7705      +0.02%
+capped     active work ms/frame             2.2279          2.2900      +2.79%
+capped     full-loop ms/frame               6.9572          6.9555      -0.02%
+capped     Lisp bytes/frame            367938.2646     366912.4923      -0.28%
+
+uncapped   full-loop FPS                 1345.2299       1307.8966      -2.78%
+uncapped   active work ms/frame             0.6835          0.7016      +2.64%
+uncapped   full-loop ms/frame               0.7434          0.7646      +2.85%
+uncapped   Lisp bytes/frame            349055.5237     348015.1569      -0.30%
+
+capped master FPS range: 143.66–143.91
+capped branch FPS range: 143.77–143.95
+uncapped master FPS range: 1317.41–1384.58
+uncapped branch FPS range: 1302.61–1320.18
+
+METHOD
+- Actual Wayland compositor; logical and framebuffer dimensions both 720x520.
+- Intel Core i5-11400F; NVIDIA GeForce GTX 1660 SUPER; SBCL 2.6.10-1.fc44.
+- Linux-7.3.4-202.nobara.fc44.x86_64-x86_64-with-glibc2.43
+- Both revisions use the same installed CFFI, zpb-ttf, font-discovery,
+  trivial-features and Alexandria sources (paths recorded in summary.json).
+- Master was extracted into /tmp from the recorded commit without source edits.
+- Both make demo PLATFORM=wayland executables passed a one-frame smoke test.
+- Measurements use the repository benchmark harness and the same native
+  runner/gallery as make demo; they are source-loaded, not executable-startup timings.
+- All 65 toolkit/page cases are included with equal sample counts.
+- Capped: 1,300 measured + 260 warmup frames; requested min/max FPS 240.
+  Presentation yielded approximately 144 FPS.
+- Uncapped primary result: 13,000 measured + 2,600 warmup frames; max FPS NIL,
+  continuous redraw, EGL swap interval zero.
+- Three repetitions per revision/mode, alternating revision order. CPU profiling
+  was disabled; builds and other test suites finished before measurements.
+- Initial 1,300-frame uncapped runs were extended because they lasted roughly
+  one second. Their separate exploratory results are retained in the archive.
+- Full-loop timing covers backend work, presentation, and pacing. Active work
+  sums only UI frame construction/layout, clear, and paint with glFinish.
+  It excludes generic dispatch outside those phase boundaries. Build/layout
+  are nested within frame; GPU-finish is nested within paint. Do not add all phases.
+- Allocations use process-wide SBCL counters; foreign/GPU memory is excluded.
+  GC CPU milliseconds are not pause times and exact GC counts are unsupported.
+- This compares the entire branch against master, not just this cleanup commit.
+
+UNCAPPED PHASE MEDIANS (ms/frame; nested phases are not additive)
+FRAME          master=0.163920 branch=0.161508
+BUILD          master=0.098617 branch=0.096321
+LAYOUT         master=0.049777 branch=0.050327
+CLEAR          master=0.012864 branch=0.012558
+PAINT-FINISH   master=0.506765 branch=0.525292
+PRESENT        master=0.051939 branch=0.052310
+GPU-FINISH     master=0.197900 branch=0.202935
+
+The measured active-time difference is primarily in paint plus GPU completion.
+These timings do not isolate generic dispatch from GPU/driver or clock effects.
+
+REPRODUCE (run separately in each revision; alternate order)
+unset LUI_PROFILE BENCH_CASE BENCH_UNCAPPED
+BENCH_WIDTH=720 BENCH_HEIGHT=520 make benchmark-wayland BENCH_FRAMES=1300 WARMUP=260
+BENCH_WIDTH=720 BENCH_HEIGHT=520 make benchmark-wayland-uncapped BENCH_FRAMES=13000 WARMUP=2600
+
+EVIDENCE
+summary.json contains repeat statistics, per-run totals, hardware and dependencies.
+raw-results.tar.gz contains all 18 raw logs and both complete JSON datasets.
+Extract with: tar -xzf raw-results.tar.gz -C /path/to/empty-directory
+
+VALIDATION
+Core/native, clipboard, retained/PDF, terminal/PTY and saved executables,
+Linux Cocoa ABI, real Wayland integration, ECL backend-only, ECL interaction
+and teardown/startup, and all six offline docs browser tests passed.
+make lint could not run because Mallet is not installed.
+Windows/macOS runtime was not exercised.

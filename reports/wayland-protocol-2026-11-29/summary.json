@@ -1,0 +1,445 @@
+{
+  "master": "144a768b9e2cdf2b52ad6e5a8f0ce29081affea1",
+  "branch": "f11dede2f652557a196f4d53c9136499dc240031",
+  "system": "Linux-7.3.4-202.nobara.fc44.x86_64-x86_64-with-glibc2.43",
+  "lisp": "SBCL 2.6.10-1.fc44",
+  "width": 720,
+  "height": 520,
+  "rounds": 3,
+  "metrics_note": "Median of three independent runs per revision and mode. Active work = UI frame + clear + paint/glFinish; excludes host dispatch outside these timers and presentation. Full-loop FPS includes backend work and pacing. Allocation is process-wide SBCL Lisp allocation, excluding foreign/GPU memory.",
+  "configurations": {
+    "capped": {
+      "frames": 1300,
+      "warmup": 260,
+      "min_fps": 240,
+      "max_fps": 240
+    },
+    "uncapped": {
+      "frames": 13000,
+      "warmup": 2600,
+      "min_fps": 1,
+      "max_fps": null,
+      "continuous_redraw": true
+    }
+  },
+  "results": {
+    "capped": {
+      "master": {
+        "fps": {
+          "median": 143.73641483567667,
+          "minimum": 143.65613936059978,
+          "maximum": 143.91453513557136
+        },
+        "frame_ms": {
+          "median": 6.957179230769231,
+          "minimum": 6.948568461538462,
+          "maximum": 6.961066923076922
+        },
+        "active_ms": {
+          "median": 2.227878,
+          "minimum": 2.140863,
+          "maximum": 2.283272
+        },
+        "bytes_per_frame": {
+          "median": 367938.2646153846,
+          "minimum": 367907.4215384615,
+          "maximum": 367967.11384615384
+        },
+        "active_bytes": {
+          "median": 366250.6,
+          "minimum": 366067.4,
+          "maximum": 366502.5
+        },
+        "phase_ms_medians": {
+          "FRAME": 0.537212,
+          "BUILD": 0.281928,
+          "LAYOUT": 0.191431,
+          "CLEAR": 0.05908,
+          "PAINT-FINISH": 1.639687,
+          "PRESENT": 4.69872,
+          "GPU-FINISH": 0.651464
+        }
+      },
+      "branch": {
+        "fps": {
+          "median": 143.77052808131484,
+          "minimum": 143.76836571752636,
+          "maximum": 143.95458299347132
+        },
+        "frame_ms": {
+          "median": 6.955528461538462,
+          "minimum": 6.9466353846153845,
+          "maximum": 6.955633076923077
+        },
+        "active_ms": {
+          "median": 2.290011,
+          "minimum": 2.24476,
+          "maximum": 2.339385
+        },
+        "bytes_per_frame": {
+          "median": 366912.4923076923,
+          "minimum": 366865.9815384615,
+          "maximum": 366965.4769230769
+        },
+        "active_bytes": {
+          "median": 365256.7,
+          "minimum": 364900.5,
+          "maximum": 365381.5
+        },
+        "phase_ms_medians": {
+          "FRAME": 0.575903,
+          "BUILD": 0.319185,
+          "LAYOUT": 0.194868,
+          "CLEAR": 0.058944,
+          "PAINT-FINISH": 1.669636,
+          "PRESENT": 4.630436,
+          "GPU-FINISH": 0.586535
+        }
+      },
+      "branch_change_percent": {
+        "fps": 0.02373319640480709,
+        "frame_ms": -0.023727565095188474,
+        "active_ms": 2.788887003686913,
+        "bytes_per_frame": -0.2787892443762541,
+        "active_bytes": -0.2713715690841112
+      }
+    },
+    "uncapped": {
+      "master": {
+        "fps": {
+          "median": 1345.229856321173,
+          "minimum": 1317.4086328977,
+          "maximum": 1384.5815975472883
+        },
+        "frame_ms": {
+          "median": 0.7433673846153847,
+          "minimum": 0.7222398461538462,
+          "maximum": 0.7590659230769231
+        },
+        "active_ms": {
+          "median": 0.683549,
+          "minimum": 0.664529,
+          "maximum": 0.688602
+        },
+        "bytes_per_frame": {
+          "median": 349055.5236923077,
+          "minimum": 349012.5403076923,
+          "maximum": 349064.3052307692
+        },
+        "active_bytes": {
+          "median": 347568.7,
+          "minimum": 347560.1,
+          "maximum": 347603.6
+        },
+        "phase_ms_medians": {
+          "FRAME": 0.16392,
+          "BUILD": 0.098617,
+          "LAYOUT": 0.049777,
+          "CLEAR": 0.012864,
+          "PAINT-FINISH": 0.506765,
+          "PRESENT": 0.051939,
+          "GPU-FINISH": 0.1979
+        }
+      },
+      "branch": {
+        "fps": {
+          "median": 1307.896556248003,
+          "minimum": 1302.608212423736,
+          "maximum": 1320.1842977279628
+        },
+        "frame_ms": {
+          "median": 0.7645864615384615,
+          "minimum": 0.7574700000000001,
+          "maximum": 0.7676905384615386
+        },
+        "active_ms": {
+          "median": 0.701566,
+          "minimum": 0.695436,
+          "maximum": 0.706461
+        },
+        "bytes_per_frame": {
+          "median": 348015.1569230769,
+          "minimum": 348005.57046153845,
+          "maximum": 348093.19384615385
+        },
+        "active_bytes": {
+          "median": 346555.1,
+          "minimum": 346517.5,
+          "maximum": 346624.6
+        },
+        "phase_ms_medians": {
+          "FRAME": 0.161508,
+          "BUILD": 0.096321,
+          "LAYOUT": 0.050327,
+          "CLEAR": 0.012558,
+          "PAINT-FINISH": 0.525292,
+          "PRESENT": 0.05231,
+          "GPU-FINISH": 0.202935
+        }
+      },
+      "branch_change_percent": {
+        "fps": -2.7752357634453717,
+        "frame_ms": 2.854453580049854,
+        "active_ms": 2.6358022614326293,
+        "bytes_per_frame": -0.29805194263244905,
+        "active_bytes": -0.2916257994462823
+      }
+    }
+  },
+  "runs": [
+    {
+      "version": "master",
+      "mode": "capped",
+      "round": 1,
+      "log": "master-capped-1.log",
+      "command": [
+        "make",
+        "benchmark-wayland",
+        "BENCH_FRAMES=1300",
+        "WARMUP=260"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 2.227878,
+      "active_bytes": 366502.5,
+      "elapsed_s": 9.044333,
+      "fps": 143.73641483567667,
+      "frame_ms": 6.957179230769231,
+      "bytes_per_frame": 367967.11384615384,
+      "gc_cpu_ms": 35.187
+    },
+    {
+      "version": "master",
+      "mode": "capped",
+      "round": 2,
+      "log": "master-capped-2.log",
+      "command": [
+        "make",
+        "benchmark-wayland",
+        "BENCH_FRAMES=1300",
+        "WARMUP=260"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 2.283272,
+      "active_bytes": 366067.4,
+      "elapsed_s": 9.049387,
+      "fps": 143.65613936059978,
+      "frame_ms": 6.961066923076922,
+      "bytes_per_frame": 367907.4215384615,
+      "gc_cpu_ms": 40.204
+    },
+    {
+      "version": "master",
+      "mode": "capped",
+      "round": 3,
+      "log": "master-capped-3.log",
+      "command": [
+        "make",
+        "benchmark-wayland",
+        "BENCH_FRAMES=1300",
+        "WARMUP=260"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 2.140863,
+      "active_bytes": 366250.6,
+      "elapsed_s": 9.033139,
+      "fps": 143.91453513557136,
+      "frame_ms": 6.948568461538462,
+      "bytes_per_frame": 367938.2646153846,
+      "gc_cpu_ms": 37.501
+    },
+    {
+      "version": "branch",
+      "mode": "capped",
+      "round": 1,
+      "log": "branch-capped-1.log",
+      "command": [
+        "make",
+        "benchmark-wayland",
+        "BENCH_FRAMES=1300",
+        "WARMUP=260"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 2.290011,
+      "active_bytes": 364900.5,
+      "elapsed_s": 9.042187,
+      "fps": 143.77052808131484,
+      "frame_ms": 6.955528461538462,
+      "bytes_per_frame": 366912.4923076923,
+      "gc_cpu_ms": 39.835
+    },
+    {
+      "version": "branch",
+      "mode": "capped",
+      "round": 2,
+      "log": "branch-capped-2.log",
+      "command": [
+        "make",
+        "benchmark-wayland",
+        "BENCH_FRAMES=1300",
+        "WARMUP=260"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 2.24476,
+      "active_bytes": 365256.7,
+      "elapsed_s": 9.042323,
+      "fps": 143.76836571752636,
+      "frame_ms": 6.955633076923077,
+      "bytes_per_frame": 366865.9815384615,
+      "gc_cpu_ms": 38.811
+    },
+    {
+      "version": "branch",
+      "mode": "capped",
+      "round": 3,
+      "log": "branch-capped-3.log",
+      "command": [
+        "make",
+        "benchmark-wayland",
+        "BENCH_FRAMES=1300",
+        "WARMUP=260"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 2.339385,
+      "active_bytes": 365381.5,
+      "elapsed_s": 9.030626,
+      "fps": 143.95458299347132,
+      "frame_ms": 6.9466353846153845,
+      "bytes_per_frame": 366965.4769230769,
+      "gc_cpu_ms": 38.018
+    },
+    {
+      "version": "master",
+      "mode": "uncapped",
+      "round": 1,
+      "log": "long-uncapped/master-uncapped-1.log",
+      "command": [
+        "make",
+        "benchmark-wayland-uncapped",
+        "BENCH_FRAMES=13000",
+        "WARMUP=2600"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 0.664529,
+      "active_bytes": 347560.1,
+      "elapsed_s": 9.389118,
+      "fps": 1384.5815975472883,
+      "frame_ms": 0.7222398461538462,
+      "bytes_per_frame": 349064.3052307692,
+      "gc_cpu_ms": 120.554
+    },
+    {
+      "version": "master",
+      "mode": "uncapped",
+      "round": 2,
+      "log": "long-uncapped/master-uncapped-2.log",
+      "command": [
+        "make",
+        "benchmark-wayland-uncapped",
+        "BENCH_FRAMES=13000",
+        "WARMUP=2600"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 0.683549,
+      "active_bytes": 347603.6,
+      "elapsed_s": 9.663776,
+      "fps": 1345.229856321173,
+      "frame_ms": 0.7433673846153847,
+      "bytes_per_frame": 349055.5236923077,
+      "gc_cpu_ms": 125.244
+    },
+    {
+      "version": "master",
+      "mode": "uncapped",
+      "round": 3,
+      "log": "long-uncapped/master-uncapped-3.log",
+      "command": [
+        "make",
+        "benchmark-wayland-uncapped",
+        "BENCH_FRAMES=13000",
+        "WARMUP=2600"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 0.688602,
+      "active_bytes": 347568.7,
+      "elapsed_s": 9.867857,
+      "fps": 1317.4086328977,
+      "frame_ms": 0.7590659230769231,
+      "bytes_per_frame": 349012.5403076923,
+      "gc_cpu_ms": 138.137
+    },
+    {
+      "version": "branch",
+      "mode": "uncapped",
+      "round": 1,
+      "log": "long-uncapped/branch-uncapped-1.log",
+      "command": [
+        "make",
+        "benchmark-wayland-uncapped",
+        "BENCH_FRAMES=13000",
+        "WARMUP=2600"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 0.706461,
+      "active_bytes": 346517.5,
+      "elapsed_s": 9.979977,
+      "fps": 1302.608212423736,
+      "frame_ms": 0.7676905384615386,
+      "bytes_per_frame": 348015.1569230769,
+      "gc_cpu_ms": 124.164
+    },
+    {
+      "version": "branch",
+      "mode": "uncapped",
+      "round": 2,
+      "log": "long-uncapped/branch-uncapped-2.log",
+      "command": [
+        "make",
+        "benchmark-wayland-uncapped",
+        "BENCH_FRAMES=13000",
+        "WARMUP=2600"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 0.695436,
+      "active_bytes": 346624.6,
+      "elapsed_s": 9.84711,
+      "fps": 1320.1842977279628,
+      "frame_ms": 0.7574700000000001,
+      "bytes_per_frame": 348093.19384615385,
+      "gc_cpu_ms": 124.052
+    },
+    {
+      "version": "branch",
+      "mode": "uncapped",
+      "round": 3,
+      "log": "long-uncapped/branch-uncapped-3.log",
+      "command": [
+        "make",
+        "benchmark-wayland-uncapped",
+        "BENCH_FRAMES=13000",
+        "WARMUP=2600"
+      ],
+      "device": "DEVICE cpu=\"11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz\" pixels=720x520 logical=720x520 gl=\"NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2\"",
+      "active_ms": 0.701566,
+      "active_bytes": 346555.1,
+      "elapsed_s": 9.939624,
+      "fps": 1307.896556248003,
+      "frame_ms": 0.7645864615384615,
+      "bytes_per_frame": 348005.57046153845,
+      "gc_cpu_ms": 118.863
+    }
+  ],
+  "source_lines": {
+    "master_physical": 17300,
+    "before_cleanup_physical": 17355,
+    "branch_physical": 17292,
+    "master_code": 15307,
+    "branch_code": 15289
+  },
+  "dependencies": [
+    "DEPENDENCY cffi version=NIL source=/home/robertb/quicklisp/dists/quicklisp/software/cffi-20260101-git/",
+    "DEPENDENCY zpb-ttf version=1.0.6 source=/home/robertb/quicklisp/dists/quicklisp/software/zpb-ttf-20250622-git/",
+    "DEPENDENCY font-discovery version=1.0.0 source=/home/robertb/quicklisp/dists/quicklisp/software/font-discovery-20260101-git/",
+    "DEPENDENCY trivial-features version=NIL source=/home/robertb/quicklisp/dists/quicklisp/software/trivial-features-20250622-git/",
+    "DEPENDENCY alexandria version=1.0.1 source=/home/robertb/quicklisp/dists/quicklisp/software/alexandria-20241012-git/"
+  ]
+}
