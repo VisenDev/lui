@@ -1,18 +1,20 @@
 ;;; Run in a fresh process: sbcl --script tests/font-search.lisp
 (load "scripts/setup.lisp")
-(asdf:load-system "lui/native")
+(asdf:load-system "lui/font")
+(dolist (name '("LUI" "LUI.BACKEND" "LUI.RETAINED"))
+  (assert (null (find-package name))))
 #+(and linux (not darwin))
 (assert (find-package :org.shirakumo.font-discovery))
 #-(and linux (not darwin))
 (assert (not (find-package :org.shirakumo.font-discovery)))
 
-(in-package #:lui.backend)
-(setf lui.protocols:*font-discovery-p* nil)
+(in-package #:lui.font)
+(setf lui.font:*font-discovery-p* nil)
 (let* ((path (truename (native-resolve-face :sans-serif :normal)))
-       (lui.protocols:*font-path* path)
-       (lui.protocols:*font-paths* (list (cons '(:monospace :bold) path)))
-       (lui.protocols:*font-directories* (list (uiop:pathname-directory-pathname path)))
-       (lui.protocols:*font-names* (list (list '(:sans-serif :normal)
+       (lui.font:*font-path* path)
+       (lui.font:*font-paths* (list (cons '(:monospace :bold) path)))
+       (lui.font:*font-directories* (list (uiop:pathname-directory-pathname path)))
+       (lui.font:*font-names* (list (list '(:sans-serif :normal)
                                 "missing-lui-test-font.ttf"
                                 (file-namestring path))))
        (lui.protocols:font (lui.protocols:font-open)))
@@ -35,10 +37,10 @@
        (nested (merge-pathnames "Fonts/TTF/LuiTest-Regular.ttf" root))
        (direct (merge-pathnames "LuiTest-Regular.ttf" root))
        (missing (merge-pathnames "missing/" root))
-       (lui.protocols:*font-path* nil)
-       (lui.protocols:*font-paths* nil)
-       (lui.protocols:*font-directories* (list missing root))
-       (lui.protocols:*font-names*
+       (lui.font:*font-path* nil)
+       (lui.font:*font-paths* nil)
+       (lui.font:*font-directories* (list missing root))
+       (lui.font:*font-names*
          '(((:sans-serif :normal) "LuiTest-Regular.ttf")
            ((:sans-serif :bold) "LuiTest-Regular.ttf")
            ((:monospace :normal) "LuiTest-Regular.ttf")
@@ -70,19 +72,19 @@
                  (list "env" (format nil "XDG_DATA_HOME=~A" root)
                        "sbcl" "--noinform" "--non-interactive"
                        "--load" "scripts/setup.lisp"
-                       "--eval" "(asdf:load-system \"lui/native\")"
+                       "--eval" "(asdf:load-system \"lui/font\")"
                        "--eval"
                        (format nil
-                               "(let ((lui.protocols:*font-discovery-p* nil)
-                                      (lui.protocols:*font-directories* nil)
-                                      (lui.protocols:*font-names*
+                               "(let ((lui.font:*font-discovery-p* nil)
+                                      (lui.font:*font-directories* nil)
+                                      (lui.font:*font-names*
                                         '(((:sans-serif :normal)
                                            ~S))))
                                   (let ((font (lui.protocols:font-open ~S)))
                                     (lui.protocols:font-close font))
                                   (assert (equal ~S
                                     (funcall (find-symbol \"NATIVE-RESOLVE-FACE\"
-                                                          :lui.backend)
+                                                          :lui.font)
                                              :sans-serif :normal))))"
                                "LuiTest-Regular.ttf" user-font
                                (truename user-font)))
@@ -91,7 +93,7 @@
          ;; Direct matches and explicit overrides retain precedence.
          (uiop:copy-file source direct)
          (assert (equal (truename direct) (native-resolve-face :sans-serif :normal)))
-         (let ((lui.protocols:*font-paths* (list (cons '(:sans-serif :normal) source))))
+         (let ((lui.font:*font-paths* (list (cons '(:sans-serif :normal) source))))
            (assert (equal source (native-resolve-face :sans-serif :normal))))
          ;; No stale process-wide cache: removed fonts stop resolving.
          (delete-file direct)
@@ -104,9 +106,9 @@
 (format t "Recursive font discovery and precedence passed.~%")
 
 #+(and linux (not darwin))
-(let ((lui.protocols:*font-discovery-p* t)
-      (lui.protocols:*font-directories* nil)
-      (lui.protocols:*font-names* nil))
+(let ((lui.font:*font-discovery-p* t)
+      (lui.font:*font-directories* nil)
+      (lui.font:*font-names* nil))
   (dolist (family '(:sans-serif :monospace))
     (dolist (weight '(:normal :bold))
       (let ((lui.protocols:font (lui.protocols:font-open (native-resolve-face family weight))))
@@ -119,10 +121,10 @@
 (let* ((path (truename (native-resolve-face :sans-serif :normal)))
        (symbol 'org.shirakumo.font-discovery:list-fonts)
        (original (symbol-function symbol))
-       (lui.protocols:*font-discovery-p* t)
-       (lui.protocols:*font-paths* nil)
-       (lui.protocols:*font-directories* nil)
-       (lui.protocols:*font-names* nil))
+       (lui.font:*font-discovery-p* t)
+       (lui.font:*font-paths* nil)
+       (lui.font:*font-directories* nil)
+       (lui.font:*font-names* nil))
   (unwind-protect
        (progn
          (setf (symbol-function symbol)
@@ -139,7 +141,7 @@
                (lambda (&rest options)
                  (declare (ignore options))
                  (error "Simulated unavailable Fontconfig")))
-         (let ((lui.protocols:*font-paths* (list (cons '(:sans-serif :normal) path))))
+         (let ((lui.font:*font-paths* (list (cons '(:sans-serif :normal) path))))
            (assert (equal path (native-resolve-face :sans-serif :normal))))
          (assert (handler-case (progn (native-resolve-face :sans-serif :normal) nil)
                    (lui.protocols:font-error () t))))

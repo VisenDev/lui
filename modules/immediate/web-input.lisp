@@ -456,20 +456,20 @@
         (readline-key key :control control
                       :alt alt :shift shift))
       (cdr (assoc key
-                  '(("ArrowLeft" . key-left)
-                    ("ArrowRight" . key-right)
-                    ("ArrowUp" . key-up)
-                    ("ArrowDown" . key-down)
-                    ("Home" . key-home) ("End" . key-end)
-                    ("PageUp" . key-page-up)
-                    ("PageDown" . key-page-down)
-                    ("Backspace" . key-backspace)
-                    ("Delete" . key-delete)
-                    ("Escape" . key-escape))
+                  '(("ArrowLeft" . lui.key:left)
+                    ("ArrowRight" . lui.key:right)
+                    ("ArrowUp" . lui.key:up)
+                    ("ArrowDown" . lui.key:down)
+                    ("Home" . lui.key:home) ("End" . lui.key:end)
+                    ("PageUp" . lui.key:page-up)
+                    ("PageDown" . lui.key:page-down)
+                    ("Backspace" . lui.key:backspace)
+                    ("Delete" . lui.key:delete)
+                    ("Escape" . lui.key:escape))
                   :test #'string=))))
 
 (fn (send-browser-key t)
-    ((session input-session) (event t) (key key-code))
+    ((session input-session) (event t) (key lui.key:key))
   "Queue a translated key while suppressing its duplicate browser action."
   (input-stop event)
   (input-send session (event-make :kind :key :key key)))
@@ -477,10 +477,10 @@
 (fn (browser-menu-key boolean)
     ((session input-session) (event t) (key string) (context context))
   "Handle menu keys while preserving browser actions on unconfigured targets."
-  (let ((translated (cond ((string= key "ContextMenu") key-kb-menu)
-                          ((string= key "F10") key-f10))))
+  (let ((translated (cond ((string= key "ContextMenu") lui.key:kb-menu)
+                          ((string= key "F10") lui.key:f10))))
     (when translated
-      (when (and (or (eq translated key-kb-menu)
+      (when (and (or (eq translated lui.key:kb-menu)
                      (= *event-modifiers* 1))
                  (%context-menu-focus-p context))
         (send-browser-key session event translated))
@@ -531,7 +531,7 @@
         ((string= key "Tab")
          (input-stop event)
          (input-send session (event-make :kind :tab
-                                         :key (when shift key-backward))))
+                                         :key (when shift lui.key:backward))))
         ((or (string= key "Enter")
              (and (string= key " ")
                   (activation-focused-p input)))
@@ -539,17 +539,17 @@
          (input-send session (event-make :kind
                                          :activate
                                          :key (if (string= key "Enter")
-                                                  key-enter nil))))
+                                                  lui.key:enter nil))))
         (command
          (input-stop event)
          (input-send session (event-make
                               :kind :key
                               :key (if (and editing shift)
                                        (case command
-                                         (key-left key-shift-left)
-                                         (key-right key-shift-right)
-                                         (key-home key-shift-home)
-                                         (key-end key-shift-end)
+                                         (lui.key:left lui.key:shift-left)
+                                         (lui.key:right lui.key:shift-right)
+                                         (lui.key:home lui.key:shift-home)
+                                         (lui.key:end lui.key:shift-end)
                                          (otherwise command))
 
                                        ;; else
@@ -627,7 +627,7 @@
                    (/= (edit-state-anchor state)
                        (edit-state-cursor state)))
           (input-send session (event-make :kind :key
-                                          :key key-backspace)))))))
+                                          :key lui.key:backspace)))))))
 
 (fn (handle-browser-blur t)
     ((session input-session) event)

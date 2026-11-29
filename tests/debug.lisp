@@ -103,7 +103,7 @@
                        :action))))
       ;; App tab navigation consumes the frame root; the debugger must persist.
       (setf (context-focus context) (widget-id :tab-a context))
-      (frame (event-make :kind :key :key lui.protocols:key-right))
+      (frame (event-make :kind :key :key lui.key:right))
       (assert (eq page :b))
       (assert (node (id :debugger)))
       ;; Background capture must not introduce a keyboard focus stop.
@@ -111,7 +111,7 @@
       (frame (event-make :kind :tab))
       (assert (equal (widget-key (context-focus context)) (id
               :close)))
-      (frame (event-make :kind :tab :key lui.protocols:key-backward))
+      (frame (event-make :kind :tab :key lui.key:backward))
       (assert (eq (widget-key (context-focus context)) :tab-b))
       ;; Visible disclosure controls really collapse and expand their subtree.
       (frame (event-make :kind :activate
@@ -175,16 +175,16 @@
       (frame) (frame)
       (assert (= 60 (width)))
       (frame (event-make :kind :key :id (id :resize) :key
-                         lui.protocols:key-home))
+                         lui.key:home))
       (assert (= 25 (width)))
       (frame (event-make :kind :key :id (id :resize) :key
-                         lui.protocols:key-left))
+                         lui.key:left))
       (assert (= 27 (width)))
       (frame (event-make :kind :key :id (id :resize) :key
-                         lui.protocols:key-end))
+                         lui.key:end))
       (assert (= 68 (width)))
       (frame (event-make :kind :key :id (id :resize) :key
-                         lui.protocols:key-right))
+                         lui.key:right))
       (assert (= 66 (width))))))
 
 (fn test-properties ()
@@ -243,13 +243,13 @@
                    (element-content (node :details-resize)))))
       (let ((split (box-height (element-box (node :property-pane)))))
         (frame (event-make :kind :key :id (id :details-resize)
-                           :key lui.protocols:key-up))
+                           :key lui.key:up))
         (assert (> (box-height (element-box (node :property-pane))) split))
         (frame (event-make :kind :key :id (id :details-resize)
-                           :key lui.protocols:key-down))
+                           :key lui.key:down))
         (assert (= (box-height (element-box (node :property-pane))) split)))
       (frame (event-make :kind :key :id (id :details-resize)
-                         :key lui.protocols:key-home))
+                         :key lui.key:home))
       (assert (node :tree))
       (assert (equal (list :id (widget-id :field context))
                 (debugger-state-selected state)))
@@ -356,7 +356,7 @@
       (select)
       (assert (> (box-height (element-box (node :property-pane))) 6))
       (frame (event-make :kind :key :id (id :details-resize)
-                         :key lui.protocols:key-end))
+                         :key lui.key:end))
       (assert (null (node :details)))
       (assert (null (debugger-state-selected state))))))
 
@@ -409,7 +409,7 @@
           ;; Check the reported width and the narrow, wrapped-title variant.
           (dolist (sidebar-width '(40 25))
             (setf (debugger-state-width state) sidebar-width)
-            (frame (event-make :kind :key :key lui.protocols:key-home
+            (frame (event-make :kind :key :key lui.key:home
                                :id (id :details-resize)))
             (fully-visible (node :close))
             (fully-visible (aref (element-children (node :header)) 0))

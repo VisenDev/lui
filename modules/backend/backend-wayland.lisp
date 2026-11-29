@@ -901,32 +901,32 @@ Free all interface allocations on return or error; proxies must not outlive it."
            (editor (wayland-editor-command state symbol context))
            (command
             (cdr (assoc symbol
-                        '((#xff51 . key-left) (#xff53 . key-right)
-                          (#xff52 . key-up) (#xff54 . key-down)
-                          (#xff50 . key-home) (#xff57 . key-end)
-                          (#xff08 . key-backspace) (#xffff .
-                                                        key-delete)
-                          (#xff1b . key-escape)
-                          (#xff67 . key-kb-menu)
-                          (#xffc7 . key-f10))))))
+                        '((#xff51 . lui.key:left) (#xff53 . lui.key:right)
+                          (#xff52 . lui.key:up) (#xff54 . lui.key:down)
+                          (#xff50 . lui.key:home) (#xff57 . lui.key:end)
+                          (#xff08 . lui.key:backspace) (#xffff .
+                                                        lui.key:delete)
+                          (#xff1b . lui.key:escape)
+                          (#xff67 . lui.key:kb-menu)
+                          (#xffc7 . lui.key:f10))))))
 
       ;; Shared editor commands and activation take precedence over text.
       (cond ((and (member symbol '(#x63 #x43 #x76 #x56))
                   (wayland-modifier-active-p state "Control")
                   (not (wayland-modifier-active-p state "Mod1")))
              (wayland-queue-input :key :key (if (member symbol '(#x63 #x43))
-                                       key-copy key-paste)))
+                                       lui.key:copy lui.key:paste)))
             (editor (wayland-queue-input :key :key editor))
             (shortcut (wayland-queue-input :key :key shortcut))
             ((member symbol '(#xff09 #xfe20))
              (wayland-queue-input :tab :key
                           (when (or (= symbol #xfe20)
                                     (wayland-modifier-active-p state "Shift"))
-                            key-backward)))
+                            lui.key:backward)))
             ((and (= symbol 32) context
                   (backend-activation-p context))
              (wayland-queue-input :activate))
-            ((= symbol #xff0d) (wayland-queue-input :activate :key key-enter))
+            ((= symbol #xff0d) (wayland-queue-input :activate :key lui.key:enter))
             (command (wayland-queue-input :key :key command))
             (t
 

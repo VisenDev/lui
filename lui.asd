@@ -9,7 +9,8 @@
                 :components ((:file "protocols/package")
                              (:file "protocols/01-fn")
                              (:file "protocols/02-conditions")
-                             (:file "protocols/02-key")
+                             (:file "key/package")
+                             (:file "key/02-key")
                              (:file "protocols/03-text")
                              (:file "protocols/04-runtime")
                              (:file "protocols/05-geometry")
@@ -160,12 +161,20 @@
              (uiop:symbol-call :%lui.tests.seven.circles :run-tests)
              (uiop:symbol-call :%lui.tests.seven.cells :run-tests)))
 
-(defsystem "lui/native"
-  :description "Native font provider, independent of either UI module"
+(defsystem "lui/font"
+  :description "Native font discovery, TrueType parsing, metrics and outlines"
   :defsystem-depends-on ("trivial-features")
-  :depends-on ("lui/backend-base" "cffi" "zpb-ttf"
+  :depends-on ("lui/protocols" "zpb-ttf"
                (:feature (:and :linux (:not :darwin)) "font-discovery"))
-  :components ((:file "modules/backend/backend-common")))
+  :serial t
+  :components ((:file "modules/font/package")
+               (:file "modules/font/config")
+               (:file "modules/font/discovery")
+               (:file "modules/font/native")))
+
+(defsystem "lui/native"
+  :description "Shared dependencies for native graphical backends"
+  :depends-on ("lui/backend-base" "lui/font" "cffi"))
 
 (defsystem "lui/pdf"
   :description "Render a layout to a single vector PDF page"

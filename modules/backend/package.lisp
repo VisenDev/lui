@@ -27,9 +27,7 @@
    #:gl-gpu-width #:gl-open-gpu #:gl-present-gpu #:gl-with-driver-float-mode
    #:global-lock #:global-unlock #:height #:host-preferred-backend
    #:intern-atom #:key-event #:keyboard-key #:keyboard-leave
-   #:keyboard-modifiers #:keyboard-repeat-info #:load-cursor
-   #:native-default-font #:native-discover-system-face #:native-font-loader
-   #:native-measure-text #:open-clipboard #:open-display #:origin
+   #:keyboard-modifiers #:keyboard-repeat-info #:load-cursor #:open-clipboard #:open-display #:origin
    #:pointer-button #:pointer-enter #:pointer-leave #:pointer-motion
    #:preferred-buffer-scale #:property #:property-notify #:release-capture
    #:render-pdf #:reset-clip #:seat-capabilities #:selection-notify

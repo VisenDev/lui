@@ -252,12 +252,12 @@
   "Translate a Windows virtual key and modifiers into a LUI input event."
   (let* ((*event-modifiers* (modifier-mask shift control alt super-p))
          (key (cdr (assoc code
-                          '((37 . key-left) (38 . key-up)
-                            (39 . key-right) (40 . key-down)
-                            (36 . key-home) (35 . key-end)
-                            (8 . key-backspace) (46 . key-delete)
-                            (27 . key-escape) (93 . key-kb-menu)
-                            (121 . key-f10)))))
+                          '((37 . lui.key:left) (38 . lui.key:up)
+                            (39 . lui.key:right) (40 . lui.key:down)
+                            (36 . lui.key:home) (35 . lui.key:end)
+                            (8 . lui.key:backspace) (46 . lui.key:delete)
+                            (27 . lui.key:escape) (93 . lui.key:kb-menu)
+                            (121 . lui.key:f10)))))
          (name (win32-key-name code))
          (shortcut (modified-character-key name *event-modifiers*))
          (clipboard (clipboard-shortcut-key name *event-modifiers*))
@@ -268,11 +268,11 @@
           ((or command shortcut)
              (event-make :kind :key :key (or command shortcut)))
           ((and (not alt) (= code 9))
-           (event-make :kind :tab :key (when shift key-backward)))
+           (event-make :kind :tab :key (when shift lui.key:backward)))
           ((and (= code 32) activation-p (not control) (not alt))
            (event-make :kind :activate))
           ((and (not alt) (= code 13))
-           (event-make :kind :activate :key key-enter))
+           (event-make :kind :activate :key lui.key:enter))
           ((and key (not alt))
            (event-make
             :kind :key :key

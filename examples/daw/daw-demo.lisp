@@ -819,7 +819,7 @@
   (and (not (or (session-pending session) (playing-p session)
                 (recording-p session)))
        (loop :for event :across (lui:events-for (lui:focused-widget))
-             :thereis (lui.protocols:event-shortcut-p event lui.protocols:key-s :primary t))))
+             :thereis (lui.protocols:event-shortcut-p event lui.key:s :primary t))))
 
 (defun session-footer (session)
   "Keep status visible and reveal optional MIDI setup and instructions on demand."

@@ -106,7 +106,7 @@
              (cond ((null line) nil)
                    ((string= line ":next") (list (event-make :kind :tab)))
                    ((string= line "")
-                    (list (event-make :kind :activate :key key-enter)))
+                    (list (event-make :kind :activate :key lui.key:enter)))
                    (t (list (event-make :kind :text :value line)))))))))
 
 ;; Terminal state, terminal capabilities and input decoding belong to uncursed.
@@ -134,7 +134,7 @@
   "Test whether the current input target is a text editor."
   (backend-text-input-p (backend-pending-input context (terminal-input-events terminal-input))))
 
-(fn (terminal-key-event (values)) ((terminal-input terminal-input) (key key-code))
+(fn (terminal-key-event (values)) ((terminal-input terminal-input) (key lui.key:key))
   "Queue a semantic keyboard event in the terminal input state."
   (push (event-make :kind :key :key key) (terminal-input-events terminal-input))
   (values))
@@ -182,7 +182,7 @@
   "Return the textual key name used by shared editor shortcut translation."
   (if (characterp kind) (string kind)
       ;; else
-      (and key (subseq (symbol-name key) 4))))
+      (and key (symbol-name key))))
 
 (fn (terminal-tab-p boolean)
     (kind control)
@@ -195,32 +195,31 @@
   (and control (characterp kind) (not (null
                                        (find kind "cq" :test #'char-equal)))))
 
-(fn (terminal-navigation-key (or null key-code))
+(fn (terminal-navigation-key (or null lui.key:key))
     (kind)
   "Translate uncursed key names, including function keys, to LUI constants."
   (case kind
-    (:left-arrow key-left) (:right-arrow key-right)
-    (:up-arrow key-up) (:down-arrow key-down)
+    (:left-arrow lui.key:left) (:right-arrow lui.key:right)
+    (:up-arrow lui.key:up) (:down-arrow lui.key:down)
     (otherwise
      (let ((key (when (keywordp kind)
-                  (find-symbol (concatenate 'string "KEY-" (symbol-name kind))
-                               :lui.protocols))))
-       (when (typep key 'key-code) key)))))
+                  (find-symbol (symbol-name kind) :lui.key))))
+       (when (typep key 'lui.key:key) key)))))
 
-(fn (terminal-editor-key (or null key-code))
+(fn (terminal-editor-key (or null lui.key:key))
     ((name (or null string)) (editing boolean) (modifiers integer))
   "Resolve editor commands without consuming chords on custom controls."
   (when (and name editing)
     (readline-key name :control (logtest modifiers 2)
                       :alt (logtest modifiers 4) :shift (logtest modifiers 1))))
 
-(fn (terminal-selection-key key-code)
-    ((key key-code) (editing boolean) (shift boolean))
+(fn (terminal-selection-key lui.key:key)
+    ((key lui.key:key) (editing boolean) (shift boolean))
   "Extend text selections while leaving custom-control navigation keys intact."
   (if (and editing shift)
       (case key
-        (key-left key-shift-left) (key-right key-shift-right)
-        (key-home key-shift-home) (key-end key-shift-end)
+        (lui.key:left lui.key:shift-left) (lui.key:right lui.key:shift-right)
+        (lui.key:home lui.key:shift-home) (lui.key:end lui.key:shift-end)
         (otherwise key))
       ;; else
       key))
@@ -244,15 +243,15 @@
       ((terminal-quit-p kind control)
        (setf (terminal-input-quit-p terminal-input) t))
       ((terminal-tab-p kind control)
-       (push (event-make :kind :tab :key (when shift key-backward))
+       (push (event-make :kind :tab :key (when shift lui.key:backward))
              (terminal-input-events terminal-input)))
       ((or (eql kind #\Newline) (eql kind #\Return))
-       (push (event-make :kind :activate :key key-enter) (terminal-input-events
+       (push (event-make :kind :activate :key lui.key:enter) (terminal-input-events
                                                               terminal-input)))
       ((or command shortcut) (terminal-key-event terminal-input (or command shortcut)))
-      ((or (eql kind #\Rubout) (eq key key-backspace))
-       (terminal-key-event terminal-input key-backspace))
-      ((eql kind #\Escape) (terminal-key-event terminal-input key-escape))
+      ((or (eql kind #\Rubout) (eq key lui.key:backspace))
+       (terminal-key-event terminal-input lui.key:backspace))
+      ((eql kind #\Escape) (terminal-key-event terminal-input lui.key:escape))
       (key (terminal-key-event terminal-input (terminal-selection-key key editing shift)))
       ((and (characterp kind) (not control) (not alt))
        (terminal-character-input terminal-input context kind))))
@@ -309,7 +308,7 @@
            (cond ((and (terminal-input-escape-time terminal-input)
                        (>= (- now (terminal-input-escape-time terminal-input))
                            (* 0.1f0 internal-time-units-per-second)))
-                  (terminal-key-event terminal-input key-escape)
+                  (terminal-key-event terminal-input lui.key:escape)
                   (setf (terminal-input-pending terminal-input) ""
                         (terminal-input-escape-time terminal-input) nil))
                  ((null (terminal-input-escape-time terminal-input))

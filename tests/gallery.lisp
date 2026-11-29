@@ -184,7 +184,7 @@
       (frame)
       (setf (context-focus context) (widget-id '(:page :controls)
                                       context))
-      (frame (list (lui.protocols:event-make :kind :key :key lui.protocols:key-right)))
+      (frame (list (lui.protocols:event-make :kind :key :key lui.key:right)))
       (assert (eq (%lui.example.demo::gallery-page gallery) :editing))
       (frame)
       (assert (gethash (widget-id :editor context)

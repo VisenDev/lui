@@ -86,13 +86,13 @@
       (pointer :move 7.9 48)
       (pointer :release 7.9 48 :primary 0)
       (assert (= 2 (length (session-selection session))))
-      (frame (list (lui.protocols:event-make :kind :key :key lui.protocols:key-delete)))
+      (frame (list (lui.protocols:event-make :kind :key :key lui.key:delete)))
       (assert (null (at 62 2)))
       (assert (null (at 65 4)))
       ;; Ordinary letters no longer trigger destructive editor commands.
       (frame (list (lui.protocols:event-make :kind :text :value "z")))
       (assert (null (at 62 2)))
-      (frame (list (lui.protocols:event-make :kind :key :key lui.protocols:key-z
+      (frame (list (lui.protocols:event-make :kind :key :key lui.key:z
                                          :modifiers 2)))
       (assert (at 62 2))
       (assert (at 65 4))
@@ -274,7 +274,7 @@
            (lui:with-frame
                (context 1200 1200 :events
                         (list (lui.protocols:event-make :kind :text :value "x")
-                              (lui.protocols:event-make :kind :key :key lui.protocols:key-s
+                              (lui.protocols:event-make :kind :key :key lui.key:s
                                                      :modifiers 2)))
              (%lui.example.daw-demo:draw session))
            (assert (probe-file path))

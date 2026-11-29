@@ -49,54 +49,54 @@
       (with-frame (context 60 5) (draw))
       (setf (context-focus context) (widget-id :edit context))
       (assert (text-field-focused-p context))
-      (key lui.protocols:key-home lui.protocols:key-right lui.protocols:key-delete lui.protocols:key-end lui.protocols:key-left
-           lui.protocols:key-backspace)
+      (key lui.key:home lui.key:right lui.key:delete lui.key:end lui.key:left
+           lui.key:backspace)
       (assert (string= text "apha beta gama"))
-      (key lui.protocols:key-home lui.protocols:key-kill-end lui.protocols:key-yank)
+      (key lui.key:home lui.key:kill-end lui.key:yank)
       (assert (string= text "apha beta gama"))
-      (key lui.protocols:key-kill-word lui.protocols:key-kill-word)
+      (key lui.key:kill-word lui.key:kill-word)
       (assert (string= text "apha "))
-      (key lui.protocols:key-yank)
+      (key lui.key:yank)
       (assert (string= text "apha beta gama"))
-      (key lui.protocols:key-home lui.protocols:key-word-right lui.protocols:key-word-right
-           lui.protocols:key-kill-start)
+      (key lui.key:home lui.key:word-right lui.key:word-right
+           lui.key:kill-start)
       (assert (string= text " gama"))
-      (key lui.protocols:key-yank lui.protocols:key-end lui.protocols:key-transpose)
+      (key lui.key:yank lui.key:end lui.key:transpose)
       (assert (string= text "apha beta gaam"))
-      (key lui.protocols:key-home lui.protocols:key-kill-word-forward)
+      (key lui.key:home lui.key:kill-word-forward)
       (assert (string= text " beta gaam"))
-      (key lui.protocols:key-yank lui.protocols:key-home lui.protocols:key-word-right
-           lui.protocols:key-shift-word-right)
+      (key lui.key:yank lui.key:home lui.key:word-right
+           lui.key:shift-word-right)
       (insert "|")
       (assert (string= text "apha| gaam"))
-      (key lui.protocols:key-select-all)
+      (key lui.key:select-all)
       (insert (format nil "one~%two three"))
-      (key lui.protocols:key-home lui.protocols:key-kill-end)
+      (key lui.key:home lui.key:kill-end)
       (assert (string= text (format nil "one~%")))
-      (key lui.protocols:key-yank lui.protocols:key-up lui.protocols:key-home lui.protocols:key-kill-end
-           lui.protocols:key-kill-end)
+      (key lui.key:yank lui.key:up lui.key:home lui.key:kill-end
+           lui.key:kill-end)
       (assert (string= text "two three"))
-      (key lui.protocols:key-yank)
+      (key lui.key:yank)
       (assert (string= text (format nil "one~%two three")))
-      (key lui.protocols:key-select-all)
+      (key lui.key:select-all)
       (insert "Raven River")
-      (key lui.protocols:key-kill-word)
+      (key lui.key:kill-word)
       (assert (string= text "Raven "))))
-  (assert (eq lui.protocols:key-home (lui.protocols:readline-key "a" :control t)))
-  (assert (eq lui.protocols:key-select-all
+  (assert (eq lui.key:home (lui.protocols:readline-key "a" :control t)))
+  (assert (eq lui.key:select-all
               (lui.protocols:readline-key "A" :control t :shift t)))
-  (assert (eq lui.protocols:key-word-left
+  (assert (eq lui.key:word-left
               (lui.protocols:readline-key "ArrowLeft" :control t)))
-  (assert (eq lui.protocols:key-word-right (lui.protocols:readline-key "f" :alt t)))
+  (assert (eq lui.key:word-right (lui.protocols:readline-key "f" :alt t)))
   ;; Selection replacement, empty-input boundaries, and shrink clamping.
   (let ((state (make-edit-state :cursor 50 :anchor 50)))
     (assert (string= "" (edit-text
                          "" state
                          (mapcar (lambda (key)
                                    (lui.protocols:event-make :kind :key :key key))
-                                 '(lui.protocols:key-left lui.protocols:key-backspace
-                                   lui.protocols:key-delete
-                                   lui.protocols:key-transpose lui.protocols:key-yank)))))
+                                 '(lui.key:left lui.key:backspace
+                                   lui.key:delete
+                                   lui.key:transpose lui.key:yank)))))
     (assert (zerop (edit-state-cursor state)))))
 
 (defun test-searchable-combobox ()
@@ -134,14 +134,14 @@
         ;; Enter with no explicit highlight preserves the custom spelling.
         (frame (lui.protocols:event-make :kind :activate))
         (assert (and (equal value "gAM") (null (node '(:combo :popup)))))
-        (frame (key lui.protocols:key-down) (lui.protocols:event-make :kind :activate))
+        (frame (key lui.key:down) (lui.protocols:event-make :kind :activate))
         (assert (and changed (equal value "Gamma")))
-        (frame (key lui.protocols:key-select-all) (lui.protocols:event-make :kind :text :value "Unlisted"))
+        (frame (key lui.key:select-all) (lui.protocols:event-make :kind :text :value "Unlisted"))
         (assert (and changed (equal value "Unlisted") (null (node '(:combo
                     :popup)))))
-        (frame (key lui.protocols:key-escape))
+        (frame (key lui.key:escape))
         (assert (equal value "Unlisted"))
-        (frame (key lui.protocols:key-select-all) (key lui.protocols:key-backspace))
+        (frame (key lui.key:select-all) (key lui.key:backspace))
         (assert (and changed (equal value "")))
         (let* ((lui.protocols:box (bounds '(:combo :choice 1)))
                (x (+ (lui.protocols:box-x lui.protocols:box) 0.5)) (y (+ (lui.protocols:box-y lui.protocols:box) 0.5)))
@@ -151,13 +151,13 @@
                     :popup)))))
         (assert (= next-y (lui.protocols:box-y (bounds :next)))))
       (setf top 10)
-      (frame (key lui.protocols:key-down))
+      (frame (key lui.key:down))
       (let ((popup (bounds '(:combo :popup))))
         (assert (= (+ (lui.protocols:box-y popup) (lui.protocols:box-height popup)) (lui.protocols:box-y (bounds
                   :combo)))))
       (frame (lui.protocols:event-make :kind :press :x 36 :y 0))
       (assert (null (node '(:combo :popup))))
-      (frame (key lui.protocols:key-down))
+      (frame (key lui.key:down))
       (frame (lui.protocols:event-make :kind :tab))
       (assert (and (eq :next (widget-key (context-focus context))) (null
               (node '(:combo :popup)))))
@@ -190,17 +190,17 @@
                  (draw))))
       (with-frame (context 40 4) (draw))
       (setf (context-focus context) (widget-id :one context))
-      (key :one lui.protocols:key-right)
+      (key :one lui.key:right)
       (assert (eq selected :two))
       (assert (eq (widget-key (context-focus context)) :two))
       (assert (context-focus-visible-p context))
-      (key :two lui.protocols:key-right)
+      (key :two lui.key:right)
       (assert (eq selected :one))
-      (key :one lui.protocols:key-end)
+      (key :one lui.key:end)
       (assert (eq selected :two))
-      (key :two lui.protocols:key-home)
+      (key :two lui.key:home)
       (assert (eq selected :one))
-      (key :one lui.protocols:key-right lui.protocols:key-right)
+      (key :one lui.key:right lui.key:right)
       (assert (eq selected :one))
       (with-frame
           (context 40 4 :events (list (lui.protocols:event-make :kind :move :x 1 :y 0)))
@@ -247,18 +247,18 @@
       (assert (eq :pointer (cursor-at context 1 0)))
       (assert (eq :text (cursor-at context 1 3)))
       (assert (eq :not-allowed (cursor-at context 1 4)))
-      (frame (lui.protocols:event-make :kind :tab :key lui.protocols:key-backward))
+      (frame (lui.protocols:event-make :kind :tab :key lui.key:backward))
       (assert (eq :text (widget-key (context-focus context))))
       (frame (lui.protocols:event-make :kind :tab))
       (assert (eq :button (widget-key (context-focus context))))
-      (frame (lui.protocols:event-make :kind :tab :key lui.protocols:key-backward))
+      (frame (lui.protocols:event-make :kind :tab :key lui.key:backward))
       (assert (eq :text (widget-key (context-focus context))))
-      (frame (lui.protocols:event-make :kind :tab :key lui.protocols:key-backward))
+      (frame (lui.protocols:event-make :kind :tab :key lui.key:backward))
       (assert (eq :tab (widget-key (context-focus context))))
       (dolist (id '(:button :check :tab))
         (setf (context-focus context) (widget-id id context))
         (assert (activation-focused-p context))
-        (dolist (key '(lui.protocols:key-enter lui.protocols:key-space))
+        (dolist (key '(lui.key:enter lui.key:space))
           (frame (lui.protocols:event-make :kind :activate :key key))))
       (assert (= buttons 2))
       (assert (= tabs 2))
@@ -363,7 +363,7 @@
       (frame (lui.protocols:event-make :kind :key
                          :id (list :lui.scrollbar
                                    (widget-id :viewport context))
-                         :key lui.protocols:key-home))
+                         :key lui.key:home))
       (let ((*context* context))
         (assert (zerop (nth-value 1 (scroll-position :viewport))))
         (scroll-to :viewport 0 7))
@@ -385,7 +385,7 @@
       (frame (lui.protocols:event-make :kind :key
                          :id (list :lui.scrollbar
                                    (widget-id :viewport context))
-                         :key lui.protocols:key-home))
+                         :key lui.key:home))
       (let ((*context* context))
         (assert (= 5 (scroll-position :viewport)))
         (assert (zerop (nth-value 1 (scroll-position :viewport))))))))
@@ -544,25 +544,25 @@
 
       ;; Keyboard opening focuses the first enabled row and skips disabled rows.
       (setf (context-focus context) (gethash :file ids))
-      (key lui.protocols:key-down)
+      (key lui.key:down)
       (assert (= 1 (depth)))
       (assert (equal (context-focus context) (gethash :first ids)))
-      (key lui.protocols:key-down)
+      (key lui.key:down)
       (assert (equal (context-focus context) (gethash :sub ids)))
-      (key lui.protocols:key-right)
+      (key lui.key:right)
       (assert (= 2 (depth)))
 
       ;; Escape restores each parent trigger, then closes the root menu.
-      (key lui.protocols:key-escape)
+      (key lui.key:escape)
       (assert (= 1 (depth)))
       (assert (equal (context-focus context) (gethash :sub ids)))
-      (key lui.protocols:key-escape)
+      (key lui.key:escape)
       (assert (= 0 (depth)))
       (assert (equal (context-focus context) (gethash :file ids)))
 
       ;; A disabled sibling must not dismiss the currently open menu.
       (setf disabled t)
-      (key lui.protocols:key-down)
+      (key lui.key:down)
       (assert (= 1 (depth)))
       (frame (lui.protocols:event-make :kind :press :x 59 :y 19))
       (assert (= 0 (depth)))
@@ -570,9 +570,9 @@
 
       ;; Activating a nested action closes the whole chain exactly once.
       (setf (context-focus context) (gethash :file ids))
-      (key lui.protocols:key-down)
-      (key lui.protocols:key-end)
-      (key lui.protocols:key-right)
+      (key lui.key:down)
+      (key lui.key:end)
+      (key lui.key:right)
       (assert (equal (context-focus context) (gethash :action ids)))
       (frame (lui.protocols:event-make :kind :activate :id (gethash :action ids)))
       (assert (= 1 actions))
@@ -592,7 +592,7 @@
 
       ;; Tab leaves the popup rather than visiting its detached rows.
       (setf (context-focus context) (gethash :file ids))
-      (key lui.protocols:key-down)
+      (key lui.key:down)
       (frame (lui.protocols:event-make :kind :tab))
       (assert (= 0 (depth)))
       (assert (equal (context-focus context) (gethash :after ids)))
@@ -616,20 +616,20 @@
 
       ;; Keyboard opening must not acquire hover-only dismissal behavior.
       (setf (context-focus context) (gethash :edit ids))
-      (key lui.protocols:key-down)
+      (key lui.key:down)
       (frame (lui.protocols:event-make :kind :move :x 58 :y 18))
       (assert (= 1 (depth)))
-      (key lui.protocols:key-escape)
+      (key lui.key:escape)
 
       ;; Root arrows cycle within the same bar once the sibling is enabled.
       (setf disabled nil)
       (frame)
       (setf (context-focus context) (gethash :file ids))
-      (key lui.protocols:key-down)
-      (key lui.protocols:key-right)
+      (key lui.key:down)
+      (key lui.key:right)
       (assert (equal (aref (context-floating-path context) 0)
                      (gethash :edit ids)))
-      (key lui.protocols:key-left)
+      (key lui.key:left)
       (assert (equal (aref (context-floating-path context) 0)
                      (gethash :file ids))))))
 
@@ -796,7 +796,7 @@
       (frame (lui.protocols:event-make :kind :tab))
       (assert (equal (context-focus context)
                      (dialog-action-id context "Cancel")))
-      (frame (lui.protocols:event-make :kind :key :key lui.protocols:key-escape))
+      (frame (lui.protocols:event-make :kind :key :key lui.key:escape))
       (assert (eq answer :cancel))
       (assert (not (has-text-p context "Delete this order?")))
       (assert (equal (context-focus context) (widget-id :behind context)))
@@ -833,7 +833,7 @@
     (with-frame (context 40 12))
     (assert (visible-text-p context "Second error"))
     (with-frame (context 40 12 :events
-                         (list (lui.protocols:event-make :kind :key :key lui.protocols:key-escape))))
+                         (list (lui.protocols:event-make :kind :key :key lui.key:escape))))
     (with-frame (context 40 12))
     (assert (null (context-messages context)))
     (assert (null (context-modal context))))
@@ -851,7 +851,7 @@
       (assert (visible-text-p context "Proceed?"))
       (assert (not (has-text-p context "Waiting error")))
       (with-frame (context 80 24 :events
-                           (list (lui.protocols:event-make :kind :key :key lui.protocols:key-escape)))
+                           (list (lui.protocols:event-make :kind :key :key lui.key:escape)))
         (draw))
       (assert (eq answer :cancel))
       (assert (= 1 (length (context-messages context))))
@@ -899,7 +899,7 @@
                                     (context-ids context)))))
                  (frame (lui.protocols:event-make :kind :press :button :secondary
                                     :x (+ (lui.protocols:box-x lui.protocols:box) 1) :y (+ (lui.protocols:box-y lui.protocols:box) 0.5)))))
-             (close-menu () (frame (lui.protocols:event-make :kind :key :key lui.protocols:key-escape))))
+             (close-menu () (frame (lui.protocols:event-make :kind :key :key lui.key:escape))))
       (frame)
       (open-menu)
       (assert (context-popup-draw context))
@@ -907,7 +907,7 @@
       (setf message "Updated")
       (frame)
       (assert (visible-text-p context "Updated"))
-      (frame (lui.protocols:event-make :kind :activate :key lui.protocols:key-enter))
+      (frame (lui.protocols:event-make :kind :activate :key lui.key:enter))
       (assert (= actions 1))
       (assert (null (context-popup-draw context)))
       (setf mode :inherit)
@@ -950,7 +950,7 @@
       (setf show t)
       (frame)
       (setf (context-focus context) (widget-id :menu-target context))
-      (frame (lui.protocols:event-make :kind :key :key lui.protocols:key-f10 :modifiers 1))
+      (frame (lui.protocols:event-make :kind :key :key lui.key:f10 :modifiers 1))
       (assert (context-popup-draw context))
       (close-menu)
       ;; Resizing invalidates pointer geometry for that input batch.
@@ -978,13 +978,13 @@
       (frame)
       (right-click)
       (assert (visible-text-p context "Child action"))
-      (frame (lui.protocols:event-make :kind :key :key lui.protocols:key-escape))
+      (frame (lui.protocols:event-make :kind :key :key lui.key:escape))
       (setf clip t)
       (frame)
       (right-click)
       (assert (null (context-popup-draw context)))
       (setf (context-focus context) (widget-id :parent-menu context))
-      (frame (lui.protocols:event-make :kind :key :key lui.protocols:key-kb-menu))
+      (frame (lui.protocols:event-make :kind :key :key lui.key:kb-menu))
       (assert (visible-text-p context "Parent action"))
       (assert (not (visible-text-p context "Child action"))))))
 
@@ -1015,7 +1015,7 @@
           (let ((press (lui.protocols:event-make :kind :press :button :primary
                                   :buttons 1 :x 1 :y 1))
                 (open (if keyboard
-                          (lui.protocols:event-make :kind :key :key lui.protocols:key-f10 :modifiers 1)
+                          (lui.protocols:event-make :kind :key :key lui.key:f10 :modifiers 1)
                           ;; else
                           (lui.protocols:event-make :kind :press :button :secondary
                                       :buttons 3 :x 1 :y 1))))
@@ -1031,7 +1031,7 @@
           (assert (not dragging))
           (assert (null (context-active context)))
           (assert (context-popup-draw context))
-          (frame (lui.protocols:event-make :kind :key :key lui.protocols:key-escape))
+          (frame (lui.protocols:event-make :kind :key :key lui.key:escape))
           (frame (lui.protocols:event-make :kind :move :buttons 0 :x 1 :y 1))
           (assert (= 1 cancellations)))))))
 
@@ -1094,7 +1094,7 @@
           (context 30 10 :events
                    (list (lui.protocols:event-make :kind :change :id :check :value t)
                          (lui.protocols:event-make :kind :key :id :text :key
-                                     lui.protocols:key-select-all)
+                                     lui.key:select-all)
                          (lui.protocols:event-make :kind :text :id :text
                                      :value "replacement")))
         (draw))

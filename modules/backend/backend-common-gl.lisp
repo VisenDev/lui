@@ -296,10 +296,10 @@ void main() {
 (fn (gl-text (values)) ((gl-gpu gl-gpu) (font font) (text string)
                         (x real) (y real) (color string))
   "Paint font glyph outlines at the requested font-baseline and color."
-  (gl-record-ink gl-gpu (list :text (native-font-loader font) (font-size font)
+  (gl-record-ink gl-gpu (list :text font (font-size font)
                         (copy-seq text) x y (copy-seq color)))
-  (let* ((loader (native-font-loader font))
-         (scale (float (/ (font-size font) (zpb-ttf:units/em loader)) 1.0f0))
+  (let* ((scale (float (/ (font-size font) (font-units-per-em font))
+                       1.0f0))
          (advance 0)
          (previous nil))
     (gl-color color 1)

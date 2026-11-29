@@ -5,43 +5,43 @@
 
 (defun test-shared-helpers ()
   ;; Key constants are package-owned symbols, including names shared with CL.
-  (dolist (key (list lui.protocols:key-enter lui.protocols:key-equal lui.protocols:key-quote lui.protocols:key-t
-                     lui.protocols:key-keypad-enter lui.protocols:key-shift-word-right))
-    (assert (eq (symbol-package key) (find-package :lui.protocols)))
+  (dolist (key (list lui.key:enter lui.key:equal lui.key:quote lui.key:t
+                     lui.key:keypad-enter lui.key:shift-word-right))
+    (assert (eq (symbol-package key) (find-package :lui.key)))
     (assert (eq key (symbol-value key)))
-    (assert (typep key 'lui.protocols:key-code)))
-  (assert (not (typep :enter 'lui.protocols:key-code)))
-  (assert (char= #\a (lui.protocols:key-to-char lui.protocols:key-a)))
-  (assert (null (lui.protocols:key-to-char lui.protocols:key-f1)))
-  (assert (equal (list lui.protocols:key-a lui.protocols:key-left-shift)
-                 (multiple-value-list (lui.protocols:key-from-char #\A))))
-  (assert (eq lui.protocols:key-enter (lui.protocols:key-from-char #\Newline)))
-  (assert (null (lui.protocols:key-from-char (code-char 955))))
+    (assert (typep key 'lui.key:key)))
+  (assert (not (typep :enter 'lui.key:key)))
+  (assert (char= #\a (lui.key:key->char lui.key:a)))
+  (assert (null (lui.key:key->char lui.key:f1)))
+  (assert (equal (list lui.key:a lui.key:left-shift)
+                 (multiple-value-list (lui.key:char->key #\A))))
+  (assert (eq lui.key:enter (lui.key:char->key #\Newline)))
+  (assert (null (lui.key:char->key (code-char 955))))
   ;; Activation remains observable before and after a control consumes input.
   (let ((context (make-test-context)))
     (with-frame (context 20 5 :events
                          (vector (lui.protocols:event-make :kind :activate :key
-                                             lui.protocols:key-enter
+                                             lui.key:enter
                                              :id :editor)))
-      (assert (lui:key-pressed-p lui.protocols:key-enter))
+      (assert (lui:key-pressed-p lui.key:enter))
       (assert (activated-p :editor))
       (take-events :editor)
-      (assert (lui:key-pressed-p lui.protocols:key-enter)))
+      (assert (lui:key-pressed-p lui.key:enter)))
     (with-frame (context 20 5 :events
                          (vector (lui.protocols:event-make :kind :activate :key
-                                             lui.protocols:key-enter)))
-      (assert (lui:key-pressed-p lui.protocols:key-enter)))
+                                             lui.key:enter)))
+      (assert (lui:key-pressed-p lui.key:enter)))
     (with-frame (context 20 5)
-      (assert (not (lui:key-pressed-p lui.protocols:key-enter)))))
+      (assert (not (lui:key-pressed-p lui.key:enter)))))
 
-  (assert (= 1 (list-index lui.protocols:key-down 0 3)))
-  (assert (= 2 (list-index lui.protocols:key-down 2 3)))
-  (assert (= 0 (list-index lui.protocols:key-home 2 3)))
-  (assert (null (list-index lui.protocols:key-down 0 0)))
+  (assert (= 1 (list-index lui.key:down 0 3)))
+  (assert (= 2 (list-index lui.key:down 2 3)))
+  (assert (= 0 (list-index lui.key:home 2 3)))
+  (assert (null (list-index lui.key:down 0 0)))
   (let* ((control (lui.protocols:event-make :kind :text :value (string (code-char 1))))
          (normalized (text-input-event control t)))
     (assert (eq :key (lui.protocols:event-kind normalized)))
-    (assert (eq lui.protocols:key-home (lui.protocols:event-key normalized)))
+    (assert (eq lui.key:home (lui.protocols:event-key normalized)))
     (assert (null (text-input-event control nil))))
   (multiple-value-bind (first end)
       (visible-span 999 20 10 4 26)
@@ -74,9 +74,9 @@
                (emit (make-element :width (fixed 100) :height (fixed 100))))))
       (with-frame (context 20 20) (draw))
       (with-frame (context 20 20 :events
-                           (list (lui.protocols:event-make :kind :key :key lui.protocols:key-escape
+                           (list (lui.protocols:event-make :kind :key :key lui.key:escape
                                              :id :key)))
-        (assert (lui:key-pressed-p lui.protocols:key-escape))
+        (assert (lui:key-pressed-p lui.key:escape))
         (assert (reveal-rect :view 30 40 4 4
                                             :leading-x 2 :leading-y 1))
         (draw))
@@ -144,7 +144,7 @@
     (assert (null (context-scroll-motion context)))
     (scroll-frame context (wheel 32))
     (let ((position (scroll-offset context)))
-      (scroll-frame context (lui.protocols:event-make :kind :key :key lui.protocols:key-down))
+      (scroll-frame context (lui.protocols:event-make :kind :key :key lui.key:down))
       (assert (= position (scroll-offset context)))
       (assert (null (context-next-frame context))))
     (scroll-frame context (wheel 32))
@@ -368,7 +368,7 @@
                 :input)))
         (assert (gethash (widget-id '(:date :popup) context)
                   (context-ids context)))
-        (frame (lui.protocols:event-make :kind :key :key lui.protocols:key-escape))
+        (frame (lui.protocols:event-make :kind :key :key lui.key:escape))
         (assert (null (gethash (widget-id '(:date :popup) context)
                         (context-ids context)))))
       (frame (lui.protocols:event-make :kind :change :id '(:date :input) :value
@@ -454,7 +454,7 @@
                    (list (lui.protocols:event-make :kind :activate :id '(:date :calendar))))
         (draw))
       (with-frame (context 80 40 :events (list (lui.protocols:event-make :kind :key :key
-                                                           lui.protocols:key-right)))
+                                                           lui.key:right)))
         (draw))
       (assert (equal (widget-key (context-focus context)) '(:date :day
               1)))
@@ -680,9 +680,9 @@
         (assert (not (first result)))
         ;; Keyboard traversal reaches outer, target, then child.
         (frame (lui.protocols:event-make :kind :tab) (lui.protocols:event-make :kind :tab)
-               (lui.protocols:event-make :kind :activate :key lui.protocols:key-enter))
+               (lui.protocols:event-make :kind :activate :key lui.key:enter))
         (assert (first result))
-        (frame (lui.protocols:event-make :kind :activate :key lui.protocols:key-space))
+        (frame (lui.protocols:event-make :kind :activate :key lui.key:space))
         (assert (first result))
         ;; Disabling clears focus/capture and blocks the enclosing container.
         (frame (lui.protocols:event-make :kind :press :x 0 :y 0))
@@ -797,22 +797,22 @@
 (defun test-shortcuts-and-close ()
   "Match exact chords and keep close vetoes independent for each window."
   (dolist (mask '(2 8))
-    (let ((lui.protocols:event (lui.protocols:event-make :kind :key :key lui.protocols:key-z :modifiers mask)))
-      (assert (lui.protocols:event-shortcut-p lui.protocols:event lui.protocols:key-z :primary t))
-      (assert (not (lui.protocols:event-shortcut-p lui.protocols:event lui.protocols:key-z)))
-      (assert (not (lui.protocols:event-shortcut-p lui.protocols:event lui.protocols:key-z :primary t :shift t)))))
+    (let ((lui.protocols:event (lui.protocols:event-make :kind :key :key lui.key:z :modifiers mask)))
+      (assert (lui.protocols:event-shortcut-p lui.protocols:event lui.key:z :primary t))
+      (assert (not (lui.protocols:event-shortcut-p lui.protocols:event lui.key:z)))
+      (assert (not (lui.protocols:event-shortcut-p lui.protocols:event lui.key:z :primary t :shift t)))))
   (assert (lui.protocols:event-shortcut-p
-           (lui.protocols:event-make :kind :key :key lui.protocols:key-z :modifiers 9)
-           lui.protocols:key-z :primary t :shift t))
+           (lui.protocols:event-make :kind :key :key lui.key:z :modifiers 9)
+           lui.key:z :primary t :shift t))
   (assert (not (lui.protocols:event-shortcut-p
-                (lui.protocols:event-make :kind :key :key lui.protocols:key-z :modifiers 6)
-                lui.protocols:key-z :primary t)))
+                (lui.protocols:event-make :kind :key :key lui.key:z :modifiers 6)
+                lui.key:z :primary t)))
   (assert (lui.protocols:event-shortcut-p
-           (lui.protocols:event-make :kind :key :key lui.protocols:key-paste :modifiers 2)
-           lui.protocols:key-v :primary t))
+           (lui.protocols:event-make :kind :key :key lui.key:paste :modifiers 2)
+           lui.key:v :primary t))
   (assert (not (lui.protocols:event-shortcut-p
-                (lui.protocols:event-make :kind :press :key lui.protocols:key-z :modifiers 2)
-                lui.protocols:key-z :primary t)))
+                (lui.protocols:event-make :kind :press :key lui.key:z :modifiers 2)
+                lui.key:z :primary t)))
   (let* ((calls 0)
          (allow nil)
          (context (make-test-context))
@@ -859,7 +859,7 @@
                                :maximum 16 :step 1 :disabled-p disabled)))))
       (frame)
       (assert (= value 3/2)) (assert (not changed))
-      (frame (list (lui.protocols:event-make :kind :key :key lui.protocols:key-z :id :off-grid)))
+      (frame (list (lui.protocols:event-make :kind :key :key lui.key:z :id :off-grid)))
       (assert (= value 3/2)) (assert (not changed))
       (setf disabled t)
       (frame (list (lui.protocols:event-make :kind :change :value 4 :id :off-grid)))
@@ -867,7 +867,7 @@
       (setf disabled nil)
       (frame (list (lui.protocols:event-make :kind :change :value 3/2 :id :off-grid)))
       (assert (= value 1)) (assert changed)
-      (frame (list (lui.protocols:event-make :kind :key :key lui.protocols:key-right :id :off-grid)))
+      (frame (list (lui.protocols:event-make :kind :key :key lui.key:right :id :off-grid)))
       (assert (= value 2)) (assert changed))))
 
 (defun run-tests ()

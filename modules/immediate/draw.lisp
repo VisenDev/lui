@@ -249,7 +249,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
   #-lui-ecl-web
   (when (and (null (context-popup-draw context))
              (eq (event-kind event) :key)
-             (eq (event-key event) key-paste)
+             (eq (event-key event) lui.key:paste)
              (text-field-focused-p context))
     (request-paste context (context-focus context)) t))
 
@@ -618,7 +618,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
                (member kind '(:move :release)))
       (setf target (nearest-selection-node nodes x y)))
     (cond
-      ((and (eq kind :key) (eq (event-key event) key-copy))
+      ((and (eq kind :key) (eq (event-key event) lui.key:copy))
        (setf (text-selection-pending-copy-p selection) t))
       ((and (eq kind :press) (eq (event-button event) :primary))
        (setf selection
@@ -644,7 +644,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
                       (text-selection-dragging-p (context-selection context)))
                  (eq (event-kind event) :press)
                  (and (eq (event-kind event) :key)
-                      (eq (event-key event) key-copy))))
+                      (eq (event-key event) lui.key:copy))))
     (setf (context-selection context)
           (selection-event renderer context (%selectable-nodes context)
                            (or (context-selection context)
@@ -730,7 +730,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
                (some (lambda (event)
                        (or (member (event-kind event) '(:text :change))
                            (and (eq (event-kind event) :key)
-                                (not (eq (event-key event) key-copy)))))
+                                (not (eq (event-key event) lui.key:copy)))))
                      focused))
       (setf (text-selection-anchor selection) nil
             (text-selection-focus selection) nil

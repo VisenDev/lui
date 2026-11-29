@@ -422,14 +422,14 @@
                                                (logtest state 64)))
            (text-p (and context (backend-text-input-p context)))
            (key (cdr (assoc code
-                            '((#xff51 . key-left) (#xff53 . key-right)
-                              (#xff52 . key-up) (#xff54 . key-down)
-                              (#xff50 . key-home) (#xff57 . key-end)
-                              (#xff08 . key-backspace) (#xffff .
-                                                            key-delete)
-                              (#xff1b . key-escape)
-                              (#xff67 . key-kb-menu)
-                              (#xffc7 . key-f10)))))
+                            '((#xff51 . lui.key:left) (#xff53 . lui.key:right)
+                              (#xff52 . lui.key:up) (#xff54 . lui.key:down)
+                              (#xff50 . lui.key:home) (#xff57 . lui.key:end)
+                              (#xff08 . lui.key:backspace) (#xffff .
+                                                            lui.key:delete)
+                              (#xff1b . lui.key:escape)
+                              (#xff67 . lui.key:kb-menu)
+                              (#xffc7 . lui.key:f10)))))
            (name (x11-key-name code))
            (shortcut (modified-character-key name *event-modifiers*))
            (clipboard (clipboard-shortcut-key name *event-modifiers*))
@@ -446,11 +446,11 @@
             ((member code '(#xff09 #xfe20))
              (event-make :kind :tab
                          :key (when (or shift (= code #xfe20))
-                                 key-backward)))
+                                 lui.key:backward)))
             ((and (= code 32) context
                   (backend-activation-p context))
              (event-make :kind :activate))
-            ((= code #xff0d) (event-make :kind :activate :key key-enter))
+            ((= code #xff0d) (event-make :kind :activate :key lui.key:enter))
             (key (event-make :kind :key
                              :key
                              (horizontal-selection-key key

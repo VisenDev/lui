@@ -36,21 +36,21 @@
          (with-frame (context 400 200)
         (glass-button "Button" :id :button))
       (setf (context-focus context) (widget-id :button context))
-         (assert (eq lui.protocols:key-kb-menu
+         (assert (eq lui.key:kb-menu
                      (lui.protocols:event-key (translated-key display #xff67 0 context))))
          (assert (lui.protocols:event-shortcut-p
                   (translated-key display #xffc7 1 context)
-                  lui.protocols:key-f10 :shift t))
-         (assert (eq lui.protocols:key-backward
+                  lui.key:f10 :shift t))
+         (assert (eq lui.key:backward
                      (lui.protocols:event-key (translated-key display #xff09 1 context))))
          (assert (eq :activate
                      (lui.protocols:event-kind (translated-key display 32 0 context))))
          (assert (lui.protocols:event-shortcut-p (translated-key display #x7a 4 context)
-                                       lui.protocols:key-z :primary t))
+                                       lui.key:z :primary t))
          (assert (lui.protocols:event-shortcut-p (translated-key display #x7a 5 context)
-                                       lui.protocols:key-z :primary t :shift t))
+                                       lui.key:z :primary t :shift t))
          (assert (lui.protocols:event-shortcut-p (translated-key display #x76 4 context)
-                                       lui.protocols:key-v :primary t))
+                                       lui.key:v :primary t))
          (with-frame (context 400 200)
         (glass-text-field :id :button :value "value"))
          (assert (equal " "
@@ -67,7 +67,7 @@
                 (predicted (pending-input-context context (list press))))
         (assert (null (widget-key (context-focus context))))
         (assert (eq :edit (widget-key (context-focus predicted))))
-        (assert (eq lui.protocols:key-select-all
+        (assert (eq lui.key:select-all
                        (lui.protocols:event-key (translated-key display #x41 5 predicted))))
            ;; A queued Tab follows the same focus order without mutating it.
            (assert (eq :edit

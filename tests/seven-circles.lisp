@@ -68,7 +68,7 @@
           (frame (event-make :kind :press :button :secondary :x x :y y))
           (frame (event-make :kind :change :id :circle-diameter :value 18))
           (frame (event-make :kind :key :id :circle-diameter :key
-                             lui.protocols:key-escape))
+                             lui.key:escape))
           (assert (not (%lui.example.seven.circles:modal-p state)))
           (assert (= 7 (circle-radius circle)))
           (assert (= 3 (length (circles-undo model))))

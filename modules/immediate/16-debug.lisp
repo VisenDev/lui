@@ -433,8 +433,8 @@
                          (member (event-kind event) '(:move :release)))
                     (and (eq (event-kind event) :key)
                          (member (event-key event)
-                                 '(key-left key-right
-                                   key-home key-end))))
+                                 '(lui.key:left lui.key:right
+                                   lui.key:home lui.key:end))))
             (case (event-kind event)
               (:press
                (setf (debugger-state-grab state) (- (event-x event) (- window
@@ -447,10 +447,10 @@
                  (setf (debugger-state-grab state) nil)))
               (:key
                (case (event-key event)
-                 (key-left (incf width (resolve-units (units 2))))
-                 (key-right (decf width (resolve-units (units 2))))
-                 (key-home (setf width minimum))
-                 (key-end (setf width
+                 (lui.key:left (incf width (resolve-units (units 2))))
+                 (lui.key:right (decf width (resolve-units (units 2))))
+                 (lui.key:home (setf width minimum))
+                 (lui.key:end (setf width
                                     maximum))
                  (otherwise nil))) (otherwise nil))
             (setf width (min maximum (max minimum width))
@@ -505,8 +505,8 @@
                          (member (event-kind event) '(:move :release)))
                     (and (eq (event-kind event) :key)
                          (member (event-key event)
-                                 '(key-up key-down
-                                   key-home key-end))))
+                                 '(lui.key:up lui.key:down
+                                   lui.key:home lui.key:end))))
             (case (event-kind event)
               (:press
                (setf (debugger-state-details-grab state) (cons (event-y
@@ -520,10 +520,10 @@
                  (setf (debugger-state-details-grab state) nil)))
               (:key
                (case (event-key event)
-                 (key-up (incf height (resolve-units (units 2))))
-                 (key-down (decf height (resolve-units (units 2))))
-                 (key-home (setf height maximum))
-                 (key-end (setf height 0))
+                 (lui.key:up (incf height (resolve-units (units 2))))
+                 (lui.key:down (decf height (resolve-units (units 2))))
+                 (lui.key:home (setf height maximum))
+                 (lui.key:end (setf height 0))
                  (otherwise nil)))
               (otherwise nil))
 

@@ -500,7 +500,7 @@ No timer is retained after the spinner disappears from the frame."
     (let ((*parent* surface))
       (setf answer (dialog-body id text title confirm-label cancel-label
                                alternate-label)))
-    (when (some (lambda (event) (eq (event-key event) key-escape))
+    (when (some (lambda (event) (eq (event-key event) lui.key:escape))
                 (events-for id))
       (setf answer :cancel))
 
@@ -737,13 +737,13 @@ frame for the same error. Closing the window discards its pending messages."
          (index (position (context-focus context) items :test #'equal)))
     (if (zerop count)
         (setf (floating-state-focus-edge state)
-              (if (member key '(key-up key-end)) :last :first))
+              (if (member key '(lui.key:up lui.key:end)) :last :first))
 
         ;; else
         (let ((next (case key
-                      (key-home 0)
-                      (key-end (1- count))
-                      (key-up (if index (mod (1- index) count) (1-
+                      (lui.key:home 0)
+                      (lui.key:end (1- count))
+                      (lui.key:up (if index (mod (1- index) count) (1-
                                                                     count)))
                       (otherwise (if index (mod (1+ index) count) 0)))))
           (setf (context-focus context) (aref items next))))
@@ -779,15 +779,15 @@ frame for the same error. Closing the window discards its pending messages."
       (return-from menu-key-input nil))
 
     (case key
-      ((key-up key-down key-home key-end)
+      ((lui.key:up lui.key:down lui.key:home lui.key:end)
        (navigate-menu-items context owner key) t)
-      (key-left
+      (lui.key:left
        (if (> depth 1)
            (close-floating context (1- depth))
            ;; else
            (cycle-root-menu context -1))
        t)
-      (key-right
+      (lui.key:right
        (if (and trigger (floating-state-parent trigger))
            (open-floating context trigger :first)
            ;; else
@@ -801,15 +801,15 @@ frame for the same error. Closing the window discards its pending messages."
         (depth (length (context-floating-path context))))
     (cond
       ;; All expanders can open from their focused trigger.
-      ((and trigger (member key '(key-up key-down key-right))
+      ((and trigger (member key '(lui.key:up lui.key:down lui.key:right))
             (not (floating-open-p context (floating-state-id trigger))))
-       (open-floating context trigger (if (eq key key-up) :last :first))
+       (open-floating context trigger (if (eq key lui.key:up) :last :first))
        t)
 
       ((zerop depth) nil)
 
       ;; Escape closes one level even when the pane contains ordinary controls.
-      ((eq key key-escape)
+      ((eq key lui.key:escape)
        (close-floating context (1- depth))
        t)
 
@@ -872,7 +872,7 @@ frame for the same error. Closing the window discards its pending messages."
     (when (plusp (length (context-floating-path context)))
       (case (event-kind event)
         (:tab
-         (tab-from-floating context (eq (event-key event) key-backward))
+         (tab-from-floating context (eq (event-key event) lui.key:backward))
          (return-from floating-input nil))
         (:cancel (close-floating context 0))
         (:scroll
@@ -1091,8 +1091,8 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
 (fn (context-menu-key-p boolean) ((event event))
   "Recognize standard keyboard context-menu invocation."
   (and (eq (event-kind event) :key)
-       (or (eq (event-key event) key-kb-menu)
-           (event-shortcut-p event key-f10 :shift t))))
+       (or (eq (event-key event) lui.key:kb-menu)
+           (event-shortcut-p event lui.key:f10 :shift t))))
 
 (fn (%context-menu-input boolean) ((context context) (event event))
   "Open a menu through shared routing rather than widget-specific mouse handlers."
@@ -1305,14 +1305,14 @@ width and support button-style pointer and keyboard activation.
 (fn (completion-navigation-p boolean) ((event event))
   "Recognize up/down keyboard events that navigate completion choices."
   (and (eq :key (event-kind event))
-       (not (null (member (event-key event) '(key-up key-down))))))
+       (not (null (member (event-key event) '(lui.key:up lui.key:down))))))
 
 (fn (completion-next-index (or null integer))
     ((matches sequence) (index (or null integer)) (last integer)
      (event event))
   "Advance the highlighted completion index, retaining NIL for an empty result set."
   (when (plusp (length matches))
-    (if (eq key-down (event-key event))
+    (if (eq lui.key:down (event-key event))
         (min last (1+ (or index -1)))
         ;; else
         (max 0 (1- (or index (1+ last)))))))
@@ -1337,10 +1337,10 @@ width and support button-style pointer and keyboard activation.
         (case (event-kind event)
           (:key
            (case (event-key event)
-             ((key-up key-down)
+             ((lui.key:up lui.key:down)
               (setf (combobox-state-open-p state) t
                     index (completion-next-index matches index last event)))
-             (key-escape (setf (combobox-state-open-p state) nil))
+             (lui.key:escape (setf (combobox-state-open-p state) nil))
              (otherwise nil)))
 
           (:activate
@@ -1520,10 +1520,10 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
         (loop :for event :across (events-for focus) :do
               (let ((step (and (eq (event-kind event) :key)
                                (case (event-key event)
-                                 (key-left -1)
-                                 (key-right 1)
-                                 (key-up -7)
-                                 (key-down 7)
+                                 (lui.key:left -1)
+                                 (lui.key:right 1)
+                                 (lui.key:up -7)
+                                 (lui.key:down 7)
                                  (otherwise nil)))))
                 (when step
                   (multiple-value-bind (y m next)
@@ -1698,7 +1698,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                     (not (contains-p bounds (event-x press)
                                                 (event-y press))))
                (setf (picker-state-open-p state) nil))
-              ((find key-escape (events-for focus) :key #'event-key)
+              ((find lui.key:escape (events-for focus) :key #'event-key)
                (setf (picker-state-open-p state) nil (context-focus
                                                       *context*) trigger))
               ((and bounds focus (not (and (consp focus) (equal (first focus)

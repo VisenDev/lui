@@ -147,7 +147,7 @@ def script(error=False, debug=False):
               (reverse (lui.backend:terminal-input-events input)))
           (draw))
         (assert (= value (second entry)))))
-    (dolist (entry '((lui.protocols:key-home 0) (lui.protocols:key-end 1) (lui.protocols:key-left 0.75) (lui.protocols:key-right 1)))
+    (dolist (entry '((lui.key:home 0) (lui.key:end 1) (lui.key:left 0.75) (lui.key:right 1)))
       (lui:with-frame
           (context 20 2 :events
             (list (lui:event-make :kind :key :id :slide

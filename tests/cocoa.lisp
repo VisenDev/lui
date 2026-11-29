@@ -225,12 +225,12 @@
     (assert (lui.backend:cocoa-focus-event nil))))
 
 (fn test-key-input ()
-  (assert (eq lui.protocols:key-kb-menu
+  (assert (eq lui.key:kb-menu
               (event-key (lui.backend:cocoa-key-input 110 0 ""))))
   (assert (event-shortcut-p
            (lui.backend:cocoa-key-input 109 #x20000 "")
-           lui.protocols:key-f10 :shift t))
-  (assert (eq lui.protocols:key-backward
+           lui.key:f10 :shift t))
+  (assert (eq lui.key:backward
               (event-key (lui.backend:cocoa-key-input 48 #x20000 ""))))
   (assert (eq :activate
               (event-kind (lui.backend:cocoa-key-input
@@ -243,33 +243,33 @@
                  (lui.backend:cocoa-cursor-selector :resize-vertical)))
   (assert (equal "operationNotAllowedCursor"
                  (lui.backend:cocoa-cursor-selector :not-allowed)))
-  (assert (eq lui.protocols:key-home
+  (assert (eq lui.key:home
               (event-key (lui.backend:cocoa-key-input 0 #x40000 "a" t))))
-  (assert (eq lui.protocols:key-kill-end
+  (assert (eq lui.key:kill-end
               (event-key (lui.backend:cocoa-key-input 40 #x40000 "k" t))))
-  (assert (eq lui.protocols:key-word-left
+  (assert (eq lui.key:word-left
               (event-key (lui.backend:cocoa-key-input 11 #x80000 "b" t))))
   (assert (null (lui.backend:cocoa-key-input
                  0 #x40000 (string (code-char 1)))))
   (assert (event-shortcut-p
            (lui.backend:cocoa-key-input 0 #x100000 "a")
-           lui.protocols:key-a :primary t))
+           lui.key:a :primary t))
 
-  (assert (eq lui.protocols:key-shift-left
+  (assert (eq lui.key:shift-left
               (event-key (lui.backend:cocoa-key-input 123 #x20000 "" t))))
-  (assert (eq lui.protocols:key-shift-right
+  (assert (eq lui.key:shift-right
               (event-key (lui.backend:cocoa-key-input 124 #x20000 "" t))))
-  (assert (eq lui.protocols:key-select-all
+  (assert (eq lui.key:select-all
               (event-key (lui.backend:cocoa-key-input 0 #x100000 "a" t))))
   (assert (event-shortcut-p
            (lui.backend:cocoa-key-input 6 #x120000 "Z" nil "z")
-           lui.protocols:key-z :primary t :shift t))
+           lui.key:z :primary t :shift t))
   (assert (eq :activate (event-kind (lui.backend:cocoa-key-input 76 0 ""))))
   (assert (string= "λ日本"
                    (event-value (lui.backend:cocoa-key-input 0 0 "λ日本"))))
-  (assert (eq lui.protocols:key-escape
+  (assert (eq lui.key:escape
               (event-key (lui.backend:cocoa-key-input 53 0 ""))))
-  (assert (eq lui.protocols:key-copy
+  (assert (eq lui.key:copy
               (event-key (lui.backend:cocoa-key-input 8 #x100000 "c")))))
 
 #+darwin

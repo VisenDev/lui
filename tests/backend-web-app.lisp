@@ -3,7 +3,7 @@
 (in-package #:%lui.tests.backend-web-app)
 
 (dolist (name '("LUI" "%LUI.FRAME" "%LUI.LAYOUT" "LUI.DRAW"
-                "LUI.RETAINED" "LUI.TOOLKIT"))
+                "LUI.RETAINED" "LUI.TOOLKIT" "LUI.FONT" "ZPB-TTF"))
   (assert (null (find-package name))))
 
 (lui.protocols:backend-open

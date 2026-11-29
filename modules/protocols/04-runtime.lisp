@@ -11,7 +11,7 @@ keep compound IDs stable and do not mutate them after declaration."
   "Backend-neutral input: a kind, target ID, optional key/value, and coordinates.
 BUTTONS is NIL when unknown; otherwise bit 0 means primary and bit 1 secondary,
 with zero meaning no buttons held. :CANCEL ends capture without activation.
-KEY holds a KEY-* constant; KEY-BACKWARD marks reverse Tab traversal.
+KEY holds a lui.key constant; lui.key:backward marks reverse Tab traversal.
 DRAGGING-P is resolved from capture and the supplied physical button state.
 MODIFIERS records keyboard Shift, Control, Alt and Super/Command in bits 0-3."
   (kind :move :type
@@ -27,7 +27,7 @@ MODIFIERS records keyboard Shift, Control, Alt and Super/Command in bits 0-3."
   (scroll-mode :auto :type (member :auto :smooth :immediate))
   (id nil :type object-id)
   value
-  (key nil :type (or null key-code))
+  (key nil :type (or null lui.key:key))
   (x 0 :type real)
   (y 0 :type real))
 
@@ -37,23 +37,23 @@ MODIFIERS records keyboard Shift, Control, Alt and Super/Command in bits 0-3."
   (logior (if shift 1 0) (if control 2 0)
           (if alt 4 0) (if super 8 0)))
 
-(fn (modified-character-key (or null key-code))
+(fn (modified-character-key (or null lui.key:key))
     ((name string) (modifiers integer))
   "Resolve a printable command key, leaving Control+Alt text (AltGr) alone."
   (when (and (logtest modifiers 14) (/= 6 (logand modifiers 6))
              (= 1 (length name)) (<= 32 (char-code (char name 0)) 126))
-    (key-from-char (char-downcase (char name 0)))))
+    (lui.key:char->key (char-downcase (char name 0)))))
 
-(fn (clipboard-shortcut-key (or null key-code))
+(fn (clipboard-shortcut-key (or null lui.key:key))
     ((name string) (modifiers integer))
   "Resolve native clipboard chords without treating AltGr as a command."
   (when (and (logtest modifiers 10) (not (logtest modifiers 4)))
-    (cond ((string-equal name "c") key-copy)
-          ((string-equal name "v") key-paste)
+    (cond ((string-equal name "c") lui.key:copy)
+          ((string-equal name "v") lui.key:paste)
           (t nil))))
 
 (fn (event-shortcut-p boolean)
-    ((event event) (key key-code) &key ((primary boolean) nil)
+    ((event event) (key lui.key:key) &key ((primary boolean) nil)
      ((shift boolean) nil) ((control boolean) nil) ((alt boolean) nil)
      ((super boolean) nil))
   "Match a key and exact modifiers, ignoring unrelated input events.
@@ -63,11 +63,11 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
   (let* ((value (event-value event))
          (actual (case (event-kind event)
                    (:key (case (event-key event)
-                           (key-copy key-c)
-                           (key-paste key-v)
+                           (lui.key:copy lui.key:c)
+                           (lui.key:paste lui.key:v)
                            (otherwise (event-key event))))
                    (:text (when (and (stringp value) (= 1 (length value)))
-                            (key-from-char
+                            (lui.key:char->key
                              (char-downcase (char value 0)))))
                    (otherwise nil)))
          (mask (modifier-mask shift control alt super)))
@@ -106,60 +106,60 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
                    (first *backend-names*))
                draw :title title :width width :height height :interactive interactive))
 
-(fn (horizontal-selection-key key-code)
-    ((key key-code) (extend boolean))
+(fn (horizontal-selection-key lui.key:key)
+    ((key lui.key:key) (extend boolean))
   "Map horizontal arrows to selection-extending commands when EXTEND is true."
   (if extend
       (case key
-        (key-left key-shift-left)
-        (key-right key-shift-right)
+        (lui.key:left lui.key:shift-left)
+        (lui.key:right lui.key:shift-right)
         (otherwise key))
       ;; else
       key))
 
-(fn (readline-key (or null key-code))
+(fn (readline-key (or null lui.key:key))
     ((key string) &key ((control boolean) nil) ((alt boolean) nil)
      ((shift boolean) nil))
   "Translate modified keys to shared editor commands; NIL leaves native handling."
   (let* ((name (string-downcase key))
          (arrow (cond ((member name '("left" "arrowleft") :test #'string=)
-                       key-word-left)
+                       lui.key:word-left)
                       ((member name '("right" "arrowright") :test #'string=)
-                       key-word-right))))
+                       lui.key:word-right))))
 
     ;; Handle shared clipboard and word-navigation shortcuts first.
     (cond
-      ((and control (string= name "c")) key-copy)
-      ((and control shift (string= name "a")) key-select-all)
+      ((and control (string= name "c")) lui.key:copy)
+      ((and control shift (string= name "a")) lui.key:select-all)
       ((and (or control alt) arrow)
        (if shift
-           (if (eq arrow key-word-left) key-shift-word-left
-               key-shift-word-right)
+           (if (eq arrow lui.key:word-left) lui.key:shift-word-left
+               lui.key:shift-word-right)
            ;; else
            arrow))
 
       ;; Control bindings implement readline-style editing and movement.
       (control
        (let ((command (cdr (assoc name
-                                  '(("a" . key-home) ("e" . key-end)
-                                    ("b" . key-left) ("f" . key-right)
-                                    ("p" . key-up) ("n" . key-down)
-                                    ("d" . key-delete)
-                                    ("h" . key-backspace)
-                                    ("k" . key-kill-end)
-                                    ("u" . key-kill-start)
-                                    ("w" . key-kill-word)
-                                    ("y" . key-yank)
-                                    ("t" . key-transpose))
+                                  '(("a" . lui.key:home) ("e" . lui.key:end)
+                                    ("b" . lui.key:left) ("f" . lui.key:right)
+                                    ("p" . lui.key:up) ("n" . lui.key:down)
+                                    ("d" . lui.key:delete)
+                                    ("h" . lui.key:backspace)
+                                    ("k" . lui.key:kill-end)
+                                    ("u" . lui.key:kill-start)
+                                    ("w" . lui.key:kill-word)
+                                    ("y" . lui.key:yank)
+                                    ("t" . lui.key:transpose))
                                   :test #'string=))))
          (if shift
              (case command
-               (key-home key-shift-home)
-               (key-end
-                key-shift-end)
-               (key-left key-shift-left)
-               (key-right
-                key-shift-right)
+               (lui.key:home lui.key:shift-home)
+               (lui.key:end
+                lui.key:shift-end)
+               (lui.key:left lui.key:shift-left)
+               (lui.key:right
+                lui.key:shift-right)
                (otherwise command))
 
              ;; else
@@ -167,7 +167,7 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
 
       ;; Alt keeps the smaller set of word movement and deletion commands.
       (alt
-       (cdr (assoc name '(("b" . key-word-left) ("f" . key-word-right)
-                          ("d" . key-kill-word-forward)
-                          ("backspace" . key-kill-word))
+       (cdr (assoc name '(("b" . lui.key:word-left) ("f" . lui.key:word-right)
+                          ("d" . lui.key:kill-word-forward)
+                          ("backspace" . lui.key:kill-word))
                    :test #'string=))))))

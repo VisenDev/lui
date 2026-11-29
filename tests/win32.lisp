@@ -24,25 +24,25 @@
   (get-pixel (lui.backend:win32-win-window-dc window) x y))
 
 (lui.protocols:fn test-readline-keys ()
-  (dolist (entry '((65 . lui.protocols:key-home) (69 . lui.protocols:key-end) (66 . lui.protocols:key-left)
-                   (70 . lui.protocols:key-right)
-                   (68 . lui.protocols:key-delete) (72 . lui.protocols:key-backspace) (75 .
-                                                                   lui.protocols:key-kill-end)
-                   (85 . lui.protocols:key-kill-start) (87 . lui.protocols:key-kill-word) (89 .
-                                                                       lui.protocols:key-yank)
-                   (84 . lui.protocols:key-transpose)))
+  (dolist (entry '((65 . lui.key:home) (69 . lui.key:end) (66 . lui.key:left)
+                   (70 . lui.key:right)
+                   (68 . lui.key:delete) (72 . lui.key:backspace) (75 .
+                                                                   lui.key:kill-end)
+                   (85 . lui.key:kill-start) (87 . lui.key:kill-word) (89 .
+                                                                       lui.key:yank)
+                   (84 . lui.key:transpose)))
     (assert (eq (cdr entry)
                 (lui.protocols:event-key (lui.backend:win32-key-input (car entry) t nil nil t)))))
-  (assert (eq lui.protocols:key-select-all
+  (assert (eq lui.key:select-all
               (lui.protocols:event-key (lui.backend:win32-key-input 65 t nil t t))))
-  (assert (eq lui.protocols:key-word-left
+  (assert (eq lui.key:word-left
               (lui.protocols:event-key (lui.backend:win32-key-input 66 nil t nil t))))
-  (assert (eq lui.protocols:key-word-right
+  (assert (eq lui.key:word-right
               (lui.protocols:event-key (lui.backend:win32-key-input 39 t nil nil t))))
   (assert (lui.protocols:event-shortcut-p (lui.backend:win32-key-input 65 t nil nil nil)
-                                lui.protocols:key-a :primary t))
+                                lui.key:a :primary t))
   (assert (lui.protocols:event-shortcut-p (lui.backend:win32-key-input 90 t nil t nil)
-                                lui.protocols:key-z :primary t :shift t))
+                                lui.key:z :primary t :shift t))
   (assert (null (lui.backend:win32-key-input 13 nil t nil nil)))
   (assert (null (lui.backend:win32-key-input 66 t t nil t))))
 
@@ -61,7 +61,7 @@
            (predicted (pending-input-context context events 400 200)))
       (assert (null (widget-key (context-focus context))))
       (assert (eq :edit (widget-key (context-focus predicted))))
-      (assert (eq lui.protocols:key-select-all
+      (assert (eq lui.key:select-all
                   (lui.protocols:event-key
                    (lui.backend:win32-key-input
                     65 t nil t
@@ -125,7 +125,7 @@
       (setf (lui.backend:win32-win-window-events window) saved))))
 
 (lui.protocols:fn test-navigation-and-cursors ()
-  (assert (eq lui.protocols:key-backward
+  (assert (eq lui.key:backward
               (lui.protocols:event-key (lui.backend:win32-key-input 9 nil nil t nil))))
   (assert (eq :activate
               (lui.protocols:event-kind (lui.backend:win32-key-input 32 nil nil nil nil t))))
@@ -150,12 +150,12 @@
 (test-readline-keys)
 
 (let ((window nil) (frames 0) (gallery (%lui.example.demo:make-gallery))
-      (lui.protocols:*font-path*
-        (or lui.protocols:*font-path*
+      (lui.font:*font-path*
+        (or lui.font:*font-path*
           (find-if #'probe-file
             '("Z:/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf"
               "Z:/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
-          (lui.backend:native-default-font))))
+          (lui.font:native-default-font))))
   (let ((lui.backend:*win32-window-hook*
           (lambda (native)
             (setf window native)

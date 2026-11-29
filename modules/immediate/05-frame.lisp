@@ -73,7 +73,7 @@ the current input event, or next frame when posted outside input routing."
   (values (make-hash-table :test 'equal) :type hash-table)
   (state (make-hash-table :test 'equal) :type hash-table)
   (regions (make-hash-table :test 'equal) :type hash-table)
-  (pressed-keys #() :type (vector key-code))
+  (pressed-keys #() :type (vector lui.key:key))
   (events (make-hash-table :test 'equal) :type hash-table)
   (scroll (make-hash-table :test 'equal) :type hash-table)
   (scroll-motion nil :type (or null scroll-motion))
@@ -365,11 +365,11 @@ Browsers remain subject to their animation-frame scheduling."
     (cond
       ((null modal) nil)
       ((and (eq (event-kind event) :key) (eq (event-key event)
-                                             key-escape))
+                                             lui.key:escape))
        (push event (gethash (element-id modal) (context-events context)))
        t)
       ((eq (event-kind event) :tab)
-       (focus-next context (eq (event-key event) key-backward))
+       (focus-next context (eq (event-key event) lui.key:backward))
        (setf (context-focus-visible-p context) t)
        t)
       (t
@@ -438,7 +438,7 @@ Native key translators use this to interpret a key after a batched click or Tab.
               :for event := (elt events event-index) :do
               (case (event-kind event)
                 (:tab (focus-next
-                       predicted (eq (event-key event) key-backward)))
+                       predicted (eq (event-key event) lui.key:backward)))
                 (:press
                  (let* ((id (hit predicted (event-x event) (event-y event)))
                         (node (gethash id (context-ids predicted))))
@@ -636,7 +636,7 @@ ID types are unrestricted and may differ between vector elements."
        (setf (context-active context) nil)))
     (:tab
      (setf (context-focus-visible-p context) t)
-     (focus-next context (eq (event-key event) key-backward)))
+     (focus-next context (eq (event-key event) lui.key:backward)))
     (:key (setf (context-focus-visible-p context) t))
     (:activate
      (let ((id (or (event-id event) (context-focus context))))
@@ -758,7 +758,7 @@ clock, redraw deadline, declarations, and per-frame activation state."
   (clrhash (context-events context))
   ;; Preserve key identity independently of routing and event consumption.
   (setf (context-pressed-keys context)
-        (map '(vector key-code) #'event-key
+        (map '(vector lui.key:key) #'event-key
              (remove-if-not
               (lambda (event)
                 (and (member (event-kind event) '(:key :activate))

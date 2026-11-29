@@ -29,7 +29,8 @@ in `AGENTS.md` and application documentation in docstrings and
   events, layout children, contours, and colors. Configuration plists, control
   alists, Lisp forms, and internal pending-event queues can remain lists.
 - Use one package per module: `lui.protocols`, `lui` (immediate UI),
-  `lui.backend`, and `lui.retained`. Each module declares its exports in
+  `lui.backend`, `lui.font`, `lui.key`, and `lui.retained`. Each module
+  declares its exports in
   `package.lisp`. Implementation packages may use `:use`.
 - Define backend, font and renderer protocols with standard generic functions
   and methods on typed structures. Prefix protocol operations with `backend-`,
@@ -77,8 +78,12 @@ the change and report material limitations instead of claiming untested support.
 
 ## Source organization
 
-- Sources live in `modules/protocols`, `modules/immediate`, `modules/retained`,
-  and `modules/backend`. `lui/protocols` owns backend-neutral input and runner
+- Sources live in `modules/protocols`, `modules/key`, `modules/font`,
+  `modules/immediate`, `modules/retained`, and `modules/backend`.
+  `lui/font` owns native font configuration, discovery, parsing and caches; it
+  depends on protocols, never UI or host backends. Font contracts remain in
+  `lui.protocols`; terminal and browser builds do not load native font parsing.
+  `lui/protocols` owns backend-neutral input and runner
   dispatch; `lui/immediate` loads no platform backend. `lui/core` composes the
   portable UI. Retained builds on immediate. `lui/backend` and individual native
   backends depend on protocols, never immediate or retained. The aggregate `lui`
@@ -92,13 +97,15 @@ the change and report material limitations instead of claiming untested support.
   through `17-retained.lisp`). Palette and toolkit support precede the application
   facade in `07-palette.lisp`, `08-toolkit.lisp`, and `09-lui.lisp`.
   The debugger and retained layer remain optional ASDF systems.
-- Keyboard constants live in `modules/protocols/02-key.lisp` (`lui.protocols`), loaded before
-  text/frame support. Always use the `key-` prefixed constants from `lui.protocols`. Keycode constants evaluate to their own symbols.
+- Keyboard constants live in `modules/key/02-key.lisp` (`lui.key`), loaded by
+  `lui/protocols` before input/frame support. Always qualify key symbols with
+  `lui.key:`; do not use or import that package. Constants evaluate to themselves.
 - Each module owns one package across its files. Tests use `%lui.tests.` and
   gallery packages use `%lui.example.`. Backend helper names include their
   platform when needed to avoid collisions within `lui.backend`.
-- Keep each platform in `backend-<platform>.lisp`; share font support in
-  `backend-common.lisp`, OpenGL in `backend-common-gl.lisp`, and browser
+- Keep each platform in `backend-<platform>.lisp`. Native font discovery and
+  parsing belong in `modules/font/` (`lui.font`), Canvas fonts in
+  `backend-web-font.lisp`, OpenGL in `backend-common-gl.lisp`, and browser
   surfaces/input in `backend-common-web.lisp`.
 - Built-in graphical painters and registrations belong in `paint-<toolkit>.lisp`
   , loaded after the shared renderer. Keep toolkit names
@@ -232,7 +239,7 @@ source loading remains dependency-free. Native font lookup searches configured
 directories and filenames, then uses upstream `font-discovery`/Fontconfig on
 Linux only. Never load or invoke its CoreText backend on macOS: upstream issue
 6 reports a fatal CFNumber-to-CFString conversion. Windows keeps directory
-search. The dependency is conditional in `lui/native`; `lui/core` stays isolated.
+search. The dependency is conditional in `lui/font`; `lui/core` stays isolated.
 
 ## Build and validation workflow
 

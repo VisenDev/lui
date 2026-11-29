@@ -417,7 +417,7 @@
     (assert (%lui.tests.support:has-text-p context "controlled"))
     (setf (lui.retained:text-field-value field) nil)
     (frame context tree
-           (list (lui.protocols:event-make :kind :key :key lui.protocols:key-end
+           (list (lui.protocols:event-make :kind :key :key lui.key:end
                                        :id (retained-id :edit context))
                  (lui.protocols:event-make :kind :text
                                        :id (retained-id :edit context) :value "!")))
@@ -821,7 +821,7 @@
       (open-menu)
       (assert (lui:context-popup-draw context))
       (frame context tree (list (lui.protocols:event-make
-                                :kind :activate :key lui.protocols:key-enter)))
+                                :kind :activate :key lui.key:enter)))
       (assert (= 1 count))
       (setf (lui.retained:node-context-menu button)
             (lambda () (lui:menu-item "Replacement")))

@@ -1,8 +1,14 @@
 ;; Fresh-process protocol isolation and generic extension tests.
 (load "scripts/setup.lisp")
 (asdf:load-system "lui/protocols")
-(dolist (name '("LUI" "LUI.BACKEND" "LUI.RETAINED"))
+(dolist (name '("LUI" "LUI.BACKEND" "LUI.RETAINED" "LUI.FONT" "ZPB-TTF"))
   (assert (null (find-package name))))
+
+;; Key symbols remain isolated from CL and are not protocol reexports.
+(assert (not (eq lui.key:t t)))
+(assert (eq lui.key:quote (symbol-value 'lui.key:quote)))
+(assert (null (find-symbol "KEY-ENTER" :lui.protocols)))
+(assert (null (find-symbol "*FONT-PATH*" :lui.protocols)))
 
 (defvar *updates* 0)
 (defvar *closed* nil)

@@ -27,7 +27,8 @@
   '("modules/protocols/package.lisp"
     "modules/protocols/01-fn.lisp"
     "modules/protocols/02-conditions.lisp"
-    "modules/protocols/02-key.lisp"
+    "modules/key/package.lisp"
+    "modules/key/02-key.lisp"
     "modules/protocols/03-text.lisp"
     "modules/protocols/04-runtime.lisp"
     "modules/protocols/05-geometry.lisp"
@@ -52,7 +53,7 @@
     "modules/immediate/15-garnet.lisp"
     "modules/immediate/draw.lisp"
     "modules/immediate/16-debug.lisp"
-    "modules/backend/backend-common.lisp"
+    "modules/backend/backend-web-font.lisp"
     "modules/immediate/paint-glass.lisp"
     "modules/immediate/paint-motif.lisp"
     "modules/immediate/paint-macos.lisp"
@@ -73,7 +74,8 @@
   (setf *sources*
         (remove-if-not
          (lambda (source)
-           (or (search "modules/protocols/" source)
+           (or (search "modules/key/" source)
+               (search "modules/protocols/" source)
                (search "modules/backend/" source)))
          *sources*)))
 
@@ -92,7 +94,8 @@
 (load "modules/protocols/package.lisp")
 (load "modules/protocols/01-fn.lisp")
 (load "modules/protocols/02-conditions.lisp")
-(load "modules/protocols/02-key.lisp")
+(load "modules/key/package.lisp")
+(load "modules/key/02-key.lisp")
 (load "modules/protocols/03-text.lisp")
 (load "modules/protocols/04-runtime.lisp")
 (load "modules/protocols/05-geometry.lisp")
@@ -105,7 +108,7 @@
 (load "scripts/ecl-web-reader.lisp")
 
 (defun prepare-source (source)
-  (if (member source '("modules/backend/backend-common.lisp"
+  (if (member source '("modules/backend/backend-web-font.lisp"
                       "modules/backend/backend-common-web.lisp"
                       "modules/immediate/web-input.lisp"
     "modules/immediate/web-ui.lisp"
