@@ -4,6 +4,11 @@
 
 (in-package #:%lui.tests.cocoa)
 
+(fn (backend-session lui.session:session) ((context context))
+  (let ((session (lui.session:make-session (lui.renderer:make-renderer))))
+    (setf (lui.session:session-state session) context)
+    session))
+
 (fn (rect-values list) (rect)
   (let ((origin (sb-alien:slot rect '%lui.cocoa::origin))
         (size (sb-alien:slot rect '%lui.cocoa::size)))
@@ -89,7 +94,7 @@
   (let* ((view (sb-sys:int-sap 31))
          (context (make-context))
          (%lui.cocoa::*app*
-          (%lui.cocoa::make-cocoa-app :view view :context context)))
+          (%lui.cocoa::make-cocoa-app :view view :context (backend-session context))))
     ;; The native delegate only queues the request; user code runs later.
     (setf (context-on-close context)
           (lambda () (error "Guard ran inside foreign callback")))
@@ -180,7 +185,7 @@
                     (view (sb-sys:int-sap 51))
                     (context (make-context))
                     (%lui.cocoa::*app*
-                     (%lui.cocoa::make-cocoa-app :view view :context context)))
+                     (%lui.cocoa::make-cocoa-app :view view :context (backend-session context))))
                (setf (context-root context) (make-element)
                      (symbol-function '%lui.cocoa::objc-class)
                      (lambda (name)

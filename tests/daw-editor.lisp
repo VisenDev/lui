@@ -418,7 +418,7 @@
 (defun test-responsive-layout ()
   "Use native text metrics to catch overflow and focus loss during resizing."
   (let* ((font (lui.font:open-font))
-         (renderer (lui.draw:%make-renderer :font font))
+         (renderer (lui.draw:make-renderer :font font))
          (context (%lui.frame:make-context
                    :measure (lambda (widget width)
                               (lui.draw:%measure-widget renderer widget width))))

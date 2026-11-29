@@ -172,7 +172,7 @@
 
 (defun test-surface-cache (gpu renderer)
   ;; Compare the direct surface path with the original polygon fallback.
-  (let ((fallback (%make-renderer
+  (let ((fallback (make-renderer
                    :font (renderer-font renderer)
                    :polygons (renderer-polygons renderer))))
     (dolist (parameters '((10 20 90 60 0 nil)
@@ -333,7 +333,7 @@
 
 (defun test-gallery-stipple (gpu renderer context gallery)
   ;; Exercise the actual painter fallback, including its clipped scroll page.
-  (let ((fallback (%make-renderer
+  (let ((fallback (make-renderer
                     :font (renderer-font renderer)
                     :polygons (renderer-polygons renderer)
                     :clip (renderer-clip renderer)

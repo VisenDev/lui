@@ -1,5 +1,5 @@
 (defpackage #:%lui.x11
-  (:use #:cl #:%lui.fn #:lui #:%lui.layout #:%lui.frame #:lui.font #:lui.draw
+  (:use #:cl #:%lui.fn #:lui.runtime #:lui.geometry #:lui.session #:lui.font #:lui.renderer
         #:%lui.gl)
   (:export #:run-x11))
 
@@ -425,7 +425,7 @@
            (shift (logtest state 1))
            (*event-modifiers* (modifier-mask shift control alt
                                                (logtest state 64)))
-           (text-p (and context (%lui.widgets:text-field-focused-p context)))
+           (text-p (and context (session-text-input-p context)))
            (key (cdr (assoc code
                             '((#xff51 . lui.key:left) (#xff53 . lui.key:right)
                               (#xff52 . lui.key:up) (#xff54 . lui.key:down)
@@ -439,7 +439,7 @@
            (shortcut (modified-character-key name *event-modifiers*))
            (clipboard (clipboard-shortcut-key name *event-modifiers*))
            (command (when text-p
-                      (%lui.widgets:readline-key name :control control
+                      (readline-key name :control control
                                                 :alt alt :shift shift))))
 
       ;; Clipboard and editor commands take precedence over ordinary key input.
@@ -453,12 +453,12 @@
                          :key (when (or shift (= code #xfe20))
                                  lui.key:backward)))
             ((and (= code 32) context
-                  (%lui.widgets:activation-focused-p context))
+                  (session-activation-p context))
              (make-event :kind :activate))
             ((= code #xff0d) (make-event :kind :activate :key lui.key:enter))
             (key (make-event :kind :key
                              :key
-                             (%lui.widgets:horizontal-selection-key key
+                             (horizontal-selection-key key
                                (and text-p shift))))
 
             ;; Unmodified printable input becomes text only after command routing.
@@ -499,7 +499,7 @@
 (fn (update-cursor symbol) ((window x-window))
   "Update WINDOW's native cursor from the current pointer target."
   (let ((kind (if (x-window-context window)
-                  (%lui.widgets:cursor-at
+                  (session-cursor
                    (x-window-context window)
                    (x-window-pointer-x window) (x-window-pointer-y window))
 
@@ -574,7 +574,7 @@
                (let* ((context (x-window-context window))
                       (predicted
                        (when context
-                         (pending-input-context
+                         (session-pending-input
                           context events (x-window-width window)
                           (x-window-height window))))
                       (input (key-input event predicted)))
@@ -639,7 +639,7 @@
 
 (cffi:defcstruct poll-fd (fd :int) (events :short) (revents :short))
 
-(fn (wait-x11 (values)) (display (context context) events)
+(fn (wait-x11 (values)) (display (context session) events)
   "Wait for input or the next frame deadline without busy polling."
   (when (zerop (pending display))
     (cffi:with-foreign-object (p '(:struct poll-fd))
@@ -650,15 +650,15 @@
       (cffi:foreign-funcall "poll" :pointer p :ulong 1
                             :int
         (ceiling (* 1000
-                                             (%lui.frame:frame-wait
+                                             (session-wait
                                               context
                                                (plusp
                                                  (length
                                                    events))))) :int)))
-  (%lui.frame:limit-frame-rate context)
+  (limit-session-rate context)
   (values))
 
-(fn (draw-window context) ((window x-window) (gpu gpu) (context context)
+(fn (draw-window session) ((window x-window) (gpu gpu) (context session)
                            (draw function) interactive delete)
   "Draw and present one X11 frame using WINDOW's current dimensions."
   (loop
@@ -667,14 +667,14 @@
            (h (x-window-height window)))
        (setf (gpu-width gpu) w (gpu-height gpu) h
              (gpu-logical-width gpu) w (gpu-logical-height gpu) h)
-       (with-frame (context w h :events events) (funcall draw)))
+       (update-session context w h draw :events events))
      (update-cursor window)
      (begin-gpu-frame gpu)
-     (%paint-frame (gpu-renderer gpu) context)
+     (paint-session (gpu-renderer gpu) context)
      (swap-buffers (x-window-display window) (x-window-window window))
      (cffi:foreign-funcall "glFinish" :void)
      (unless interactive (return context))
-     (when (accept-close-p context quit) (return context))
+     (when (session-close-p context quit) (return context))
      (wait-x11 (x-window-display window) context events))))
 
 (fn (close-x11-window (values))
@@ -695,7 +695,7 @@
   (close-display display)
   (values))
 
-(fn (run-x11 context) ((draw function) &key title width height (interactive
+(fn (run-x11 session) ((draw function) &key title width height (interactive
                                                                 t))
   "Run DRAW in an Xlib window using the shared OpenGL renderer via GLX."
   (let* ((display (open-display (cffi:null-pointer)))
@@ -745,7 +745,7 @@
 
            ;; Share the live display and clipboard callback with the frame loop.
            (let ((context
-                  (%make-render-context
+                  (make-session
                    (gpu-renderer gpu)
                    :paste (lambda (receive) (paste-clipboard window receive))
                    :copy (lambda (text) (copy-clipboard window text)))))

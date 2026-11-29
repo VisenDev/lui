@@ -10,6 +10,8 @@
                 :test #'string=)
   (error "Cannot save a native executable for platform ~S." *backend*))
 (asdf:load-system (concatenate 'string "lui/" *backend*))
+(when (string= *backend* "terminal")
+  (asdf:load-system "lui/terminal-ui"))
 (defvar *demo* (or (uiop:getenv "LUI_DEMO") "demo"))
 (asdf:load-system (concatenate 'string "lui/" *demo*))
 (defvar *demo-package*

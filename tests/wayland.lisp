@@ -2,6 +2,11 @@
   (:use #:cl #:lui #:%lui.layout #:%lui.frame))
 (in-package #:%lui.tests.wayland)
 
+(defun backend-session (context)
+  (let ((session (lui.session:make-session (lui.renderer:make-renderer))))
+    (setf (lui.session:session-state session) context)
+    session))
+
 (cffi:defcstruct keymap-names
   (rules :pointer) (model :pointer) (layout :pointer)
   (variant :pointer) (options :pointer))
@@ -371,6 +376,7 @@
                               (declare (ignore widget width))
                               (values 160 30))))
          (*context* context)
+         (lui.session:*session* (backend-session context))
          (null (cffi:null-pointer)))
     (with-frame (context 400 200)
       (lui.glass:text-field :id :edit :value "value"))
@@ -456,6 +462,7 @@
          (draw (lambda ()
                  (lui.glass:text-field :id :edit :value "value")))
          (*context* context)
+         (lui.session:*session* (backend-session context))
          (null (cffi:null-pointer)))
     (unwind-protect
          (progn

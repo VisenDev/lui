@@ -156,7 +156,7 @@
           (find-if #'probe-file
             '("Z:/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf"
               "Z:/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
-          (lui.font::default-font))))
+          (%lui.font-native::default-font))))
   (let ((%lui.win32::*window-hook*
           (lambda (native)
             (setf window native)

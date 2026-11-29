@@ -107,9 +107,9 @@ def nodes(page):
           (let ((result (jscl/ffi:new #j:Array)))
             (%lui.layout:walk-elements
              (%lui.frame:context-root
-              (lui.web::web-app-context
+              (lui.session:session-state (lui.web::web-app-context
                (jscl/ffi:oget (#j:document:querySelector #j"main canvas")
-                              "luiApp")))
+                              "luiApp"))))
              (lambda (node)
                (let ((widget (%lui.layout:element-content node))
                      (box (%lui.layout:element-box node))
@@ -150,8 +150,8 @@ def has_text(page, text):
 
 def cells_view(page):
     return page.evaluate(r'''() => jscl.evaluateString(`
-      (let* ((context (lui.web::web-app-context
-                        (jscl/ffi:oget (#j:document:querySelector #j"main canvas") "luiApp")))
+      (let* ((context (lui.session:session-state (lui.web::web-app-context
+                        (jscl/ffi:oget (#j:document:querySelector #j"main canvas") "luiApp"))))
              (grid (gethash :seven-grid (%lui.frame::context-ids context)))
              (box (%lui.layout:element-box grid))
              (result (jscl/ffi:new #j:Object)))
@@ -274,8 +274,8 @@ try:
                       (maphash (lambda (id offset) (declare (ignore id))
                                  (incf total (cdr offset)))
                                (%lui.frame::context-scroll
-                                (lui.web::web-app-context
-                                 #j:window:__luiBenchmarkApp)))
+                                (lui.session:session-state (lui.web::web-app-context
+                                 #j:window:__luiBenchmarkApp))))
                       total))`);
             }""")
             scroll_value = "() => window.__luiReadScroll()"

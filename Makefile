@@ -39,7 +39,7 @@ DOC_DATA := build/docs-data.lisp
 DOC_BIN := build/bin/docs-$(PLATFORM)$(SUFFIX)
 
 .PHONY: retained-demo manual-demo docs docs-html docs-pages test-docs test-terminal-parity help check-platform build demo pdf pdf-demo test test-platform \
-	test-modules test-core test-native test-native-clipboard test-fonts test-macos test-executables web-build web-demo terminal-demo loc benchmark benchmark-platform benchmark-retained benchmark-wayland benchmark-wayland-uncapped
+	test-backend-web test-backend-modules test-modules test-core test-native test-native-clipboard test-fonts test-macos test-executables web-build web-demo terminal-demo loc benchmark benchmark-platform benchmark-retained benchmark-wayland benchmark-wayland-uncapped
 help:
 	@echo 'make docs                 Build and open the native documentation browser'
 	@echo 'make docs-html            Build standalone build/docs.html with ECL/wasm'
@@ -205,6 +205,10 @@ web-build: build/jscl.js
 	node "$(JSCL)/dist/jscl-node.js" scripts/build-web.lisp
 	sed 's#../build/##g' examples/web.html > build/index.html
 
+test-backend-web: build/jscl.js
+	node "$(JSCL)/dist/jscl-node.js" scripts/build-backend-web.lisp
+	$(PYTHON) tests/backend-web.py
+
 web-demo: web-build
 	@echo 'Open http://localhost:$(PORT)/'
 	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory build
@@ -234,6 +238,9 @@ test benchmark: check-platform
 	  else status=$$?; echo "RESULT FAIL platform=$(PLATFORM) exit=$$status"; \
 	    exit "$$status"; fi; } 2>&1 | tee "$$log"
 
+test-backend-modules:
+	$(SBCL) --script tests/backend-modules.lisp
+
 test-modules:
 	$(SBCL) --script tests/modules.lisp
 
@@ -242,7 +249,7 @@ test-core: test-modules
 	LUI_TEST=core $(SBCL) $(SBCL_FLAGS) --load scripts/test.lisp
 	@echo '[core] PASS'
 
-test-native:
+test-native: test-backend-modules
 	@echo '[native] RUN'
 	LUI_TEST=native $(SBCL) $(SBCL_FLAGS) --load scripts/test.lisp
 	@echo '[native] PASS'

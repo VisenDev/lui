@@ -1,5 +1,5 @@
 (defpackage #:%lui.win32
-  (:use #:cl #:%lui.fn #:lui #:%lui.layout #:%lui.frame #:lui.font #:lui.draw)
+  (:use #:cl #:%lui.fn #:lui.runtime #:lui.geometry #:lui.session #:lui.font #:lui.renderer)
   (:export #:run-win32))
 
 (in-package #:%lui.win32)
@@ -266,7 +266,7 @@
          (shortcut (modified-character-key name *event-modifiers*))
          (clipboard (clipboard-shortcut-key name *event-modifiers*))
          (command (when (and text-p (not (and control alt)))
-                    (%lui.widgets:readline-key name :control control
+                    (readline-key name :control control
                                               :alt alt :shift shift))))
     (cond (clipboard (make-event :kind :key :key clipboard))
           ((or command shortcut)
@@ -280,7 +280,7 @@
           ((and key (not alt))
            (make-event
             :kind :key :key
-            (%lui.widgets:horizontal-selection-key
+            (horizontal-selection-key
              key (and text-p shift)))))))
 
 (fn (cursor-id integer) ((kind symbol))
@@ -303,7 +303,7 @@
              (load-cursor
               (cffi:null-pointer)
               (cffi:make-pointer
-               (cursor-id (%lui.widgets:cursor-at
+               (cursor-id (session-cursor
                            (win-window-context window) x y)))))))))))
 
 (fn (pointer-message (values))
@@ -350,16 +350,16 @@
   (let* ((context (win-window-context window))
          (predicted
           (when context
-            (pending-input-context
+            (session-pending-input
              context (win-window-events window)
              (win-window-width window) (win-window-height window))))
          (input (key-input
                  wparam (minusp (key-state 17))
                  (minusp (key-state 18)) (minusp (key-state 16))
                  (and predicted
-                      (%lui.widgets:text-field-focused-p predicted))
+                      (session-text-input-p predicted))
                  (and predicted
-                      (%lui.widgets:activation-focused-p predicted))
+                      (session-activation-p predicted))
                  (or (minusp (key-state 91)) (minusp (key-state 92))))))
     (when input
       (queue-input window input)
@@ -691,21 +691,21 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
   (when (win-window-error window) (error (win-window-error window)))
   (values))
 
-(fn (wait-win32 (values)) ((window win-window) (context context) input)
+(fn (wait-win32 (values)) ((window win-window) (context session) input)
   "Wait for Windows input or the next frame deadline."
   (loop
    (pump-messages window)
-   (let ((delay (%lui.frame:frame-wait context input)))
+   (let ((delay (session-wait context input)))
      (when (or (zerop delay) (win-window-events window)
                (win-window-redraw-p window) (win-window-quit window))
        (return))
      (wait-messages 0 (cffi:null-pointer) (ceiling (* 1000 delay))
                     #x4ff 0)))
-  (unless (win-window-quit window) (%lui.frame:limit-frame-rate context))
+  (unless (win-window-quit window) (limit-session-rate context))
   (values))
 
-(fn (render-frame context)
-    ((window win-window) (renderer renderer) (context context)
+(fn (render-frame session)
+    ((window win-window) (renderer renderer) (context session)
      (draw function))
   "Build and paint one application frame into WINDOW's backing surface."
   (cffi:with-foreign-object (rect :int 4)
@@ -719,14 +719,11 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
       (unless (and (= width (win-window-width window))
                    (= height (win-window-height window)))
         (resize-buffer window width height))))
-  (with-frame
-      (context (win-window-width window) (win-window-height window)
-               :events (nreverse (shiftf (win-window-events window) nil)))
-    (funcall draw))
+  (update-session context (win-window-width window) (win-window-height window) draw :events (nreverse (shiftf (win-window-events window) nil)))
   (checked (reset-clip (win-window-graphics window)))
   (checked (clear-graphics (win-window-graphics window) #xff202532))
   (when (win-window-tracking-p window) (update-cursor window))
-  (%paint-frame renderer context)
+  (paint-session renderer context)
   (checked (flush-graphics (win-window-graphics window) 1))
   (let ((dc (nonnull (get-dc (win-window-handle window)))))
     (unwind-protect
@@ -765,18 +762,18 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
         (cffi:foreign-string-free name)))
     t))
 
-(fn (run-win32-frames context)
+(fn (run-win32-frames session)
     ((window win-window) (font font) (draw function) interactive)
   "Create renderer callbacks and process Windows messages and application frames."
   (let* ((renderer
-          (%make-renderer :font font :polygons
+          (make-renderer :font font :polygons
                          (lambda (polygons color alpha)
                            (draw-polygons window polygons color alpha))
                          :clip (lambda (box) (clip-window window box))
                          :backdrop-effect (lambda (box radius blur)
                                   (blur-backdrop window box radius blur))))
          (context
-          (%make-render-context renderer
+          (make-session renderer
                                :paste (lambda (receive)
                                         (paste-text (win-window-handle window)
                                                     receive))
@@ -793,7 +790,7 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
        (setf (win-window-redraw-p window) nil)
        (render-frame window renderer context draw)
        (unless interactive (return context))
-       (when (accept-close-p context (shiftf (win-window-quit window) nil))
+       (when (session-close-p context (shiftf (win-window-quit window) nil))
          (return context))
        (wait-win32 window context input)))))
 
@@ -810,7 +807,7 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
     (checked (startup out input (cffi:null-pointer)))
     (cffi:mem-ref out :uintptr)))
 
-(fn (run-win32 context)
+(fn (run-win32 session)
     ((draw function) &key (title "LUI") width height (interactive t))
   "Open a Win32 window and run the shared DRAW callback; INTERACTIVE NIL renders a single frame."
   (let ((window (make-win-window))

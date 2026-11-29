@@ -1,5 +1,5 @@
 (defpackage #:%lui.gl
-  (:use #:cl #:%lui.fn #:%lui.layout #:lui.draw #:lui.font)
+  (:use #:cl #:%lui.fn #:lui.geometry #:lui.renderer #:lui.font)
   (:export #:gpu #:attach-gpu #:open-gpu #:close-gpu #:gpu-renderer
            #:gpu-width
            #:gpu-height #:gpu-logical-width #:gpu-logical-height
@@ -522,7 +522,7 @@ void main() {
   "Initialize GPU's shared drawing state and renderer callbacks using FONT."
   (setf (gpu-program gpu) (make-program))
   (setf (gpu-renderer gpu)
-        (%make-renderer
+        (make-renderer
          :font font
          :surface (lambda (box radius color alpha &optional thickness)
                     (gl-surface gpu box radius color alpha thickness))

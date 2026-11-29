@@ -1,7 +1,7 @@
 (defpackage #:%lui.frame
   (:use #:cl #:%lui.fn #:%lui.layout)
   (:import-from #:lui.runtime
-                #:event #:make-event #:copy-event #:event-p
+                #:event #:make-event #:copy-event
                 #:event-kind #:event-x #:event-y #:event-id
                 #:event-value #:event-key #:event-button #:event-clicks
                 #:event-dragging-p #:event-buttons #:event-scroll-mode

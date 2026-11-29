@@ -318,8 +318,8 @@ Free all interface allocations on return or error; proxies must not outlive it."
         (cffi:foreign-free pointer)))))
 
 (defpackage #:%lui.wayland
-  (:use #:cl #:%lui.fn #:lui #:%lui.layout #:%lui.frame #:lui.font
-        #:lui.draw #:%lui.gl #:%lui.wayland-protocol)
+  (:use #:cl #:%lui.fn #:lui.runtime #:lui.geometry #:lui.session #:lui.font
+        #:lui.renderer #:%lui.gl #:%lui.wayland-protocol)
   (:export #:run-wayland))
 (in-package #:%lui.wayland)
 
@@ -694,9 +694,9 @@ Free all interface allocations on return or error; proxies must not outlive it."
   "Select the native cursor for the current pointer target."
   (when (and (wl-window-pointer *window*)
              (wl-window-cursor-serial *window*))
-    (let ((kind (if (boundp '*context*)
-                    (%lui.widgets:cursor-at
-                     *context* (wl-window-x *window*) (wl-window-y *window*))
+    (let ((kind (if *session*
+                    (session-cursor
+                     *session* (wl-window-x *window*) (wl-window-y *window*))
 
                     ;; else
                     :default)))
@@ -862,13 +862,13 @@ Free all interface allocations on return or error; proxies must not outlive it."
 
 (fn (editor-command symbol) (state (symbol integer) context)
   "Resolve a modified key symbol to the platform's editor command."
-  (when (and context (%lui.widgets:text-field-focused-p context))
+  (when (and context (session-text-input-p context))
     (cffi:with-foreign-object (name :char 64)
       (let ((length (cffi:foreign-funcall
                      "xkb_keysym_get_name" :uint symbol
                      :pointer name :size 64 :int)))
         (when (< 0 length 64)
-          (%lui.widgets:readline-key
+          (readline-key
            (cffi:foreign-string-to-lisp name :count length)
            :control (modifier-active-p state "Control")
            :alt (modifier-active-p state "Mod1")
@@ -892,9 +892,9 @@ Free all interface allocations on return or error; proxies must not outlive it."
 
     ;; Predict focus from queued pointer input before interpreting XKB keys.
     (let* ((context
-            (when (and (boundp '*context*) *context*)
-              (pending-input-context
-               *context* (wl-window-events *window*)
+            (when (and *session* *session*)
+              (session-pending-input
+               *session* (wl-window-events *window*)
                (wl-window-width *window*) (wl-window-height *window*))))
            (state (wl-window-key-state *window*))
            (*event-modifiers*
@@ -934,7 +934,7 @@ Free all interface allocations on return or error; proxies must not outlive it."
                                     (modifier-active-p state "Shift"))
                             lui.key:backward)))
             ((and (= symbol 32) context
-                  (%lui.widgets:activation-focused-p context))
+                  (session-activation-p context))
              (queue-input :activate))
             ((= symbol #xff0d) (queue-input :activate :key lui.key:enter))
             (command (queue-input :key :key command))
@@ -1273,9 +1273,9 @@ Free all interface allocations on return or error; proxies must not outlive it."
 (callback toplevel-close ()
           (setf (wl-window-quit-p *window*) t))
 
-(fn (wait-wayland (values)) (display (context context) events)
+(fn (wait-wayland (values)) (display (context session) events)
   "Wait for display input, key repetition, or the context's next frame deadline."
-  (loop :for delay := (%lui.frame:frame-wait context events)
+  (loop :for delay := (session-wait context events)
         :for repeat := (wl-window-repeat-at *window*)
         :when repeat
         :do (let ((ticks (- repeat (get-internal-real-time))))
@@ -1286,12 +1286,12 @@ Free all interface allocations on return or error; proxies must not outlive it."
         :do (setf delay (min delay 0.01f0))
         :do (pump-display display (ceiling (* 1000 delay)))
         :until (or (wl-window-paste-fd *window*)
-                   (context-posted-events context)
+                   (session-query context :posted-events)
                    (zerop delay) (wl-window-events *window*)
                    (wl-window-quit-p *window*)
-                   (/= (wl-window-width *window*) (context-width context))
-                   (/= (wl-window-height *window*) (context-height context))))
-  (%lui.frame:limit-frame-rate context)
+                   (/= (wl-window-width *window*) (session-width context))
+                   (/= (wl-window-height *window*) (session-height context))))
+  (limit-session-rate context)
   (values))
 
 (fn (close-wayland-window (values)) (display)
@@ -1325,13 +1325,13 @@ Free all interface allocations on return or error; proxies must not outlive it."
   (disconnect-display display)
   (values))
 
-(fn (run-wayland-frames (or null context))
+(fn (run-wayland-frames (or null session))
     ((draw function) display interactive)
   "Render frames and process input until the active Wayland window closes."
   (let* ((gpu (wl-window-gpu *window*))
          (renderer (gpu-renderer gpu))
          (context
-          (%make-render-context
+          (make-session
            renderer :paste
            (when (wl-window-clipboard-device *window*)
              (let ((window *window*))
@@ -1340,7 +1340,7 @@ Free all interface allocations on return or error; proxies must not outlive it."
            (when (wl-window-clipboard-device *window*)
              (let ((window *window*))
                (lambda (text) (copy-clipboard window text))))))
-         (*context* context))
+         (*session* context))
     (loop :with events
           :do
           (poll-paste *window*)
@@ -1348,17 +1348,13 @@ Free all interface allocations on return or error; proxies must not outlive it."
           (repeat-input)
           (setf events (nreverse (shiftf (wl-window-events *window*)
                                          nil)))
-          (with-frame
-              (context (wl-window-width *window*)
-                       (wl-window-height *window*)
-                       :events events)
-            (funcall draw))
+          (update-session context (wl-window-width *window*) (wl-window-height *window*) draw :events events)
           (update-cursor)
           (begin-gpu-frame gpu)
-          (%paint-frame renderer context)
-          (present-gpu gpu (not (null (frame-rate-limit))))
+          (paint-session renderer context)
+          (present-gpu gpu (not (null (session-frame-rate-limit))))
           (unless interactive (return context))
-          (when (accept-close-p context (shiftf (wl-window-quit-p *window*) nil))
+          (when (session-close-p context (shiftf (wl-window-quit-p *window*) nil))
             (return context))
           (wait-wayland display context events))))
 
@@ -1418,7 +1414,7 @@ Free all interface allocations on return or error; proxies must not outlive it."
                      :format-control "Wayland initial configure failed.")))
   (values))
 
-(fn (run-window (or null context)) ((draw function) &key title width height
+(fn (run-window (or null session)) ((draw function) &key title width height
                                                       (interactive t))
   "Run one Wayland application window and release its native resources on exit."
   (let* ((display (connect-display (cffi:null-pointer)))
@@ -1450,7 +1446,7 @@ Free all interface allocations on return or error; proxies must not outlive it."
            (run-wayland-frames draw display interactive))
       (close-wayland-window display))))
 
-(fn (run-wayland (or null context)) ((draw function) &key title width height
+(fn (run-wayland (or null session)) ((draw function) &key title width height
                                                        (interactive t))
   "Run DRAW in a Wayland window using EGL and the shared OpenGL renderer.
 TITLE, WIDTH, and HEIGHT configure the window; INTERACTIVE NIL draws one frame.

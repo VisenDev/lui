@@ -14,6 +14,8 @@
 (asdf:load-system (if (string= *platform* "core") "lui/core"
                      (concatenate 'string "lui/" *platform*)))
 (asdf:load-system "lui/demo")
+(when (string= *platform* "terminal")
+  (asdf:load-system "lui/terminal-ui"))
 
 (defparameter *uncapped* (equal (uiop:getenv "BENCH_UNCAPPED") "1"))
 
@@ -159,12 +161,12 @@
          (%lui.example.demo:draw *gallery*))))))
 
 (defun benchmark-terminal ()
-  (let ((context (call :lui.terminal :make-terminal-context)) (lui:*unit* 1))
+  (let ((context (call :lui.terminal-ui :make-terminal-context)) (lui:*unit* 1))
     (benchmark-loop
      (lambda ()
        (%lui.frame:with-frame (context *width* *height*)
          (%lui.example.demo:draw *gallery*))
-       (call :lui.terminal :render-terminal context)))))
+       (call :lui.terminal-ui :render-terminal context)))))
 
 (defun benchmark-gl ()
   (let* ((font (call :lui.font :open-font))

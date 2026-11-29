@@ -75,7 +75,7 @@ class WebTests(unittest.TestCase):
         self.page.evaluate("s => {window.testCanvas = document.querySelector(s+' canvas');}", host)
         self.lisp('''
           (let* ((app (jscl/ffi:oget #j:window:testCanvas "luiApp"))
-                 (context (lui.web::web-app-context app))
+                 (context (lui.session:session-state (lui.web::web-app-context app)))
                  (result (jscl/ffi:new #j:Array)))
             (when (%lui.frame:context-root context)
               (%lui.layout:walk-elements (%lui.frame:context-root context)
@@ -176,21 +176,21 @@ class WebTests(unittest.TestCase):
         self.lisp(f'''(setf (jscl/ffi:oget #j:window "testFocus")
           (jscl/ffi:jsstring (prin1-to-string
             (lui:widget-key
-              (%lui.frame:context-focus (lui.web::web-app-context {app})))))))''')
+              (%lui.frame:context-focus (lui.session:session-state (lui.web::web-app-context {app}))))))))''')
         return self.page.evaluate("window.testFocus")
 
     def test_font_caches_preserve_alternating_sizes(self):
         self.lisp('''
           (let ((font (lui.font:open-font)))
             (unwind-protect
-              (let ((small (lui.font::measure-text font "alpha beta"))
+              (let ((small (%lui.font-native::measure-text font "alpha beta"))
                     (lines (lui.font:wrap-text font "alpha beta gamma" 100)))
                 (setf (lui.font:font-size font) 32)
                 (assert (> (lui.font:text-width font "alpha beta")
                            (jscl/ffi:oget small "width")))
                 (lui.font:wrap-text font "alpha beta gamma" 100)
                 (setf (lui.font:font-size font) 16)
-                (assert (eq small (lui.font::measure-text font "alpha beta")))
+                (assert (eq small (%lui.font-native::measure-text font "alpha beta")))
                 (assert (eq lines (lui.font:wrap-text font "alpha beta gamma" 100))))
               (lui.font:close-font font)))
         ''')
@@ -204,13 +204,13 @@ class WebTests(unittest.TestCase):
             "host => host.firstElementChild.getBoundingClientRect().height"), 1000)
         self.lisp('''
           (assert (%lui.frame::context-page-height-p
-                   (lui.web::web-app-context *web-test-app*)))
+                   (lui.session:session-state (lui.web::web-app-context *web-test-app*))))
         ''')
 
     def test_measurement_cache_inputs(self):
         self.lisp('''
           (let* ((font (lui.font:open-font))
-                 (renderer (lui.draw:%make-renderer :font font))
+                 (renderer (lui.draw:make-renderer :font font))
                  (context (%lui.frame:make-context))
                  (text (copy-seq "alpha beta gamma"))
                  (widget (%lui.widgets:make-widget :kind :label :text text))
@@ -783,7 +783,7 @@ class WebTests(unittest.TestCase):
             with self.subTest(mode=mode, enabled=enabled):
                 self.lisp(f'''(setf *web-test-clicks* {mode}
                   (%lui.frame:context-menu-p
-                    (lui.web::web-app-context *web-test-app*))
+                    (lui.session:session-state (lui.web::web-app-context *web-test-app*)))
                   {"t" if enabled else "nil"})
                   (lui.web:refresh *web-test-app*)''')
                 self.frames()
@@ -906,7 +906,7 @@ class WebTests(unittest.TestCase):
         self.frames()
         grid_offset = self.number("""
           (let* ((app (jscl/ffi:oget (#j:document:querySelector #j"main canvas") "luiApp"))
-                 (context (lui.web::web-app-context app))
+                 (context (lui.session:session-state (lui.web::web-app-context app)))
                  (id (lui:widget-id :seven-grid context)))
             (%lui.layout:element-scroll-y
              (gethash id (%lui.frame:context-ids context))))""")
@@ -1192,7 +1192,7 @@ class WebTests(unittest.TestCase):
         self.page.mouse.down()
         self.frames()
         self.assertEqual(self.number('''(if (lui:widget-key (%lui.frame:context-active
-          (lui.web::web-app-context *web-test-app*))) 1 0)'''), 1)
+          (lui.session:session-state (lui.web::web-app-context *web-test-app*)))) 1 0)'''), 1)
         self.page.mouse.move(700, 500)
         self.page.mouse.up()
         self.frames()
@@ -1204,7 +1204,7 @@ class WebTests(unittest.TestCase):
         self.frames()
         self.assertEqual(self.number("*web-test-clicks*"), 0)
         self.assertEqual(self.number('''(if (lui:widget-key (%lui.frame:context-active
-          (lui.web::web-app-context *web-test-app*))) 1 0)'''), 0)
+          (lui.session:session-state (lui.web::web-app-context *web-test-app*)))) 1 0)'''), 0)
 
     def test_cursor_feedback_disabled_and_text(self):
         self.hover_widget(text="Disabled")

@@ -17,7 +17,9 @@
                                   '%lui.x11::code)
           (cffi:foreign-funcall "XKeysymToKeycode" :pointer display
                                                   :ulong symbol :uint))
-    (%lui.x11::key-input event context)))
+    (let ((session (lui.session:make-session (lui.renderer:make-renderer))))
+      (setf (lui.session:session-state session) context)
+      (%lui.x11::key-input event session))))
 
 (assert (= 0 (%lui.x11::pointer-buttons 0)))
 (assert (= 1 (%lui.x11::pointer-buttons #x100)))

@@ -67,7 +67,7 @@
       (setf *app* (lui:run #'draw-fixture :width 500 :height 300))
       (setf (%lui.ecl-emscripten:oget (%lui.ecl-emscripten:global "window") "eclUnmount")
             (lambda ()
-              (lui:unmount *app*)
+              (lui.web:unmount *app*)
               (setf *app* nil)
               (ext:gc t)
               (setf (%lui.ecl-emscripten:oget (%lui.ecl-emscripten:global "window")

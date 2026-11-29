@@ -6,7 +6,7 @@
 #-(and linux (not darwin))
 (assert (not (find-package :org.shirakumo.font-discovery)))
 
-(in-package #:lui.font)
+(in-package #:%lui.font-native)
 (setf *font-discovery-p* nil)
 (let* ((path (truename (resolve-face :sans-serif :normal)))
        (*font-path* path)
@@ -82,7 +82,7 @@
                                     (lui.font:close-font font))
                                   (assert (equal ~S
                                     (funcall (find-symbol \"RESOLVE-FACE\"
-                                                          :lui.font)
+                                                          :%lui.font-native)
                                              :sans-serif :normal))))"
                                "LuiTest-Regular.ttf" user-font
                                (truename user-font)))

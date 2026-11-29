@@ -169,7 +169,7 @@
     (assert (<= longest 14))))
 
 (defun test-measurement (font)
-  (let* ((renderer (%make-renderer :font font))
+  (let* ((renderer (make-renderer :font font))
          (widget (make-widget :kind :button :text "alpha beta gamma")))
     (setf (font-size font) (widget-font-size widget))
     (let ((width (+ 24 (text-width font "alpha beta"))))
@@ -188,7 +188,7 @@
       (assert (zerop height)))))
 
 (defun test-measurement-cache ()
-  (let* ((font (open-font)) (renderer (%make-renderer :font font))
+  (let* ((font (open-font)) (renderer (make-renderer :font font))
          (context (make-context))
          (text (copy-seq "alpha beta gamma"))
          (widget (make-widget :kind :label :text text :style :test-cache))
@@ -281,7 +281,7 @@
   (let* ((calls nil)
          (clips nil)
          (renderer
-           (%make-renderer
+           (make-renderer
             :font font
             :polygons (lambda (contours color alpha)
                         (push (list contours color alpha) calls))
@@ -364,7 +364,7 @@
   (let* ((calls 0)
          (saw-context nil)
          (renderer
-           (%make-renderer :font font
+           (make-renderer :font font
                           :polygons (lambda (contours color alpha)
                                       (declare (ignore contours color alpha))
                                       (incf calls))
@@ -393,7 +393,7 @@
            (clip nil)
            (row-paints 0)
            (renderer
-             (%make-renderer
+             (make-renderer
               :font font :text (constantly nil)
               :clip (lambda (box) (setf clip box))
               :polygons
@@ -437,7 +437,7 @@
   ;; A new widget kind has no built-in graphical surface to fall back on.
   (let* ((painted nil) (measured nil) (colors nil) (texts nil)
          (renderer
-           (%make-renderer
+           (make-renderer
             :font font
             :clip (lambda (box) (declare (ignore box)))
             :polygons (lambda (contours color alpha)
@@ -497,7 +497,7 @@
 (defun test-button-feedback (font)
   (let* ((calls nil)
          (renderer
-           (%make-renderer
+           (make-renderer
             :font font
             :clip (lambda (box) (declare (ignore box)))
             :polygons (lambda (contours color alpha)
@@ -526,7 +526,7 @@
   ;; Exercise the real press frame, including strict BOOLEAN bevel callbacks.
   (let* ((paint-count 0)
          (renderer
-           (%make-renderer
+           (make-renderer
             :font font :clip (constantly nil)
             :polygons (lambda (&rest args)
                         (declare (ignore args)) (incf paint-count))))
@@ -562,7 +562,7 @@
 (defun test-motif-states (font)
   (let* ((calls nil)
          (renderer
-           (%make-renderer
+           (make-renderer
             :font font
             :clip (lambda (box) (declare (ignore box)))
             :polygons (lambda (contours color alpha)
@@ -606,7 +606,7 @@
          (normal (font-face base :monospace :normal))
          (bold (font-face base :monospace :bold))
          (sans-bold (font-face base :sans-serif :bold))
-         (renderer (%make-renderer
+         (renderer (make-renderer
                     :font base
                     :clip (lambda (box) (declare (ignore box)))
                     :polygons (lambda (&rest arguments)
@@ -655,7 +655,7 @@
 (defun test-garnet-states (font)
   (let* ((calls nil) (texts nil) (glass-calls 0)
          (renderer
-           (%make-renderer
+           (make-renderer
             :font font
             :clip (lambda (box) (declare (ignore box)))
             :backdrop-effect (lambda (&rest arguments)
@@ -735,7 +735,7 @@
 
 (defun test-pointer-selection (font)
   (let* ((copied nil)
-         (renderer (%make-renderer :font font
+         (renderer (make-renderer :font font
                                   :polygons (lambda (&rest args)
                                               (declare (ignore args)))
                                   :clip (lambda (box)
@@ -790,7 +790,7 @@
          (clicked 0)
          (width 400)
          (painted nil)
-         (renderer (%make-renderer
+         (renderer (make-renderer
                     :font font
                     :text (lambda (font text x y color)
                             (declare (ignore font x y color))
@@ -942,7 +942,7 @@
   (let* ((first "AAA")
          (second "BBB")
          (receive nil)
-         (renderer (%make-renderer
+         (renderer (make-renderer
                     :font font
                     :text (lambda (&rest args) (declare (ignore args)))
                     :polygons (lambda (&rest args) (declare (ignore args)))
@@ -1001,7 +1001,7 @@
   "Copy modal text without selecting background labels, then restore selection."
   (let* ((lui:*unit* 8)
          (copied nil)
-         (renderer (%make-renderer
+         (renderer (make-renderer
                     :font font
                     :polygons (lambda (&rest args) (declare (ignore args)))
                     :clip (lambda (box) (declare (ignore box)))))
@@ -1060,7 +1060,7 @@
   (let* ((copied nil) (copies 0) (clicked 0) (cover nil)
          (text (copy-seq "Same text")) (order '(:first :second))
          (extra nil) (value "Edited value")
-         (renderer (%make-renderer :font font
+         (renderer (make-renderer :font font
                                   :polygons (lambda (&rest args)
                                               (declare (ignore args)))
                                   :clip (lambda (box)
@@ -1155,7 +1155,7 @@
 
 (defun test-selection-clipping (font)
   (let* ((clip nil) (highlight nil)
-         (renderer (%make-renderer
+         (renderer (make-renderer
                     :font font
                     :clip (lambda (box) (setf clip box))
                     :polygons (lambda (paths color alpha)
@@ -1189,7 +1189,7 @@
          (widget (%lui.widgets:make-widget :kind :label :text text))
          (node (make-element :content widget
                              :box (make-box :width 100000 :height 40)))
-         (renderer (%make-renderer :font font))
+         (renderer (make-renderer :font font))
          (face (lui.draw::widget-font renderer widget)))
     (assert (= 2048 (lui.draw::selection-index
                      renderer node (* 2048 (text-width face "W")) 1)))
@@ -1197,7 +1197,7 @@
     (assert (= 4096 (lui.draw::selection-index renderer node 100000 1)))))
 
 (defun test-word-selection-hit (font)
-  (let* ((renderer (%make-renderer :font font))
+  (let* ((renderer (make-renderer :font font))
          (context (%make-render-context renderer)))
     (with-frame (context 400 100)
       (lui.glass:label "Alpha beta!"))
@@ -1232,7 +1232,7 @@
 (defun test-flat-cells (font)
   (dolist (style '(:glass :motif :garnet :macos :qt))
     (let* ((paths nil) (glass 0) (texts nil)
-           (renderer (%make-renderer
+           (renderer (make-renderer
                       :font font
                       :polygons (lambda (contours color alpha)
                                   (push (list contours color alpha) paths))
@@ -1270,7 +1270,7 @@
 (defun test-debug-highlight (font)
   (dolist (style '(:glass :motif :garnet :macos :qt))
     (let* ((paints nil)
-           (renderer (%make-renderer
+           (renderer (make-renderer
                       :font font :clip (constantly nil)
                       :polygons (lambda (paths color alpha)
                                   (declare (ignore paths))
@@ -1290,7 +1290,7 @@
   ;; Explicit positions retain the same measured text room and centering.
   (let* ((position nil)
          (renderer
-           (%make-renderer
+           (make-renderer
             :font font :clip (lambda (box) (declare (ignore box)))
             :polygons (lambda (&rest args) (declare (ignore args)))
             :text (lambda (face text x y color)
@@ -1331,7 +1331,7 @@
                (declare (ignore widget))
                (make-geometry :left 7 :right 19 :top 11 :bottom 5)))
   (let* ((positions nil)
-         (renderer (%make-renderer :font font
+         (renderer (make-renderer :font font
                                  :clip (lambda (box) (declare (ignore box)))
                                  :polygons (lambda (&rest args) (declare
                 (ignore args)))
@@ -1354,7 +1354,7 @@
   ;; Fit-sized buttons and tabs need breathing room inside their frame band.
   (dolist (kind '(:button :tab))
     (let* ((text-x nil)
-           (renderer (%make-renderer :font font
+           (renderer (make-renderer :font font
                        :clip (lambda (box) (declare (ignore box)))
                        :polygons (lambda (&rest args) (declare (ignore args)))
                        :text (lambda (face text x y color)
@@ -1373,7 +1373,7 @@
   ;; Garnet fields retain their narrower horizontal inset in shared measurement.
   (let ((widget (make-widget :kind :text-field :style :garnet :value "alpha beta")))
     (multiple-value-bind (w h)
-        (%measure-widget (%make-renderer :font font) widget (+ 12 (text-width
+        (%measure-widget (make-renderer :font font) widget (+ 12 (text-width
               font "alpha")))
       (declare (ignore w))
       (assert (near h (+ 12 (* 2 (line-height font))))))))
@@ -1381,7 +1381,7 @@
 (defun test-macos-surfaces (font)
   (dolist (palette '(:default :dark))
     (let* ((surfaces nil)
-           (renderer (%make-renderer :font font
+           (renderer (make-renderer :font font
                        :clip (lambda (&rest args) (declare (ignore args)))
                        :text (lambda (&rest args) (declare (ignore args)))
                        :polygons (lambda (&rest args) (declare (ignore args)))
@@ -1412,7 +1412,7 @@
 (defun test-control-background-overrides (font)
   (dolist (palette '(:default :dark))
     (let* ((fills nil) (texts nil)
-           (renderer (%make-renderer :font font
+           (renderer (make-renderer :font font
                        :clip (lambda (&rest args) (declare (ignore args)))
                        :polygons (lambda (&rest args) (declare (ignore args)))
                        :text (lambda (face text x y color)
@@ -1445,7 +1445,7 @@
 
 (defun test-password-presentation (font)
   (let* ((painted nil) (copied nil)
-         (renderer (%make-renderer
+         (renderer (make-renderer
                     :font font
                     :polygons (lambda (&rest args) (declare (ignore args)))
                     :text (lambda (font text &rest arguments)
@@ -1484,7 +1484,7 @@
   (dolist (toolkit '(:glass :motif :macos :qt :garnet))
     (let* ((colors nil)
            (renderer
-             (%make-renderer
+             (make-renderer
               :font font
               :polygons (lambda (contours color alpha)
                           (declare (ignore contours alpha))
@@ -1503,7 +1503,7 @@
   (dolist (toolkit '(:glass :motif :macos :qt :garnet))
     (let* ((opacities nil)
            (renderer
-             (%make-renderer
+             (make-renderer
               :font font
               :polygons (lambda (contours color alpha)
                           (assert (plusp (length contours)))
@@ -1521,7 +1521,7 @@
 (defun test-frame-background (font)
   (let* ((fills nil)
          (renderer
-           (%make-renderer
+           (make-renderer
             :font font
             :text (lambda (&rest arguments)
                     (declare (ignore arguments)))
@@ -1555,7 +1555,7 @@
 
 (defun test-container-focus (font)
   (let* ((colors nil)
-         (renderer (%make-renderer
+         (renderer (make-renderer
                     :font font
                     :clip (lambda (box) (declare (ignore box)))
                     :text (lambda (&rest args) (declare (ignore args)))
@@ -1579,7 +1579,7 @@
 (defun run-tests ()
   (test-typed-vector)
   (test-shared-wrapping)
-  (paint-text (%make-renderer
+  (paint-text (make-renderer
                :text (lambda (&rest arguments)
                        (declare (ignore arguments))
                        (error "Empty labels must not call native text drawing.")))

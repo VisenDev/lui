@@ -16,7 +16,7 @@ from terminal_screen import Screen
 
 
 def program(backend, toolkit, page):
-    load = ('(asdf:load-system "lui/terminal")' if backend is None else
+    load = ('(asdf:load-system "lui/terminal-ui")' if backend is None else
             f'(asdf:load-system "lui/core")\n(asdf:load-system "uncursed")\n'
             f'(load "{backend / "terminal.lisp"}")\n(load "{backend / "terminal-io.lisp"}")')
     focus = {"controls": "name", "editing": "editor", "layout": "split", "scroll": "filter", "styles": "toolkit"}[page]

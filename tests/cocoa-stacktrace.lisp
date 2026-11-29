@@ -241,7 +241,7 @@
            (dotimes (frame 100)
              (assert (%lui.cocoa::same-object-p
                       path (%lui.cocoa::cached-shape
-                       (map '%lui.layout:contours #'copy-seq contours)))))
+                       (map 'lui.geometry:contours #'copy-seq contours)))))
            (assert (= (1+ builds) (counter 1)))
            (assert (= (1+ retains) (counter 2)))
            (assert (= releases (counter 3))))

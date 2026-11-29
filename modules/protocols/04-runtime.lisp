@@ -1,6 +1,6 @@
 (defpackage #:lui.runtime
   (:use #:cl #:%lui.fn)
-  (:export #:%*backends*
+  (:export #:horizontal-selection-key #:readline-key #:%*backends*
                 #:object-id #:event #:make-event #:copy-event
                 #:event-p #:event-kind #:event-x #:event-y
                 #:event-id #:event-value #:event-key #:event-button
@@ -133,3 +133,69 @@ This dispatcher requires neither a UI context nor a particular renderer."
              :format-arguments (list name (available-backends))))
     (funcall runner draw :title title :width width :height height
              :interactive interactive)))
+
+(fn (horizontal-selection-key lui.key:key)
+    ((key lui.key:key) (extend boolean))
+  "Map horizontal arrows to selection-extending commands when EXTEND is true."
+  (if extend
+      (case key
+        (lui.key:left lui.key:shift-left)
+        (lui.key:right lui.key:shift-right)
+        (otherwise key))
+      ;; else
+      key))
+
+(fn (readline-key (or null lui.key:key))
+    ((key string) &key ((control boolean) nil) ((alt boolean) nil)
+     ((shift boolean) nil))
+  "Translate modified keys to shared editor commands; NIL leaves native handling."
+  (let* ((name (string-downcase key))
+         (arrow (cond ((member name '("left" "arrowleft") :test #'string=)
+                       lui.key:word-left)
+                      ((member name '("right" "arrowright") :test #'string=)
+                       lui.key:word-right))))
+
+    ;; Handle shared clipboard and word-navigation shortcuts first.
+    (cond
+      ((and control (string= name "c")) lui.key:copy)
+      ((and control shift (string= name "a")) lui.key:select-all)
+      ((and (or control alt) arrow)
+       (if shift
+           (if (eq arrow lui.key:word-left) lui.key:shift-word-left
+               lui.key:shift-word-right)
+           ;; else
+           arrow))
+
+      ;; Control bindings implement readline-style editing and movement.
+      (control
+       (let ((command (cdr (assoc name
+                                  '(("a" . lui.key:home) ("e" . lui.key:end)
+                                    ("b" . lui.key:left) ("f" . lui.key:right)
+                                    ("p" . lui.key:up) ("n" . lui.key:down)
+                                    ("d" . lui.key:delete)
+                                    ("h" . lui.key:backspace)
+                                    ("k" . lui.key:kill-end)
+                                    ("u" . lui.key:kill-start)
+                                    ("w" . lui.key:kill-word)
+                                    ("y" . lui.key:yank)
+                                    ("t" . lui.key:transpose))
+                                  :test #'string=))))
+         (if shift
+             (case command
+               (lui.key:home lui.key:shift-home)
+               (lui.key:end
+                lui.key:shift-end)
+               (lui.key:left lui.key:shift-left)
+               (lui.key:right
+                lui.key:shift-right)
+               (otherwise command))
+
+             ;; else
+             command)))
+
+      ;; Alt keeps the smaller set of word movement and deletion commands.
+      (alt
+       (cdr (assoc name '(("b" . lui.key:word-left) ("f" . lui.key:word-right)
+                          ("d" . lui.key:kill-word-forward)
+                          ("backspace" . lui.key:kill-word))
+                   :test #'string=))))))

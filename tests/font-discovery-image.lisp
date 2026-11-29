@@ -16,7 +16,7 @@
     (assert (not (uiop:featurep (second dependency))))
     (load "modules/backend/backend-common.lisp")
     (assert (not (find-package :org.shirakumo.font-discovery)))
-    (assert (not (fboundp (find-symbol "DISCOVER-SYSTEM-FACE" :lui.font)))))
+    (assert (not (fboundp (find-symbol "DISCOVER-SYSTEM-FACE" :%lui.font-native)))))
   (format t "Darwin dependency and source exclusion passed (simulated).~%")
   (uiop:quit 0))
 

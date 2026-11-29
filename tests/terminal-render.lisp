@@ -1,6 +1,6 @@
 (defpackage #:%lui.tests.terminal-render
   (:use #:cl #:%lui.fn #:lui #:%lui.layout #:%lui.frame #:%lui.widgets
-    #:lui.terminal)
+    #:lui.terminal #:lui.terminal-ui)
   (:export #:run-tests))
 (in-package #:%lui.tests.terminal-render)
 
@@ -111,7 +111,8 @@
            (capture ()
              (with-output-to-string (stream)
                (let ((*terminal-io* stream))
-                 (lui.terminal::display-frame context screen)))))
+                 (lui.terminal::display-frame
+                  (lui.terminal-ui:context-session context) screen)))))
       (draw "ABCDEFGHIJ")
       (let ((first (capture)) (unchanged (capture)))
         (assert (search "ABCDEFGHIJ" first))

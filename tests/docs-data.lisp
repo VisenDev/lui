@@ -160,7 +160,7 @@
       (assert (search "column-span" (getf cell :signature)))
       (assert (null (search "column-gap" (getf cell :signature)))))
     (assert (plusp (length (getf button :documentation))))
-    (dolist (pair '(("lui" "MOUNT") ("lui.font" "*FONT-PATH*")
+    (dolist (pair '(("lui.web" "MOUNT") ("lui.font" "*FONT-PATH*")
                     ("lui.draw" "RENDERER-POLYGONS")
                     ("lui.toolkit" "REGISTER-TOOLKIT-RENDERING")
                     ("lui.palette" "PALETTE-FOREGROUND")

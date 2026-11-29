@@ -191,7 +191,7 @@
 (defun test-drum-layout ()
   "Route Add Drums and Basic Beat and fit the expanded editor at small widths."
   (let* ((font (lui.font:open-font))
-         (renderer (lui.draw:%make-renderer :font font))
+         (renderer (lui.draw:make-renderer :font font))
          (context (%lui.frame:make-context
                    :measure (lambda (widget width)
                               (lui.draw:%measure-widget renderer widget width))))

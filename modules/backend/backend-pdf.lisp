@@ -1,5 +1,5 @@
 (defpackage #:lui.pdf
-  (:use #:cl #:%lui.fn #:%lui.frame #:%lui.layout #:lui.draw)
+  (:use #:cl #:%lui.fn #:lui.session #:lui.runtime #:lui.geometry #:lui.renderer)
   (:export #:render-pdf #:*pdf-output*))
 
 (in-package #:lui.pdf)
@@ -9,7 +9,7 @@
 (fn (pdf-renderer renderer) ((font lui.font:font))
   "Create renderer callbacks that emit vector paths into the current PDF page."
   (let (clip)
-    (%make-renderer
+    (make-renderer
      :font font
      :clip (lambda (box) (setf clip box))
      :polygons
@@ -40,12 +40,12 @@
                                                       (background "#1f2430"))
   "Render DRAW once to PATHNAME and return the pathname. Sizes are PDF points."
   (assert (and (plusp width) (plusp height)))
-  (let ((lui:*unit* 8))
+  (let ((*unit* 8))
     (let ((font (lui.font:open-font)))
       (unwind-protect
            (let* ((renderer (pdf-renderer font))
-                  (context (%make-render-context renderer)))
-             (with-frame (context width height) (funcall draw))
+                  (context (make-session renderer)))
+             (update-session context width height draw)
              (pdf:with-document (:title title)
                (pdf:with-page
                    (:bounds (make-array 4 :element-type 'real
@@ -58,7 +58,7 @@
                     (aref rgba 0) (aref rgba 1) (aref rgba 2)))
                  (pdf:basic-rect 0 0 width height)
                  (pdf:fill-path)
-                 (%paint-frame renderer context))
+                 (paint-session renderer context))
                (pdf:write-document (pathname pathname)))
              (pathname pathname))
         (lui.font:close-font font)))))
@@ -69,4 +69,4 @@
   (render-pdf draw *pdf-output* :title title :width (or width 612)
               :height (or height 792)))
 
-(lui:register-backend :pdf #'run-pdf)
+(register-backend :pdf #'run-pdf)

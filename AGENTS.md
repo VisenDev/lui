@@ -79,8 +79,10 @@ the change and report material limitations instead of claiming untested support.
 - Sources live in `modules/protocols`, `modules/immediate`, `modules/retained`,
   and `modules/backend`. `lui/protocols` owns backend-neutral input and runner
   dispatch; `lui/immediate` loads no platform backend. `lui/core` composes the
-  portable UI. Retained currently builds on immediate; built-in backend systems
-  still require immediate pending extraction of their frame/painting adapters.
+  portable UI. Retained builds on immediate. `lui/backend` and individual native
+  backends depend on protocols, never immediate or retained. The aggregate `lui`
+  composes host backends and UI. `lui/terminal-ui` is the optional immediate
+  terminal adapter; browser UI adapters are explicit browser build components.
 - Backend runners own their update loop and resource lifetime. The shared
   `lui.runtime:run-backend` dispatcher invokes a registered runner without
   constructing UI state; `lui:run` supplies immediate-mode scheduling policy.
@@ -110,10 +112,26 @@ the change and report material limitations instead of claiming untested support.
 
 ## Architecture and contracts
 
+- `lui.session` defines the backend/client boundary. Backends create a session,
+  deliver surface dimensions and events through `update-session`, prepare their
+  rendering surface, call `paint-session`, and present it. They own waiting and
+  cleanup. Sessions capture a `client` with create/update/paint/query callbacks
+  and opaque state. UI input, layout, selection and widget painting remain in
+  immediate adapters. `session-query` supplies optional input and pacing intents.
+- `lui/protocols` includes geometry, events, font-operation callbacks and renderer
+  callbacks, with no external dependencies. `lui.renderer:make-renderer` and
+  `lui.font:make-font :operations` support engine-owned rendering and measurement.
+  `examples/engine.lisp` demonstrates this without any built-in backend.
+- Loading immediate selects its graphical client for subsequent sessions.
+  Bind `lui.session:*client*` to NIL to use raw backend drawing in an image that
+  also contains UI modules. In a raw draw callback, `lui.session:*session*`
+  exposes the renderer, input vector and logical dimensions. Terminal UI needs
+  `lui/terminal-ui`; browser UI needs both `web-input.lisp` and `web-ui.lisp`.
+
 - LUI is a Common Lisp UI library with an immediate-mode core and an optional
   data-driven retained layer (`lui/retained`). Applications own their model
   state; value controls retain local state unless `:value` is supplied.
-  `lui:run` owns the backend lifecycle. The same gallery and widget logic
+  `lui:run` selects the UI client; the backend owns its loop and lifecycle. The same gallery and widget logic
   run on native windows, the browser, and the terminal. Avoid demo-only fixes
   for behavior that should apply to all applications.
 - `lui/core` is dependency-free. All terminal output, including plain snapshots,
@@ -205,7 +223,7 @@ the change and report material limitations instead of claiming untested support.
   paint or geometry defaults to canvas labels unless native-label support is
   explicitly declared. Do not assume arbitrary custom painters support overlays.
 - Touch-first standalone apps without an explicit height default to page
-  scrolling. `lui:mount` shares that behavior. `:scroll-mode :viewport`
+  scrolling. `lui.web:mount` shares that behavior. `:scroll-mode :viewport`
   selects a bounded embedded view; `:page` expands on any device. Paint the next
   canvas viewport before moving the page to avoid blank areas during scrolling.
 - Preserve DOM label reuse and avoid needless style/layout work. Profile before
@@ -244,6 +262,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | JSCL source runner | `node /path/to/jscl/dist/jscl-node.js tests/run.lisp` |
 | Browser build / serve | `make web-build` / `make web-demo`; `JSCL` defaults to `~/clone/jscl`, `PORT` to 8000 |
 | ECL browser | `make web-ecl-build` / `make web-ecl-demo`; see ECL/WebAssembly setup below for the matching host and wasm toolchain |
+| Backend isolation | `make test-modules test-backend-modules test-backend-web` |
 | Browser tests | `make test PLATFORM=web` or, after building, `python3 tests/web.py`; requires Playwright and Chromium |
 | Docs | `make docs-pages`; `make test-docs` checks extraction, examples, and offline browser behavior |
 | Manual-only demo | `make manual-demo` (or `PLATFORM=x11`, `terminal`, etc.); all widgets use explicit positions outside normal flow; heights fit measured content |
@@ -377,7 +396,7 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
   unchanged. Wayland requests EGL swap interval zero when uncapped; browser
   animation callbacks and platform presentation may still constrain throughput.
 - Core application APIs use `lui:`. Font, drawing, debugger, terminal, and PDF
-  helpers use `lui.font:`, `lui.draw:`, `lui.debug:`, `lui.terminal:`, and
+  helpers use `lui.font:`, `lui.draw:`, `lui.debug:`, `lui.terminal-ui:`, and
   `lui.pdf:` respectively; load the corresponding optional system first.
   Control macros cannot be passed to FUNCALL/APPLY. Toolkit
   overrides remain functions receiving resolved IDs, positional arguments, and

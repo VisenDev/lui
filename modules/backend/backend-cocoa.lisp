@@ -1,6 +1,6 @@
 (defpackage #:%lui.cocoa
-  (:use #:cl #:%lui.fn #:lui #:%lui.layout #:%lui.frame #:lui.font
-        #:lui.draw)
+  (:use #:cl #:%lui.fn #:lui.runtime #:lui.geometry #:lui.session #:lui.font
+        #:lui.renderer)
   (:export #:run-cocoa))
 (in-package #:%lui.cocoa)
 
@@ -194,7 +194,7 @@
                                   :fill-pointer 0)))
         ;; Reuse the font parser, kerning and geometry of the common renderer.
         (paint-text
-         (%make-renderer :font font
+         (make-renderer :font font
                         :polygons (lambda (paths ink alpha)
                                     (declare (ignore ink alpha))
                                     (loop :for path :across paths :do
@@ -251,11 +251,12 @@
              (handler-case
                  (when (and *app* (cocoa-app-view *app*)
                             (same-object-p view (cocoa-app-view *app*))
-                            (context-root (cocoa-app-context *app*)))
+                            (or (session-ready-p (cocoa-app-context *app*))
+                                (session-query (cocoa-app-context *app*) :root)))
                    (let ((graphics (objc-class "NSGraphicsContext")))
                      (message sb-alien:void graphics "saveGraphicsState")
                      (unwind-protect
-                          (%paint-frame (cocoa-app-renderer *app*)
+                          (paint-session (cocoa-app-renderer *app*)
                                        (cocoa-app-context *app*))
                        (message sb-alien:void graphics
                                 "restoreGraphicsState"))))
@@ -281,7 +282,7 @@
   ;; Defer application code until we are outside the Objective-C callback.
   (with-cocoa-float-mode
     (when (and *app* (cocoa-app-context *app*))
-      (setf (context-close-requested-p (cocoa-app-context *app*)) t))
+      (session-query (cocoa-app-context *app*) :close-requested t))
     0))
 
 (fn (install-method (values))
@@ -363,7 +364,7 @@
     ((code integer) (flags integer) (name string) (text-p boolean))
   "Resolve Readline commands only inside a focused text editor."
   (when (and text-p (not (logtest flags #x100000)))
-    (%lui.widgets:readline-key
+    (readline-key
      (case code
        (123 "ArrowLeft") (124 "ArrowRight")
        (51 "Backspace") (otherwise name))
@@ -407,7 +408,7 @@
           ((member code '(36 76))
            (make-event :kind :activate :key lui.key:enter))
           (key (make-event :kind :key
-                           :key (%lui.widgets:horizontal-selection-key
+                           :key (horizontal-selection-key
                                  key (and text-p shift))))
           ((and (plusp (length characters))
                 (every (lambda (char) (>= (char-code char) 32)) characters))
@@ -426,12 +427,12 @@
   (when *app*
     (setf (cocoa-app-pointer-x *app*) x (cocoa-app-pointer-y *app*) y))
   (when (and *app* (cocoa-app-context *app*)
-             (<= 0 x) (< x (context-width (cocoa-app-context *app*)))
-             (<= 0 y) (< y (context-height (cocoa-app-context *app*))))
+             (<= 0 x) (< x (session-width (cocoa-app-context *app*)))
+             (<= 0 y) (< y (session-height (cocoa-app-context *app*))))
     (let ((cursor
            (message object (objc-class "NSCursor")
                     (cursor-selector
-                     (%lui.widgets:cursor-at
+                     (session-cursor
                       (cocoa-app-context *app*) x y)))))
       (message sb-alien:void cursor "set")))
   (values))
@@ -470,13 +471,13 @@
        (if (null-object-p characters) ""
            ;; else
            (or (message utf8-string characters "UTF8String") ""))
-       (and *app* (%lui.widgets:text-field-focused-p
+       (and *app* (session-text-input-p
                    (cocoa-app-context *app*)))
        (let ((name (message object event "charactersIgnoringModifiers")))
          (if (null-object-p name) ""
              ;; else
              (or (message utf8-string name "UTF8String") "")))
-       (and *app* (%lui.widgets:activation-focused-p
+       (and *app* (session-activation-p
                    (cocoa-app-context *app*)))))))
 
 (fn (cocoa-event (or null event)) (event view)
@@ -688,13 +689,13 @@
                (plusp (%lui.gl:gpu-height gpu)))
       (message sb-alien:void gl "makeCurrentContext")
       (%lui.gl:begin-gpu-frame gpu)
-      (%paint-frame (%lui.gl:gpu-renderer gpu) context)
+      (paint-session (%lui.gl:gpu-renderer gpu) context)
       (message sb-alien:void gl "flushBuffer")))
   (values))
 
-(fn (wait-cocoa (values)) (application (context context) events)
+(fn (wait-cocoa (values)) (application (context session) events)
   "Wait for native input or the context's next frame deadline."
-  (let ((delay (%lui.frame:frame-wait context (plusp (length events)))))
+  (let ((delay (session-wait context (plusp (length events)))))
     (when (plusp delay)
       ;; Peek so the ordinary event loop still translates and dispatches input.
       (message object application
@@ -705,7 +706,7 @@
                                sb-alien:double (float delay 1d0))
                object (sb-alien:extern-alien "NSDefaultRunLoopMode" object)
                objc-bool 0)))
-  (%lui.frame:limit-frame-rate context)
+  (limit-session-rate context)
   (values))
 
 (fn (create-cocoa-window-view (values))
@@ -755,8 +756,8 @@
              "setDelegate:" object (cocoa-app-view *app*)))
   (values))
 
-(fn (run-cocoa-frames context)
-    ((draw function) application (context context) gl gpu interactive)
+(fn (run-cocoa-frames session)
+    ((draw function) application (context session) gl gpu interactive)
   "Run the Cocoa frame loop with a per-frame autorelease pool and callback error checks."
   (loop :while (not (zerop
                      (message objc-bool (cocoa-app-window *app*)
@@ -782,11 +783,7 @@
                  ;; Rebuild against the current view dimensions after processing input.
                  (let* ((bounds (message rect view "bounds"))
                         (size (sb-alien:slot bounds 'size)))
-                   (with-frame
-                       (context (sb-alien:slot size 'width)
-                                (sb-alien:slot size 'height)
-                                :events events)
-                     (funcall draw)))
+                   (update-session context (sb-alien:slot size 'width) (sb-alien:slot size 'height) draw :events events))
                  (update-cursor (cocoa-app-pointer-x *app*)
                                 (cocoa-app-pointer-y *app*))
                  (message sb-alien:void application
@@ -804,7 +801,7 @@
                  ;; Surface callback failures before sleeping for the next frame.
                  (when (cocoa-app-error *app*)
                    (error (cocoa-app-error *app*)))
-                 (when (and interactive (accept-close-p context))
+                 (when (and interactive (session-close-p context))
                    (return context))
                  (when interactive
                    (wait-cocoa application context events)))
@@ -856,7 +853,7 @@
              object interval sb-alien:int 222))
   (values))
 
-(fn (run-cocoa-window context) ((draw function) &key title width height
+(fn (run-cocoa-window session) ((draw function) &key title width height
                                                   (interactive t))
   "Run a Cocoa application window and restore native resources on normal or error exit."
   (with-cocoa-float-mode
@@ -880,11 +877,11 @@
                (setf application (message object (objc-class "NSApplication")
                                           "sharedApplication")
                      font (open-font)
-                     renderer (%make-renderer :font font
+                     renderer (make-renderer :font font
                                              :polygons #'cocoa-polygons
                                              :text #'cocoa-text
                                              :clip #'cocoa-clip)
-                     context (%make-render-context renderer :copy #'copy-text
+                     context (make-session renderer :copy #'copy-text
                                                    :paste #'paste-text)
                      (cocoa-app-renderer *app*) renderer
                      (cocoa-app-context *app*) context)
@@ -914,7 +911,7 @@
           ;; Release every owned native resource on both normal and error exits.
           (close-cocoa-window pool format gl gpu font)))))
 
-(fn (run-cocoa context) ((draw function) &rest options)
+(fn (run-cocoa session) ((draw function) &rest options)
   "Run DRAW in an AppKit window on the SBCL main thread. OPTIONS are the lui:RUN window keywords."
   (unless (member :darwin *features*)
     (error '%lui.conditions:backend-error

@@ -302,6 +302,7 @@ class X11Tests(unittest.TestCase):
             program = directory / "test.lisp"
             program.write_text('''(load "scripts/setup.lisp")
 (asdf:load-system "lui/x11")
+(asdf:load-system "lui/immediate")
 (load "tests/x11.lisp")
 ''' + source.replace("STATE_PATH", json.dumps(str(state))).replace(
                 "WINDOW_TITLE", json.dumps(title)))

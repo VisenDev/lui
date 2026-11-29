@@ -18,7 +18,7 @@
 
 (fn (preferred-backend (or null symbol)) ()
   "Choose a registered host backend from the environment at run time."
-  (let ((backends (lui:available-backends)))
+  (let ((backends (lui.runtime:available-backends)))
     (flet ((available (name) (when (find name backends) name)))
       (or #+linux (and (wayland-session-p) (available :wayland))
           #+(or linux (and bsd (not darwin)))
@@ -29,4 +29,4 @@
 
 ;; This module is loaded only by the aggregate system. Keep core/custom backend
 ;; registration independent of host libraries and inspect the restored session.
-(setf lui:%*default-backend-function* #'preferred-backend)
+(setf lui.runtime:%*default-backend-function* #'preferred-backend)

@@ -58,7 +58,7 @@
            #:error-value #:error-backend #:error-font-request
            #:key-pressed-p #:text-input-event #:visible-span #:list-index
            #:reveal-rect #:take-events #:event-targets #:reset-editor
-           #:edit-value #:mount #:unmount #:refresh #:position-mode
+           #:edit-value #:position-mode
            #:object-id #:point #:contour #:contours #:sizing #:fit #:grow
            #:fixed #:percent #:box #:make-box #:box-x #:box-y #:box-width
            #:box-height #:element-box #:element-content #:row #:column
@@ -112,13 +112,21 @@ Double-click selects words; triple-click selects newline-delimited paragraphs.
 INTERACTIVE NIL renders one frame (useful for tests and terminal snapshots)."
   (assert (< 0 min-fps))
   (assert (or (null max-fps) (<= min-fps max-fps)))
-  (let* ((%lui.frame:*context-menu-p* context-menu-p)
-         (%lui.frame:*on-close* on-close)
-         (%lui.frame:*min-fps* min-fps)
-         (%lui.frame:*max-fps* max-fps))
-    (lui.runtime:run-backend draw :backend backend :title title
-                             :width width :height height
-                             :interactive interactive)))
+  (let ((lui.session:*options* (list :min-fps min-fps :max-fps max-fps
+                                    :on-close on-close))
+        (lui.session:*client* (or lui.session:*client*
+                                 %lui.session:*graphics-client*))
+        (%lui.frame:*context-menu-p* context-menu-p)
+        (%lui.frame:*on-close* on-close)
+        (%lui.frame:*min-fps* min-fps)
+        (%lui.frame:*max-fps* max-fps))
+    (let ((result (lui.runtime:run-backend
+                   draw :backend backend :title title
+                   :width width :height height :interactive interactive)))
+      (if (typep result 'lui.session:session)
+          (lui.session:session-state result)
+          ;; else
+          result))))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defparameter *widget-option-groups*

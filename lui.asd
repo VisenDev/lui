@@ -10,7 +10,11 @@
                              (:file "protocols/02-conditions")
                              (:file "protocols/02-key")
                              (:file "protocols/03-text")
-                             (:file "protocols/04-runtime")))))
+                             (:file "protocols/04-runtime")
+                             (:file "protocols/05-geometry")
+                             (:file "protocols/06-session")
+                             (:file "protocols/07-font")
+                             (:file "protocols/08-renderer")))))
 
 (defsystem "lui/immediate"
   :description "Portable dependency-free immediate-mode UI core"
@@ -24,13 +28,20 @@
                              (:file "immediate/06-widgets")
                              (:file "immediate/07-palette")
                              (:file "immediate/08-toolkit")
+                             (:file "immediate/session")
                              (:file "immediate/09-lui")
                              (:file "immediate/10-interaction")
                              (:file "immediate/11-glass")
                              (:file "immediate/12-motif")
                              (:file "immediate/13-macos")
                              (:file "immediate/14-qt")
-                             (:file "immediate/15-garnet"))))
+                             (:file "immediate/15-garnet")
+                             (:file "immediate/draw")
+                             (:file "immediate/paint-glass")
+                             (:file "immediate/paint-motif")
+                             (:file "immediate/paint-macos")
+                             (:file "immediate/paint-qt")
+                             (:file "immediate/paint-garnet"))))
   :in-order-to ((test-op (test-op "lui/tests"))))
 
 (defsystem "lui/core"
@@ -38,16 +49,21 @@
   :depends-on ("lui/immediate")
   :in-order-to ((test-op (test-op "lui/tests"))))
 
-(defsystem "lui"
-  :description "LUI core with this host's supported backends"
+(defsystem "lui/backend"
+  :description "Host backends without immediate or retained UI"
   :defsystem-depends-on ("trivial-features")
   :version "0.1.0"
-  :depends-on ("lui/core" "lui/terminal"
+  :depends-on ("lui/protocols" "lui/terminal"
                (:feature (:or :linux (:and :bsd (:not :darwin))) "lui/x11")
                (:feature :linux "lui/wayland")
                (:feature :windows "lui/win32")
                (:feature (:and :darwin :sbcl) "lui/cocoa"))
-  :components ((:module "modules" :components ((:file "backend/backend-host"))))
+  :components ((:file "modules/backend/backend-host")))
+
+(defsystem "lui"
+  :description "Immediate UI and this host's backends"
+  :version "0.1.0"
+  :depends-on ("lui/immediate" "lui/backend" "lui/terminal-ui")
   :in-order-to ((test-op (test-op "lui/tests"))))
 
 (defsystem "lui/retained"
@@ -86,13 +102,18 @@
   :depends-on ("lui/retained")
   :components ((:module "examples" :components ((:file "retained-demo")))))
 
+(defsystem "lui/engine-example"
+  :description "Engine-owned update loop and renderer without a built-in backend"
+  :depends-on ("lui/immediate")
+  :components ((:file "examples/engine")))
+
 (defsystem "lui/manual-demo"
   :depends-on ("lui/core")
   :components ((:module "examples" :components ((:file "manual-demo")))))
 
 (defsystem "lui/daw-demo"
   :description "Native piano-roll sequencer with optional MIDI and MP3 export"
-  :depends-on ("lui/native" "file-select")
+  :depends-on ("lui/native" "lui/immediate" "file-select")
   :serial t
   :components ((:module "examples/daw" :serial t
                 :components ((:file "daw-model") (:file "daw-audio") (:file "daw-midi")
@@ -128,17 +149,11 @@
              (uiop:symbol-call :%lui.tests.seven.cells :run-tests)))
 
 (defsystem "lui/native"
+  :description "Native font provider, independent of either UI module"
   :defsystem-depends-on ("trivial-features")
-  :depends-on ("lui/core" "cffi" "zpb-ttf"
+  :depends-on ("lui/protocols" "cffi" "zpb-ttf"
                (:feature (:and :linux (:not :darwin)) "font-discovery"))
-  :components ((:module "modules"
-                :serial t
-                :components ((:file "backend/backend-common")
-                             (:file "immediate/paint-glass")
-                             (:file "immediate/paint-motif")
-                             (:file "immediate/paint-macos")
-                             (:file "immediate/paint-qt")
-                             (:file "immediate/paint-garnet")))))
+  :components ((:file "modules/backend/backend-common")))
 
 (defsystem "lui/pdf"
   :description "Render a layout to a single vector PDF page"
@@ -148,7 +163,7 @@
   :in-order-to ((test-op (test-op "lui/pdf/tests"))))
 
 (defsystem "lui/pdf/tests"
-  :depends-on ("lui/pdf")
+  :depends-on ("lui/pdf" "lui/immediate")
   :components ((:module "tests" :components ((:file "pdf"))))
   :perform (test-op (operation component)
              (declare (ignore operation component))
@@ -180,19 +195,24 @@
                 :components ((:file "backend/backend-cocoa")))))
 
 (defsystem "lui/terminal"
-  :depends-on ("lui/core" (:version "uncursed" "0.7.0"))
+  :depends-on ("lui/protocols" (:version "uncursed" "0.7.0"))
   :components ((:module "modules" :components ((:file "backend/backend-terminal"))))
   :in-order-to ((test-op (test-op "lui/terminal/tests"))))
 
+(defsystem "lui/terminal-ui"
+  :description "Immediate UI adapter for the independent terminal backend"
+  :depends-on ("lui/immediate" "lui/terminal")
+  :components ((:file "modules/immediate/terminal-ui")))
+
 (defsystem "lui/terminal/tests"
-  :depends-on ("lui/terminal" "lui/demo")
+  :depends-on ("lui/terminal-ui" "lui/demo")
   :components ((:module "tests" :components ((:file "terminal-render"))))
   :perform (test-op (operation component)
              (declare (ignore operation component))
              (uiop:symbol-call :%lui.tests.terminal-render :run-tests)))
 
 (defsystem "lui/native/tests"
-  :depends-on ("lui/native")
+  :depends-on ("lui/native" "lui/immediate")
   :components ((:module "tests"
                 :components ((:file "native"))))
   :perform (test-op (operation component)
