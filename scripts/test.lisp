@@ -9,7 +9,7 @@
     ((string= test "core")
      (asdf:test-system "lui/core")
      (asdf:load-system "lui/backend-base")
-     (load "modules/backend/backend-host.lisp")
+     (load "modules/04-backend/08-backend-host.lisp")
      (load "tests/host.lisp"))
     ((string= test "native")
      (asdf:test-system "lui/native/tests")

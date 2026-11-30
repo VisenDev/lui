@@ -612,9 +612,19 @@
              events))))
   events)
 
+(fn (x11-pending-key-input (or null event))
+    ((window x11-x-window) (event cffi:foreign-pointer) (events list))
+  "Translate a key using focus predicted from earlier queued input."
+  (let* ((context (x11-x-window-context window))
+         (predicted
+          (when context
+            (backend-pending-input
+             context events (x11-x-window-width window)
+             (x11-x-window-height window)))))
+    (x11-key-input event predicted (x11-x-window-input-context window))))
+
 (fn (x11-read-events (values (vector event) boolean))
-    ((window x11-x-window) (delete
-                        integer))
+    ((window x11-x-window) (delete integer))
   "Drain pending X events, translating input and tracking window resize and closure."
   (let ((display (x11-x-window-display window))
         (events nil)
@@ -643,14 +653,7 @@
 
               ;; Predict focus from earlier queued pointer events before translating keys.
               (2
-               (let* ((context (x11-x-window-context window))
-                      (predicted
-                       (when context
-                         (backend-pending-input
-                          context events (x11-x-window-width window)
-                          (x11-x-window-height window))))
-                      (input (x11-key-input event predicted
-                               (x11-x-window-input-context window))))
+               (let ((input (x11-pending-key-input window event events)))
                  (when input (push input events))))
               ((4 5 6 7)
                (setf events (x11-pointer-input-events window event events)))

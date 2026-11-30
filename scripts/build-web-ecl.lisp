@@ -24,44 +24,44 @@
         (*raw-p* "tests/backend-web-app.lisp")
         (t (or (uiop:getenv "ECL_WEB_APP") "scripts/start-demo.lisp"))))
 (defparameter *sources*
-  '("modules/protocols/package.lisp"
-    "modules/protocols/01-fn.lisp"
-    "modules/protocols/02-conditions.lisp"
-    "modules/key/package.lisp"
-    "modules/key/02-key.lisp"
-    "modules/protocols/03-text.lisp"
-    "modules/protocols/04-runtime.lisp"
-    "modules/protocols/05-geometry.lisp"
-    "modules/protocols/06-session.lisp"
-    "modules/protocols/07-font.lisp"
-    "modules/protocols/08-renderer.lisp"
-    "modules/backend/package.lisp"
-    "modules/backend/backend-ecl-emscripten.lisp"
-    "modules/immediate/package.lisp"
-    "modules/immediate/04-layout.lisp"
-    "modules/immediate/05-frame.lisp"
-    "modules/immediate/06-widgets.lisp"
-    "modules/immediate/07-palette.lisp"
-    "modules/immediate/08-toolkit.lisp"
-    "modules/immediate/session.lisp"
-    "modules/immediate/09-lui.lisp"
-    "modules/immediate/10-interaction.lisp"
-    "modules/immediate/11-glass.lisp"
-    "modules/immediate/12-motif.lisp"
-    "modules/immediate/13-macos.lisp"
-    "modules/immediate/14-qt.lisp"
-    "modules/immediate/15-garnet.lisp"
-    "modules/immediate/draw.lisp"
-    "modules/immediate/16-debug.lisp"
-    "modules/backend/backend-web-font.lisp"
-    "modules/immediate/paint-glass.lisp"
-    "modules/immediate/paint-motif.lisp"
-    "modules/immediate/paint-macos.lisp"
-    "modules/immediate/paint-qt.lisp"
-    "modules/immediate/paint-garnet.lisp"
-    "modules/backend/backend-common-web.lisp"
-    "modules/immediate/web-input.lisp"
-    "modules/immediate/web-ui.lisp"))
+  '("modules/01-protocols/01-package.lisp"
+    "modules/01-protocols/02-fn.lisp"
+    "modules/01-protocols/03-conditions.lisp"
+    "modules/02-key/01-package.lisp"
+    "modules/02-key/02-key.lisp"
+    "modules/01-protocols/04-text.lisp"
+    "modules/01-protocols/05-runtime.lisp"
+    "modules/01-protocols/06-geometry.lisp"
+    "modules/01-protocols/07-session.lisp"
+    "modules/01-protocols/08-font.lisp"
+    "modules/01-protocols/09-renderer.lisp"
+    "modules/04-backend/01-package.lisp"
+    "modules/04-backend/10-backend-ecl-emscripten.lisp"
+    "modules/03-immediate/01-package.lisp"
+    "modules/03-immediate/02-layout.lisp"
+    "modules/03-immediate/03-frame.lisp"
+    "modules/03-immediate/04-widgets.lisp"
+    "modules/03-immediate/05-palette.lisp"
+    "modules/03-immediate/06-toolkit.lisp"
+    "modules/03-immediate/07-session.lisp"
+    "modules/03-immediate/08-lui.lisp"
+    "modules/03-immediate/09-interaction.lisp"
+    "modules/03-immediate/10-glass.lisp"
+    "modules/03-immediate/11-motif.lisp"
+    "modules/03-immediate/12-macos.lisp"
+    "modules/03-immediate/13-qt.lisp"
+    "modules/03-immediate/14-garnet.lisp"
+    "modules/03-immediate/15-draw.lisp"
+    "modules/03-immediate/21-debug.lisp"
+    "modules/04-backend/11-backend-web-font.lisp"
+    "modules/03-immediate/16-paint-glass.lisp"
+    "modules/03-immediate/17-paint-motif.lisp"
+    "modules/03-immediate/18-paint-macos.lisp"
+    "modules/03-immediate/19-paint-qt.lisp"
+    "modules/03-immediate/20-paint-garnet.lisp"
+    "modules/04-backend/12-backend-common-web.lisp"
+    "modules/03-immediate/23-web-input.lisp"
+    "modules/03-immediate/24-web-ui.lisp"))
 (setf *sources*
       (append *sources*
               '("examples/seven-model.lisp" "examples/seven-circles.lisp"
@@ -74,9 +74,9 @@
   (setf *sources*
         (remove-if-not
          (lambda (source)
-           (or (search "modules/key/" source)
-               (search "modules/protocols/" source)
-               (search "modules/backend/" source)))
+           (or (search "modules/02-key/" source)
+               (search "modules/01-protocols/" source)
+               (search "modules/04-backend/" source)))
          *sources*)))
 
 (ensure-directories-exist *output*)
@@ -112,28 +112,28 @@
                                          ',(car access) ,(cdr access)))
                     form)))))))
 
-(load "modules/protocols/package.lisp")
-(load "modules/protocols/01-fn.lisp")
-(load "modules/protocols/02-conditions.lisp")
-(load "modules/key/package.lisp")
-(load "modules/key/02-key.lisp")
-(load "modules/protocols/03-text.lisp")
-(load "modules/protocols/04-runtime.lisp")
-(load "modules/protocols/05-geometry.lisp")
-(load "modules/protocols/06-session.lisp")
-(load "modules/protocols/07-font.lisp")
-(load "modules/protocols/08-renderer.lisp")
+(load "modules/01-protocols/01-package.lisp")
+(load "modules/01-protocols/02-fn.lisp")
+(load "modules/01-protocols/03-conditions.lisp")
+(load "modules/02-key/01-package.lisp")
+(load "modules/02-key/02-key.lisp")
+(load "modules/01-protocols/04-text.lisp")
+(load "modules/01-protocols/05-runtime.lisp")
+(load "modules/01-protocols/06-geometry.lisp")
+(load "modules/01-protocols/07-session.lisp")
+(load "modules/01-protocols/08-font.lisp")
+(load "modules/01-protocols/09-renderer.lisp")
 (let ((*features* (cons :lui-ecl-host *features*)))
-  (load "modules/backend/package.lisp")
-(load "modules/backend/backend-ecl-emscripten.lisp"))
+  (load "modules/04-backend/01-package.lisp")
+(load "modules/04-backend/10-backend-ecl-emscripten.lisp"))
 (load "scripts/ecl-web-reader.lisp")
 (inline-structure-readers)
 
 (defun prepare-source (source)
-  (if (member source '("modules/backend/backend-web-font.lisp"
-                      "modules/backend/backend-common-web.lisp"
-                      "modules/immediate/web-input.lisp"
-    "modules/immediate/web-ui.lisp"
+  (if (member source '("modules/04-backend/11-backend-web-font.lisp"
+                      "modules/04-backend/12-backend-common-web.lisp"
+                      "modules/03-immediate/23-web-input.lisp"
+    "modules/03-immediate/24-web-ui.lisp"
                       "tests/backend-web-app.lisp") :test #'equal)
       (let ((output (merge-pathnames (file-namestring source) *output*)))
         (with-open-file (in source)

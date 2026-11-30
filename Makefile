@@ -178,7 +178,7 @@ $(DOC_DATA): scripts/docs-data.lisp scripts/setup.lisp $(DOC_SOURCES)
 build/docs.html: $(DOC_DATA) $(DOC_SOURCES) scripts/start-docs-web.lisp \
 		scripts/build-web-ecl.sh scripts/build-web-ecl.lisp \
 		scripts/ecl-web-reader.lisp scripts/package-web-ecl.py \
-		modules/backend/backend-ecl-emscripten.lisp scripts/ecl-web.c scripts/ecl-web.js \
+		modules/04-backend/10-backend-ecl-emscripten.lisp scripts/ecl-web.c scripts/ecl-web.js \
 		examples/web-ecl.html
 	ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" PYTHON="$(PYTHON)" \
 		bash scripts/build-web-ecl.sh docs

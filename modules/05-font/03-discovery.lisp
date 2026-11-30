@@ -22,11 +22,12 @@
   (loop :for name :in names
         :thereis (loop :for directory :in directories
                        :thereis
-                       (ignore-errors
-                         (probe-file
-                          (merge-pathnames
-                           name
-                           (uiop:ensure-directory-pathname directory)))))))
+                       (handler-case
+                           (probe-file
+                            (merge-pathnames
+                             name
+                             (uiop:ensure-directory-pathname directory)))
+                         (file-error () nil)))))
 
 (fn (native-font-subdirectories list) ((directories list))
   "Collect readable descendant directories once, avoiding symlink cycles."
@@ -34,12 +35,14 @@
         (seen (make-hash-table :test 'equal))
         (result nil))
     (loop :while pending
-          :for directory := (ignore-errors (truename (pop pending)))
+          :for directory := (handler-case (truename (pop pending))
+                               (file-error () nil))
           :when (and directory (not (gethash directory seen)))
             :do (setf (gethash directory seen) t)
                 (push directory result)
                 (setf pending
-                      (nconc (ignore-errors (uiop:subdirectories directory))
+                      (nconc (handler-case (uiop:subdirectories directory)
+                               (file-error () nil))
                              pending)))
     (nreverse result)))
 
@@ -57,9 +60,13 @@
               :for path := (org.shirakumo.font-discovery:file face)
               ;; Collections and CFF/OpenType files cannot be read by zpb-ttf.
               :when (and path (string-equal "ttf" (pathname-type path))
-                         (ignore-errors
-                           (zpb-ttf:with-font-loader (loader path)
-                             (plusp (zpb-ttf:units/em loader)))))
+                         (handler-case
+                             (zpb-ttf:with-font-loader (loader path)
+                               (plusp (zpb-ttf:units/em loader)))
+                           (file-error () nil)
+                           (stream-error () nil)
+                           (zpb-ttf:regrettable-value () nil)
+                           (simple-error () nil)))
                 :return (pathname path))
       (error () nil))))
 

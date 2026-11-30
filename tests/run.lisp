@@ -5,32 +5,32 @@
 
 ;; Source-loading runner for implementations without a configured ASDF registry.
 
-(dolist (file '("modules/protocols/package.lisp"
-    "modules/protocols/01-fn.lisp"
-                "modules/protocols/02-conditions.lisp"
-                "modules/key/package.lisp"
-    "modules/key/02-key.lisp"
-                "modules/protocols/03-text.lisp"
-    "modules/protocols/04-runtime.lisp"
-    "modules/protocols/05-geometry.lisp"
-    "modules/protocols/06-session.lisp"
-    "modules/protocols/07-font.lisp"
-    "modules/protocols/08-renderer.lisp"
-                "modules/immediate/package.lisp"
-    "modules/immediate/04-layout.lisp"
-                "modules/immediate/05-frame.lisp"
-                "modules/immediate/06-widgets.lisp"
-                "modules/immediate/07-palette.lisp"
-                "modules/immediate/08-toolkit.lisp"
-                "modules/immediate/session.lisp"
-    "modules/immediate/09-lui.lisp"
-                "modules/immediate/10-interaction.lisp"
-                "modules/immediate/11-glass.lisp"
-                "modules/immediate/12-motif.lisp"
-                "modules/immediate/13-macos.lisp"
-                "modules/immediate/14-qt.lisp"
-                "modules/immediate/15-garnet.lisp"
-    "modules/immediate/draw.lisp"
+(dolist (file '("modules/01-protocols/01-package.lisp"
+    "modules/01-protocols/02-fn.lisp"
+                "modules/01-protocols/03-conditions.lisp"
+                "modules/02-key/01-package.lisp"
+    "modules/02-key/02-key.lisp"
+                "modules/01-protocols/04-text.lisp"
+    "modules/01-protocols/05-runtime.lisp"
+    "modules/01-protocols/06-geometry.lisp"
+    "modules/01-protocols/07-session.lisp"
+    "modules/01-protocols/08-font.lisp"
+    "modules/01-protocols/09-renderer.lisp"
+                "modules/03-immediate/01-package.lisp"
+    "modules/03-immediate/02-layout.lisp"
+                "modules/03-immediate/03-frame.lisp"
+                "modules/03-immediate/04-widgets.lisp"
+                "modules/03-immediate/05-palette.lisp"
+                "modules/03-immediate/06-toolkit.lisp"
+                "modules/03-immediate/07-session.lisp"
+    "modules/03-immediate/08-lui.lisp"
+                "modules/03-immediate/09-interaction.lisp"
+                "modules/03-immediate/10-glass.lisp"
+                "modules/03-immediate/11-motif.lisp"
+                "modules/03-immediate/12-macos.lisp"
+                "modules/03-immediate/13-qt.lisp"
+                "modules/03-immediate/14-garnet.lisp"
+    "modules/03-immediate/15-draw.lisp"
                 "tests/support.lisp"
                 "tests/core.lisp"))
   (load file))
@@ -45,7 +45,7 @@
 (%lui.tests.interaction:run-tests)
 
 (load "examples/seven-model.lisp")
-(load "modules/immediate/16-debug.lisp")
+(load "modules/03-immediate/21-debug.lisp")
 (load "tests/debug.lisp")
 (%lui.tests.debug:run-tests)
 
@@ -67,8 +67,8 @@
 (load "tests/seven-cells.lisp")
 (%lui.tests.seven.cells:run-tests)
 
-(load "modules/retained/package.lisp")
-(load "modules/retained/17-retained.lisp")
+(load "modules/06-retained/01-package.lisp")
+(load "modules/06-retained/02-retained.lisp")
 (load "tests/retained.lisp")
 (%lui.tests.retained:run-tests)
 

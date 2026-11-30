@@ -5,8 +5,13 @@
   (assert (null (find-package name))))
 
 ;; Key symbols remain isolated from CL and are not protocol reexports.
-(assert (not (eq lui.key:t t)))
-(assert (eq lui.key:quote (symbol-value 'lui.key:quote)))
+(assert (member (find-package :cl) (package-use-list :lui.key)))
+(dolist (key '(lui.key:quote lui.key:equal lui.key:t
+               lui.key:space lui.key:delete))
+  (assert (eq key (symbol-value key)))
+  (assert (not (eq key (find-symbol (symbol-name key) :cl)))))
+(assert (eq #\t (lui.key:key->char lui.key:t)))
+(assert (eq lui.key:space (lui.key:char->key #\Space)))
 (assert (null (find-symbol "KEY-ENTER" :lui.protocols)))
 (assert (null (find-symbol "*FONT-PATH*" :lui.protocols)))
 

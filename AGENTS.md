@@ -31,7 +31,7 @@ in `AGENTS.md` and application documentation in docstrings and
 - Use one package per module: `lui.protocols`, `lui` (immediate UI),
   `lui.backend`, `lui.font`, `lui.key`, and `lui.retained`. Each module
   declares its exports in
-  `package.lisp`. Implementation packages may use `:use`.
+  `01-package.lisp`. Implementation packages may use `:use`.
 - Define backend, font and renderer protocols with standard generic functions
   and methods on typed structures. Prefix protocol operations with `backend-`,
   `font-`, or `renderer-`. Keep implementation data in provider structures;
@@ -78,8 +78,9 @@ the change and report material limitations instead of claiming untested support.
 
 ## Source organization
 
-- Sources live in `modules/protocols`, `modules/key`, `modules/font`,
-  `modules/immediate`, `modules/retained`, and `modules/backend`.
+- Sources live in `modules/01-protocols`, `modules/02-key`,
+  `modules/03-immediate`, `modules/04-backend`, `modules/05-font`, and
+  `modules/06-retained`.
   `lui/font` owns native font configuration, discovery, parsing and caches; it
   depends on protocols, never UI or host backends. Font contracts remain in
   `lui.protocols`; terminal and browser builds do not load native font parsing.
@@ -93,24 +94,30 @@ the change and report material limitations instead of claiming untested support.
   `lui.protocols:backend-run` generic invokes a platform method without
   constructing UI state; `lui:run` supplies immediate-mode scheduling policy.
 
-- Keep portable source files numbered in dependency order (`01-fn.lisp`
-  through `17-retained.lisp`). Palette and toolkit support precede the application
-  facade in `07-palette.lisp`, `08-toolkit.lisp`, and `09-lui.lisp`.
-  The debugger and retained layer remain optional ASDF systems.
-- Keyboard constants live in `modules/key/02-key.lisp` (`lui.key`), loaded by
+- Number module directories by architectural layer: protocols, key, immediate,
+  backend, font, then retained. ASDF defines exact dependencies: native graphical
+  backends need fonts, but terminal and browser backends do not. Directory numbers
+  do not require loading optional modules.
+- Number source files consecutively within each module in dependency order,
+  starting with `01-package.lisp`. Optional components retain their position in
+  that ordering without forcing applications to load them. Palette and toolkit
+  support precede the application facade in `05-palette.lisp`,
+  `06-toolkit.lisp`, and `08-lui.lisp`. The debugger and retained layer remain
+  optional ASDF systems.
+- Keyboard constants live in `modules/02-key/02-key.lisp` (`lui.key`), loaded by
   `lui/protocols` before input/frame support. Always qualify key symbols with
   `lui.key:`; do not use or import that package. Constants evaluate to themselves.
 - Each module owns one package across its files. Tests use `%lui.tests.` and
   gallery packages use `%lui.example.`. Backend helper names include their
   platform when needed to avoid collisions within `lui.backend`.
-- Keep each platform in `backend-<platform>.lisp`. Native font discovery and
-  parsing belong in `modules/font/` (`lui.font`), Canvas fonts in
-  `backend-web-font.lisp`, OpenGL in `backend-common-gl.lisp`, and browser
-  surfaces/input in `backend-common-web.lisp`.
-- Built-in graphical painters and registrations belong in `paint-<toolkit>.lisp`
+- Keep each platform in `NN-backend-<platform>.lisp`. Native font discovery and
+  parsing belong in `modules/05-font/` (`lui.font`), Canvas fonts in
+  `11-backend-web-font.lisp`, OpenGL in `02-backend-common-gl.lisp`, and browser
+  surfaces/input in `12-backend-common-web.lisp`.
+- Built-in graphical painters and registrations belong in `NN-paint-<toolkit>.lisp`
   , loaded after the shared renderer. Keep toolkit names
   out of backend dispatch; backdrop effects are shared rendering capabilities.
-- ECL Lisp interop belongs in `backend-ecl-emscripten.lisp`; C/JavaScript
+- ECL Lisp interop belongs in `10-backend-ecl-emscripten.lisp`; C/JavaScript
   build support belongs in `scripts/ecl-web.c` and `scripts/ecl-web.js`.
   Update ASDF, the ECL browser build manifest, and the portable test runner
   when moving code.

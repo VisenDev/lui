@@ -7,7 +7,7 @@
   (let ((package (find-package :lui.backend)))
     (unless (and package (fboundp (find-symbol "WIN32-KEY-INPUT" package)))
       (let ((*package* *package*))
-        (with-open-file (stream "modules/backend/backend-win32.lisp")
+        (with-open-file (stream "modules/04-backend/05-backend-win32.lisp")
           (loop :for form := (read stream nil stream)
                 :until (eq form stream)
                 :do (cond

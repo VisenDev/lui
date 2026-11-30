@@ -1,5 +1,6 @@
 (defpackage #:lui.key
-  (:use)
+  (:use #:cl)
+  (:shadow #:quote #:equal #:t #:space #:delete)
   (:import-from #:lui.protocols #:fn)
   (:export
    #:quote #:comma #:minus #:period #:slash

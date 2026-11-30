@@ -63,8 +63,8 @@ Validation:
   stalls after window creation. Untouched master stalls at the same point and
   exits 124 under a 45-second timeout. Live benchmarks and saved smoke tests pass.
 - make lint (Mallet 0.9.2): no new findings. Five existing warnings remain:
-  four ignore-errors uses in modules/font/discovery.lisp and one needless let*
-  in modules/backend/backend-common-web.lisp. Master has these plus the GL let*
+  four ignore-errors uses in modules/05-font/03-discovery.lisp and one needless let*
+  in modules/04-backend/12-backend-common-web.lisp. Master has these plus the GL let*
   warning removed here. No lint rule was disabled to hide a finding.
 - No Windows/macOS runtime performance claim; no browser FPS claim.
 
