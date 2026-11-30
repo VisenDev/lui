@@ -394,6 +394,7 @@
          (test-gallery-backdrop-cache gl-gpu renderer context gallery)
          (test-gallery-stipple gl-gpu renderer context gallery)
          (test-translated-geometry-cache gl-gpu renderer)
+         (test-fractional-clip-damage gl-gpu renderer)
          (test-buffer-damage gl-gpu renderer context gallery)
          (with-frame (context 720 520) (%lui.example.demo:draw gallery))
          (gl-begin-gpu-frame gl-gpu)

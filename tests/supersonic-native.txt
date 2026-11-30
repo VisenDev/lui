@@ -253,3 +253,51 @@ PHASE CLEAR count=13000 mean_ms=0.003623 bytes_mean=282.0
 PHASE PAINT-FINISH count=13000 mean_ms=0.092135 bytes_mean=30071.1
 PHASE PRESENT count=13000 mean_ms=0.045676 bytes_mean=1178.7
 PHASE GPU-FINISH count=13000 mean_ms=0.040451 bytes_mean=0.0
+
+Follow-up: fractional clipping correction (2026-11-30)
+
+A regression test reproduced missing edge pixels when a shape and its logical
+clip were disjoint but the rounded physical scissor admitted an edge pixel.
+Command bounds now snapshot the full geometry. Repair clips intersect in
+physical pixels after outward rounding, preventing both lost edges and repeated
+alpha blending outside a repaired region. Tests cover all four edges, 1x/1.25x/
+1.5x DPI, unchanged frames, changed colors and translucent neighbors. The new
+test fails on the preceding implementation and passes after the correction.
+The existing 65-case gallery rotation test also passes.
+
+The correction adds 9 physical module lines. The branch now has 17817 physical
+module lines versus 17318 at its base, a net increase of 499. The current project
+guidance names an ECL/web exception to its 10200-line cap, not an exception for
+these native optimizations. This remains an unresolved alignment concern.
+
+Post-fix matching Qt/Controls runs (13000 frames, 2600 warmup, 720x520):
+  Wayland: 3207.53, 3128.74, 3291.79, 3303.06, 3492.50 FPS; median 3291.79.
+  X11: 3468.70, 3603.39, 3348.77 FPS; median 3468.70.
+Current Wayland controls, alternating the pre-fix commit and untouched master:
+  671b5bc: 3349.25, 3432.89, 3374.92 FPS; median 3374.92.
+  6976504: 1597.07, 1597.58, 1585.21 FPS; median 1597.07.
+The corrected branch is 2.06x this current master control. Its median is below
+the original absolute target of 3421.66 FPS, while the pre-fix commit also falls
+below that target in this session. The pre/post-fix ranges overlap; these
+measurements do not isolate a causal performance change from the correction.
+The X11 median remains 2.02x its original matching uncapped baseline.
+Full local records: build/supersonic-clip-benchmarks.json.
+
+Validation after the correction:
+- make test PLATFORM=gl: PASS, including the new clipping regressions.
+- make test-platform PLATFORM=wayland: PASS, including interaction/cleanup and
+  the saved executable.
+- python3 tests/x11.py: all five tests PASS, including the earlier blur-resize
+  failure. Both historical native failures also passed on untouched master
+  during the preceding follow-up; their earlier root causes remain unknown.
+- make docs-pages: PASS; generated docs match docs/index.html.
+- make lint: only the same five pre-existing warnings remain.
+
+ECL/Web follow-up (before this native-only correction): three alternating runs
+per revision, Qt, 900x700, 100 warmup / 300 measured redraws per page. Median
+active milliseconds/frame, before -> after: Controls 7.00 -> 6.80, Editing
+6.50 -> 6.30, Layout 7.40 -> 7.40, Scroll 9.65 -> 9.80, Styles 6.60 -> 6.50.
+These small mixed differences do not demonstrate a substantial web speedup.
+The metric includes active redraw and synchronous layout flushing, excluding
+RAF pacing and asynchronous GPU rasterization. Raw local results and native
+recheck logs are indexed by build/supersonic-web-comparison.json.

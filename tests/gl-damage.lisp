@@ -145,3 +145,65 @@
       (lui.backend::gl-release-frame gpu)))
   (assert (zerop (cffi:foreign-funcall "glGetError" :uint)))
   (format t "Buffer-age repairs match full redraws across gallery and mutations.~%"))
+
+(defun test-fractional-clip-damage (gpu renderer)
+  ;; The original scissor rounds outward in physical pixels. A logical clip
+  ;; may miss a shape completely while still allowing its edge pixel to draw.
+  (let ((direct (%lui.tests.render-support:make-forward-renderer
+                 :font (renderer-font renderer) :target renderer
+                 :surface-p t :clip-p t))
+        (serial 0))
+    (unwind-protect
+         (call-with-test-buffers
+          (lambda (bind)
+            (dolist (scale '(1 5/4 3/2))
+              (setf (gl-gpu-logical-width gpu) (/ 720 scale)
+                    (gl-gpu-logical-height gpu) (/ 520 scale))
+              (labels ((rectangle (coordinates)
+                         (destructuring-bind (x y width height) coordinates
+                           (box-make :x (/ x scale) :y (/ y scale)
+                                     :width (/ width scale)
+                                     :height (/ height scale))))
+                       (check (shape clip color &optional marker)
+                         (flet ((draw (target)
+                                  (let ((surface
+                                          (rectangle '(0 0 720 520))))
+                                    (renderer-clip target surface)
+                                    (renderer-surface target surface 0
+                                                      "#ffffff" 1)
+                                    (when marker
+                                      (renderer-surface target
+                                       (box-make :x 9 :y 0 :width 1 :height 40)
+                                       0 marker 1))
+                                    (renderer-clip target clip)
+                                    (renderer-surface target shape 0 color 0.5))))
+                           (funcall bind 3)
+                           (gl-begin-gpu-frame gpu)
+                           (draw direct)
+                           (let ((expected (frame-pixels)))
+                             (funcall bind 0)
+                             (gl-begin-gpu-frame gpu (if (zerop serial) 0 1))
+                             (renderer-call-with-frame renderer
+                              (lambda () (draw renderer)))
+                             (assert (equalp expected (frame-pixels)) ()
+                                     "Fractional scissor mismatch: scale ~S, frame ~D"
+                                     scale serial)
+                             (incf serial)))))
+                (dolist (pair '(((0 10 53/5 10) (107/10 0 30 40))
+                                ((52/5 10 10 10) (0 0 103/10 40))
+                                ((10 0 10 53/5) (0 107/10 40 30))
+                                ((10 52/5 10 10) (0 0 40 103/10))))
+                  (dolist (color '("#ff0000" "#ff0000" "#0000ff" "#0000ff"))
+                    (check (rectangle (first pair))
+                           (rectangle (second pair)) color)))
+                ;; Repainting a neighbor must neither omit nor blend twice the
+                ;; pixels shared by outward-rounded damage and widget clips.
+                (dolist (start '(101/10 109/10))
+                  (dolist (marker '("#00ff00" "#ff00ff" "#00ff00"))
+                    (check (box-make :x 10 :y 10 :width 2 :height 20)
+                           (box-make :x start :y 0 :width 20 :height 40)
+                           "#ff0000" marker)))))))
+      (setf (gl-gpu-logical-width gpu) 720
+            (gl-gpu-logical-height gpu) 520)
+      (lui.backend::gl-release-frame gpu)))
+  (format t "Fractional clips match direct painting on every edge and DPI.~%"))

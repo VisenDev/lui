@@ -388,23 +388,30 @@ void main() {
               :width (* sx (box-width box))
               :height (* sy (box-height box)))))
 
-(fn (gl-clip (values)) ((gl-gpu gl-gpu) (box box))
-  "Set OpenGL scissoring from a logical clip rectangle."
+(fn (gl-scissor-box box) ((gl-gpu gl-gpu) (box box))
+  "Return the outward-rounded physical clip in top-left coordinates."
   (let* ((pixels (gl-pixel-box gl-gpu box))
          (left (floor (box-x pixels)))
          (top (floor (box-y pixels)))
          (right (ceiling (box-right pixels)))
          (bottom (ceiling (box-bottom pixels))))
-    (setf (gl-gpu-clip gl-gpu)
-          (box-make :x left
-                    :y (min top (- (gl-gpu-height gl-gpu)
-                                   (max 0 (- bottom top))))
-                    :width (max 0 (- right left))
-                    :height (max 0 (- bottom top))))
-    (call-gl "glScissor" :int left
-             :int (max 0 (- (gl-gpu-height gl-gpu) bottom))
-             :int (max 0 (- right left))
-             :int (max 0 (- bottom top)) :void))
+    (box-make :x left
+              :y (min top (- (gl-gpu-height gl-gpu)
+                             (max 0 (- bottom top))))
+              :width (max 0 (- right left))
+              :height (max 0 (- bottom top)))))
+
+(fn (gl-clip-pixels (values)) ((gl-gpu gl-gpu) (pixels box))
+  "Apply a physical scissor without rounding an intersection a second time."
+  (setf (gl-gpu-clip gl-gpu) pixels)
+  (call-gl "glScissor" :int (box-x pixels)
+           :int (- (gl-gpu-height gl-gpu) (box-bottom pixels))
+           :int (box-width pixels) :int (box-height pixels) :void)
+  (values))
+
+(fn (gl-clip (values)) ((gl-gpu gl-gpu) (box box))
+  "Set OpenGL scissoring from a logical clip rectangle."
+  (gl-clip-pixels gl-gpu (gl-scissor-box gl-gpu box))
   (values))
 
 (fn (gl-uniform integer) ((gl-gpu gl-gpu) (name string))
@@ -574,9 +581,9 @@ void main() {
                 :key (mapcar (lambda (item)
                                (if (stringp item) (copy-seq item) item)) key)
                 :clip *gl-command-clip*
-                :bounds (intersect-boxes
-                         (if (functionp bounds) (funcall bounds) bounds)
-                         *gl-command-clip*)))))
+                ;; Logical clipping can erase pixels admitted by the scissor.
+                :bounds (box-copy
+                         (if (functionp bounds) (funcall bounds) bounds))))))
     (vector-push-extend command *gl-commands*))
   (values))
 
@@ -745,7 +752,8 @@ void main() {
     (call-gl "glClear" :uint #x4000 :void)
     (setf (fill-pointer (gl-gpu-ink gpu)) 0)
     ;; Include neighbors touched by outward physical-pixel rounding.
-    (let ((coverage (inset-box damage
+    (let ((scissor (gl-gpu-clip gpu))
+          (coverage (inset-box damage
                      (- (max (/ (gl-gpu-logical-width gpu) (gl-gpu-width gpu))
                              (/ (gl-gpu-logical-height gpu)
                                 (gl-gpu-height gpu)))))))
@@ -753,8 +761,9 @@ void main() {
             :for bounds = (intersect-boxes coverage
                                            (gl-command-bounds command))
             :when (and (plusp (box-width bounds)) (plusp (box-height bounds)))
-              :do (gl-clip gpu
-                           (intersect-boxes damage (gl-command-clip command)))
+              :do (gl-clip-pixels gpu
+                    (intersect-boxes scissor
+                     (gl-scissor-box gpu (gl-command-clip command))))
                   (gl-execute-command gpu (gl-command-key command)))))
   (values))
 
