@@ -16,7 +16,7 @@
                 (consp (second form))
                 (member (symbol-name (first (second form)))
                         '("WIN32-QUEUE-INPUT" "WIN32-IME-EVENT" "WIN32-IME-STRING"
-                          "WIN32-IME-COMPOSE")
+                          "WIN32-IME-COMPOSE" "WIN32-IME-MESSAGE")
                         :test #'string=))
            (eval form)))))))
 
@@ -69,7 +69,8 @@
              (mock "WIN32-IME-STRING"
                    (lambda (context index) (declare (ignore context))
                      (if (= index #x800) "日" "😀")))
-             (funcall (find-symbol "WIN32-IME-COMPOSE" :lui.backend) window #x808)
+             (funcall (find-symbol "WIN32-IME-MESSAGE" :lui.backend)
+                      window #x10f 0 #x808)
              (let* ((events (reverse (funcall events-slot window)))
                     (commit (event-value (first events)))
                     (preview (event-value (second events))))
@@ -78,7 +79,14 @@
                (assert (eq :preedit (text-composition-phase preview)))
                (assert (string= "a日" (text-input-text (text-composition-source preview))))
                (assert (= 1 (text-composition-cursor preview))))
-             (assert released))
+             (assert released)
+             (mock "DEFAULT-PROCEDURE"
+                   (lambda (handle message wparam lparam)
+                     (declare (ignore handle))
+                     (assert (= message #x281)) (assert (= wparam 1))
+                     (assert (= lparam #x3)) 123))
+             (assert (= 123 (funcall (find-symbol "WIN32-IME-MESSAGE" :lui.backend)
+                                    window #x281 1 #x80000003))))
         (dolist (entry saved)
           (if (cdr entry) (setf (symbol-function (car entry)) (cdr entry))
               (fmakunbound (car entry))))))))

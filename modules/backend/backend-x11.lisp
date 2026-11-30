@@ -444,21 +444,21 @@
 (defvar *x11-previous-error-handler* (cffi:null-pointer))
 
 (cffi:defcallback x11-clipboard-error :int ((display :pointer) (error :pointer))
-  (if (cffi:pointer-eq display *x11-clipboard-display*)
-      (progn (setf *x11-clipboard-error* t) 0)
-      ;; else
-      (cffi:foreign-funcall-pointer *x11-previous-error-handler* ()
-                                    :pointer display :pointer error :int)))
+  (cond
+    ((cffi:pointer-eq display *x11-clipboard-display*)
+     (setf *x11-clipboard-error* t) 0)
+    (t (cffi:foreign-funcall-pointer *x11-previous-error-handler* ()
+                                   :pointer display :pointer error :int))))
 
 (fn (x11-clipboard-operation boolean)
     ((display cffi:foreign-pointer) (operation function))
   "Check clipboard X requests without letting vanished requestors abort the process.
 Flush preceding requests before temporarily trapping this display's X errors."
   (sync-display display 0)
-  (let* ((*x11-clipboard-display* display)
-         (*x11-clipboard-error* nil)
-         (*x11-previous-error-handler*
-          (x11-set-error-handler (cffi:callback x11-clipboard-error))))
+  (let ((*x11-clipboard-display* display)
+        (*x11-clipboard-error* nil)
+        (*x11-previous-error-handler*
+         (x11-set-error-handler (cffi:callback x11-clipboard-error))))
     (unwind-protect
          (progn (funcall operation) (sync-display display 0)
                 (not *x11-clipboard-error*))
@@ -745,6 +745,23 @@ Flush preceding requests before temporarily trapping this display's X errors."
              events))))
   events)
 
+(fn (x11-focus-input (values)) ((window x11-x-window) (focused boolean))
+  "Keep the input method's focus synchronized with its native window."
+  (let ((context (x11-x-window-input-context window)))
+    (unless (cffi:null-pointer-p context)
+      (if focused (x11-set-input-focus context) (x11-unset-input-focus context))))
+  (values))
+
+(fn (x11-pending-key (or null event))
+    ((window x11-x-window) (event cffi:foreign-pointer) (events list))
+  "Translate a key using the focus predicted from earlier input in this batch."
+  (let* ((context (x11-x-window-context window))
+         (predicted (when context
+                      (backend-pending-input
+                       context events (x11-x-window-width window)
+                       (x11-x-window-height window)))))
+    (x11-key-input event predicted (x11-x-window-input-context window))))
+
 (fn (x11-read-events (values (vector event) boolean))
     ((window x11-x-window) (delete
                         integer))
@@ -763,28 +780,18 @@ Flush preceding requests before temporarily trapping this display's X errors."
                          (not (zerop (x11-filter-event event 0))))
             :do
             (case (cffi:mem-ref event :int)
-              (9
-               (unless (cffi:null-pointer-p (x11-x-window-input-context window))
-                 (x11-set-input-focus (x11-x-window-input-context window))))
+              (9 (x11-focus-input window t))
               (8
                (setf (x11-x-window-pointer-x window) -1
                      (x11-x-window-pointer-y window) -1)
                (push (event-make :kind :move :x -1 :y -1) events))
               ((10 18)
-               (unless (cffi:null-pointer-p (x11-x-window-input-context window))
-                 (x11-unset-input-focus (x11-x-window-input-context window)))
+               (x11-focus-input window nil)
                (push (event-make :kind :cancel :buttons 0) events))
 
               ;; Predict focus from earlier queued pointer events before translating keys.
               (2
-               (let* ((context (x11-x-window-context window))
-                      (predicted
-                       (when context
-                         (backend-pending-input
-                          context events (x11-x-window-width window)
-                          (x11-x-window-height window))))
-                      (input (x11-key-input event predicted
-                               (x11-x-window-input-context window))))
+               (let ((input (x11-pending-key window event events)))
                  (when input (push input events))))
               ((4 5 6 7)
                (setf events (x11-pointer-input-events window event events)))

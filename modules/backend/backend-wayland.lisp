@@ -1095,10 +1095,27 @@ Free all interface allocations on return or error; proxies must not outlive it."
             :cursor cursor :anchor anchor :cursor-visible-p visible))
   (values))
 
+(fn (wayland-ime-edit text-input)
+    ((ime wayland-ime) (source text-input) (start integer) (end integer)
+     (left integer) (right integer))
+  "Apply surrounding deletion and an optional commit while preserving selection."
+  (let ((commit (wayland-ime-commit ime)))
+    (when (or commit (plusp (wayland-ime-before ime))
+              (plusp (wayland-ime-after ime)))
+      ;; Absent COMMIT preserves selected text; an empty commit deletes it.
+      (let ((replacement (or commit (subseq (text-input-text source) left right)))
+            (cursor (if commit (length commit) (- (text-input-cursor source) left)))
+            (anchor (if commit (length commit) (- (text-input-anchor source) left))))
+        (wayland-ime-event source :commit replacement start end cursor anchor t)
+        (setf source (text-input-replace source start end replacement)
+              (text-input-cursor source) (+ start cursor)
+              (text-input-anchor source) (+ start anchor)))))
+  source)
+
 (fn (wayland-ime-apply (values)) ((ime wayland-ime) (serial integer))
   "Apply a compositor transaction in delete, commit, then preedit order."
-  (let* ((known (gethash serial (wayland-ime-sources ime)))
-         (source (wayland-ime-source ime)))
+  (let ((known (gethash serial (wayland-ime-sources ime)))
+        (source (wayland-ime-source ime)))
     (setf (wayland-ime-sync-p ime) (= serial (wayland-ime-serial ime)))
     (unwind-protect
          (when (and known source
@@ -1111,29 +1128,13 @@ Free all interface allocations on return or error; proxies must not outlive it."
                               (wayland-ime-before ime)) :utf-8))
                   (end (text-encoding-index text
                          (+ (text-encoding-offset text right :utf-8)
-                            (wayland-ime-after ime)) :utf-8))
-                  (commit (wayland-ime-commit ime)))
+                            (wayland-ime-after ime)) :utf-8)))
              ;; Reject malformed byte counts rather than splitting a character.
              (when (and start end)
-               (when (or commit (plusp (wayland-ime-before ime))
-                         (plusp (wayland-ime-after ime)))
-                 ;; A deletion without COMMIT preserves the selected text and
-                 ;; its direction; an explicit empty commit deletes it.
-                 (let* ((replacement (or commit (subseq text left right)))
-                        (cursor (if commit (length commit)
-                                    (- (text-input-cursor source) left)))
-                        (anchor (if commit (length commit)
-                                    (- (text-input-anchor source) left))))
-                   (wayland-ime-event source :commit replacement start end
-                                      cursor anchor t)
-                   (setf source (text-input-replace source start end replacement)
-                         (text-input-cursor source) (+ start cursor)
-                         (text-input-anchor source) (+ start anchor)
-                         (wayland-ime-source ime) source
-                         left (min (text-input-cursor source)
-                                   (text-input-anchor source))
-                         right (max (text-input-cursor source)
-                                    (text-input-anchor source)))))
+               (setf source (wayland-ime-edit ime source start end left right)
+                     (wayland-ime-source ime) source
+                     left (min (text-input-cursor source) (text-input-anchor source))
+                     right (max (text-input-cursor source) (text-input-anchor source)))
                (let* ((preedit (wayland-ime-preedit ime))
                       (hidden (and (= -1 (wayland-ime-cursor ime))
                                    (= -1 (wayland-ime-anchor ime))))

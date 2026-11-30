@@ -28,8 +28,8 @@ cl-pdf has no public marked-content API; keep its stream access here only."
          (pdf:set-font (pdf:get-font "Helvetica") size)
          (pdf:set-text-rendering-mode 3)
          (pdf:set-text-matrix 1 0 0 -1 x y)
-         (pdf:set-text-x-scale (* 100 (/ (max width 0.01)
-                                        (* size 0.5))))
+         (pdf:set-text-x-scale (* 100 (/ (max width 0.01f0)
+                                        (* size 0.5f0))))
          (pdf:draw-text "x"))
     (write-line "EMC" pdf::*page-stream*))
   (values))
@@ -51,7 +51,7 @@ cl-pdf has no public marked-content API; keep its stream access here only."
               ;; Do not expose completely clipped text to search/extraction.
               (when (or (null clip)
                         (and (< cursor (box-right clip))
-                             (> (+ cursor (max width 0.01)) (box-x clip))
+                             (> (+ cursor (max width 0.01f0)) (box-x clip))
                              (< (- y (font-baseline font)) (box-bottom clip))
                              (> (+ y (- (font-line-height font)
                                         (font-baseline font))) (box-y clip))))
@@ -94,6 +94,7 @@ Text keeps its visible outlines and a searchable Unicode replacement layer."
   ;; document-version option; bind its header without changing global state.
   (let ((*unit* 8)
         (pdf::+pdf-header+ "%PDF-1.5"))
+    (declare (special pdf::+pdf-header+))
     (let ((font (font-open)))
       (unwind-protect
            (let* ((renderer (pdf-make-pdf-renderer :font font))

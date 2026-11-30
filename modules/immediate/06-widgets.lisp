@@ -310,7 +310,7 @@ Most applications should use the public LUI controls."
     ((text string) (state edit-state) (update text-composition))
   "Apply a validated IME update while keeping preedit separate from model text."
   (when (editor-composition-valid-p text state update)
-    (case (text-composition-phase update)
+    (ecase (text-composition-phase update)
       (:preedit (setf (edit-state-composition state) update))
       (:cancel (setf (edit-state-composition state) nil))
       (:commit

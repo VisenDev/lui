@@ -371,9 +371,9 @@
   "Queue preedit or committed UTF-16 input using the shared character-index model."
   (let ((source (win32-win-window-ime-source window)))
     (when source
-      (let* ((cursor (text-encoding-index text offset :utf-16))
-             (start (min (text-input-cursor source) (text-input-anchor source)))
-             (end (max (text-input-cursor source) (text-input-anchor source))))
+      (let ((cursor (text-encoding-index text offset :utf-16))
+            (start (min (text-input-cursor source) (text-input-anchor source)))
+            (end (max (text-input-cursor source) (text-input-anchor source))))
         (when cursor
           (win32-queue-input window
             (event-make :kind :composition :id (text-input-id source)
@@ -497,10 +497,47 @@
                                                                 -16)) 120)))))
   (values))
 
+(fn (win32-character-message (values))
+    ((window win32-win-window) (code integer))
+  "Consume activation spaces or deliver a character with the current modifiers."
+  (if (and (= code 32) (plusp (win32-win-window-suppressed-spaces window)))
+      (decf (win32-win-window-suppressed-spaces window))
+      ;; else
+      (let ((*event-modifiers*
+              (modifier-mask (minusp (key-state 16))
+                             (minusp (key-state 17))
+                             (minusp (key-state 18))
+                             (or (minusp (key-state 91))
+                                 (minusp (key-state 92))))))
+        (win32-character-input window code)))
+  (values))
+
+(fn (win32-ime-message integer)
+    ((window win32-win-window) (message integer) (wparam integer)
+     (lparam integer))
+  "Handle native composition while retaining Windows candidate-window UI."
+  (case message
+    (#x281
+     (return-from win32-ime-message
+       (default-procedure (win32-win-window-handle window) message wparam
+                          (logand lparam (lognot #x80000000)))))
+    (#x10d
+     (when (win32-win-window-context window)
+       (win32-sync-ime window
+         (backend-pending-input (win32-win-window-context window)
+                               (win32-win-window-events window)))))
+    (#x10f (win32-ime-compose window lparam))
+    (#x10e (win32-ime-event window :cancel "" 0))
+    (otherwise nil))
+  0)
+
 (fn (win32-window-message integer)
     ((window win32-win-window) (message integer) (wparam integer)
      (lparam integer))
   "Dispatch a native window message, updating lifecycle, dimensions, and input state."
+  (when (member message '(#x281 #x10d #x10f #x10e))
+    (return-from win32-window-message
+      (win32-ime-message window message wparam lparam)))
   (let ((handle (win32-win-window-handle window))
         (x (win32-signed-word lparam))
         (y (win32-signed-word (ash lparam -16))))
@@ -536,18 +573,6 @@
        (win32-wheel-message window handle wparam x y))
 
       ;; Translate key messages before their associated character messages.
-      (#x281
-       ;; Keep native candidate UI, but paint composition inside the LUI field.
-       (return-from win32-window-message
-         (default-procedure handle message wparam
-                            (logand lparam (lognot #x80000000)))))
-      (#x10d
-       (when (win32-win-window-context window)
-         (win32-sync-ime window
-           (backend-pending-input (win32-win-window-context window)
-                                 (win32-win-window-events window)))))
-      (#x10f (win32-ime-compose window lparam))
-      (#x10e (win32-ime-event window :cancel "" 0))
       ((#x100 #x104)
        (return-from win32-window-message
          (win32-keyboard-message window handle message wparam lparam)))
@@ -559,17 +584,7 @@
        (unless (shiftf (win32-win-window-suppress-system-char window) nil)
          (return-from win32-window-message
            (default-procedure handle message wparam lparam))))
-      (#x102
-       (if (and (= wparam 32) (plusp (win32-win-window-suppressed-spaces window)))
-           (decf (win32-win-window-suppressed-spaces window))
-           ;; else
-           (let ((*event-modifiers*
-                   (modifier-mask (minusp (key-state 16))
-                                  (minusp (key-state 17))
-                                  (minusp (key-state 18))
-                                  (or (minusp (key-state 91))
-                                      (minusp (key-state 92))))))
-             (win32-character-input window wparam))))
+      (#x102 (win32-character-message window wparam))
       (otherwise
        (return-from win32-window-message
          (default-procedure handle message wparam lparam)))))

@@ -47,5 +47,16 @@
                           (lambda () (error "IME callback test")) :fallback)))
     (assert (typep (lui.backend:cocoa-app-error lui.backend:*cocoa-app*) 'error))))
 
+(let ((lui.backend:*cocoa-app* (lui.backend:cocoa-make-cocoa-app)))
+  (sb-alien:with-alien ((range lui.backend::cocoa-range))
+    (setf (sb-alien:slot range 'lui.backend::location) 0
+          (sb-alien:slot range 'length) 0)
+    (let ((rect (sb-alien:alien-funcall
+                 (sb-alien:alien-callable-function 'lui.backend::cocoa-ime-first-rect)
+                 (sb-sys:int-sap 0) (sb-sys:int-sap 0) range
+                 (sb-alien:sap-alien (sb-sys:int-sap 0)
+                                     (* lui.backend::cocoa-range)))))
+      (assert (equal '(0.0d0 0.0d0 0.0d0 0.0d0) (rect-values rect))))))
+
 (test-cocoa-ime)
 (format t "Cocoa IME UTF-16 ranges, marked replacements and callback safety passed.~%")

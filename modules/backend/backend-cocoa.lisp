@@ -407,8 +407,8 @@ Return model bounds, the complete replacement, and its inserted-text offset."
     (when source
       (multiple-value-bind (start end replacement prefix)
           (cocoa-ime-replacement text location count)
-        (let* ((at (text-encoding-index text cursor :utf-16))
-               (to (text-encoding-index text (+ cursor selection-length) :utf-16)))
+        (let ((at (text-encoding-index text cursor :utf-16))
+              (to (text-encoding-index text (+ cursor selection-length) :utf-16)))
           (when (and at to)
             (let ((update (text-composition-make
                            :source source :phase phase :text replacement
@@ -547,7 +547,12 @@ Return model bounds, the complete replacement, and its inserted-text offset."
   ((view cocoa-object) (selector cocoa-object) (range cocoa-range)
    (actual (* cocoa-range)))
   (declare (ignore selector range))
-  (cocoa-with-rect (result 0 0 0 0)
+  ;; Keep the returned record in this callback's native stack frame.
+  (sb-alien:with-alien ((result cocoa-rect))
+    (setf (sb-alien:slot (sb-alien:slot result 'origin) 'x) 0.0d0
+          (sb-alien:slot (sb-alien:slot result 'origin) 'y) 0.0d0
+          (sb-alien:slot (sb-alien:slot result 'cocoa-size) 'width) 0.0d0
+          (sb-alien:slot (sb-alien:slot result 'cocoa-size) 'height) 0.0d0)
     (cocoa-ime-call
      (lambda ()
        (let ((source (cocoa-app-ime-source *cocoa-app*)))

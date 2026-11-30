@@ -1469,6 +1469,57 @@
         (%paint-text-field renderer node))
       (assert (equal '("*******") painted)))))
 
+(defun test-composition-presentation (font)
+  "Preedit painting and native candidate geometry agree, including masked fields."
+  (dolist (toolkit '(:glass :motif :macos :qt :garnet))
+    (dolist (password '(nil t))
+      (let* ((painted nil)
+             (paths nil)
+             (renderer (%lui.tests.render-support:make-test-renderer
+                        :font font
+                        :polygons (lambda (contours color alpha)
+                                    (declare (ignore color alpha))
+                                    (push contours paths))
+                        :text (lambda (font text &rest arguments)
+                                (declare (ignore font arguments))
+                                (push text painted))))
+             (context (make-context
+                       :renderer renderer
+                       :measure (lambda (widget width)
+                                  (%measure-widget renderer widget width))))
+             (value "ab")
+             (id nil))
+        (flet ((draw ()
+                 (with-toolkit (toolkit)
+                   (setf value (text-field :id :ime :value value
+                                          :password-p password
+                                          :width (fixed 220)))
+                   (setf id (widget-id :ime)))))
+          (call-with-frame context 300 100 #'draw)
+          (setf (context-focus context) id)
+          (let ((state (gethash id (context-state context))))
+            (setf (edit-state-cursor state) 1 (edit-state-anchor state) 1))
+          (let ((source (backend-text-input context)))
+            (call-with-frame context 300 100 #'draw
+              :events (vector
+                       (event-make :kind :composition :id id
+                         :value (text-composition-make
+                                 :source source :text "AV" :start 1 :end 1
+                                 :cursor 2 :anchor 2)))))
+          (assert (string= "ab" value))
+          (let* ((node (gethash id (context-ids context)))
+                 (reported (backend-text-caret context id))
+                 (*context* context))
+            (paint-widget renderer node)
+            (assert (equal (list (if password "****" "aAVb")) painted))
+            (assert (find-if
+                     (lambda (contours)
+                       (destructuring-bind (x y width height) (bounds contours)
+                         (and (near x (box-x reported))
+                              (near y (box-y reported))
+                              (near width (box-width reported))
+                              (near height (box-height reported))))) paths))))))))
+
 (defun test-typed-vector ()
   (let ((calls 0))
     (flet ((point () (cons (incf calls) 0)))
@@ -1590,6 +1641,7 @@
            (test-rule-painting font)
            (test-spinner-painting font)
            (test-password-presentation font)
+           (test-composition-presentation font)
            (test-winding)
            (test-outlines font)
            ;; The controlled kerning test mutates its private font loader.
