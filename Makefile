@@ -239,6 +239,10 @@ test-native: test-backend-modules
 test-native-clipboard:
 	LUI_TEST=native-clipboard $(SBCL) $(SBCL_FLAGS) --load scripts/test.lisp
 
+.PHONY: test-native-ime
+test-native-ime:
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --load tests/native-ime.lisp
+
 test-fonts:
 	$(SBCL) --script tests/font-search.lisp
 ifeq ($(shell uname -s),Linux)

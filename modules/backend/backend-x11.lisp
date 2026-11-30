@@ -103,6 +103,16 @@
 
 (x11-binding ("XFree" free-memory) :int (data :pointer))
 
+(x11-binding ("Xutf8LookupString" x11-utf8-lookup) :int
+  (context :pointer) (event :pointer) (buffer :pointer) (size :int)
+  (keysym :pointer) (status :pointer))
+(x11-binding ("XFilterEvent" x11-filter-event) :int
+  (event :pointer) (window :ulong))
+(x11-binding ("XSetICFocus" x11-set-input-focus) :void (context :pointer))
+(x11-binding ("XUnsetICFocus" x11-unset-input-focus) :void (context :pointer))
+(x11-binding ("XDestroyIC" x11-destroy-input-context) :void (context :pointer))
+(x11-binding ("XCloseIM" x11-close-input-method) :int (method :pointer))
+
 (x11-binding ("XCreateFontCursor" create-font-cursor) :ulong
          (display :pointer) (shape :uint))
 (x11-binding ("XDefineCursor" define-cursor) :int
@@ -207,6 +217,9 @@
 
 (defstruct (x11-x-window (:constructor x11-make-x-window) (:copier x11-copy-x-window))
   display context
+  (input-method (cffi:null-pointer) :type cffi:foreign-pointer)
+  (input-context (cffi:null-pointer) :type cffi:foreign-pointer)
+  (input-event-mask 0 :type integer)
   (window 0 :type integer) (colormap 0 :type integer)
   (paste-receiver nil :type (or null function))
   (pending-pastes (make-array 0 :element-type 'function)
@@ -219,6 +232,61 @@
   (width 720 :type integer) (height 520 :type integer)
   (cursors (make-hash-table :test 'eq) :type hash-table)
   cursor-kind (pointer-x -1 :type real) (pointer-y -1 :type real))
+
+(fn (x11-open-input-method (values)) ((window x11-x-window))
+  "Open an XIM context with composition UI owned by the input method."
+  (cffi:foreign-funcall "XSetLocaleModifiers" :string "" :pointer)
+  (let ((method (cffi:foreign-funcall "XOpenIM"
+                  :pointer (x11-x-window-display window)
+                  :pointer (cffi:null-pointer) :pointer (cffi:null-pointer)
+                  :pointer (cffi:null-pointer) :pointer)))
+    (setf (x11-x-window-input-method window) method)
+    (unless (cffi:null-pointer-p method)
+      (setf (x11-x-window-input-context window)
+            (cffi:foreign-funcall "XCreateIC" :pointer method
+              :string "inputStyle" :ulong (logior #x8 #x400)
+              :string "clientWindow" :ulong (x11-x-window-window window)
+              :string "focusWindow" :ulong (x11-x-window-window window)
+              :pointer (cffi:null-pointer) :pointer))
+      (unless (cffi:null-pointer-p (x11-x-window-input-context window))
+        (cffi:with-foreign-object (mask :long)
+          (setf (cffi:mem-ref mask :long) 0)
+          (when (cffi:null-pointer-p
+                 (cffi:foreign-funcall "XGetICValues"
+                   :pointer (x11-x-window-input-context window)
+                   :string "filterEvents" :pointer mask
+                   :pointer (cffi:null-pointer) :pointer))
+            (setf (x11-x-window-input-event-mask window)
+                  (cffi:mem-ref mask :long)))))))
+  (values))
+
+(fn (x11-lookup-key (values string integer))
+    ((event cffi:foreign-pointer) (input-context cffi:foreign-pointer))
+  "Decode an X key, retrying UTF-8 commits that exceed the initial buffer."
+  (cffi:with-foreign-objects ((symbol :ulong) (status :int))
+    (loop :with size = 64 :do
+      (cffi:with-foreign-object (buffer :char size)
+        (setf (cffi:mem-ref symbol :ulong) 0)
+        (let* ((legacy (cffi:null-pointer-p input-context))
+               (count (if legacy
+                          (lookup-string event buffer size symbol
+                                         (cffi:null-pointer))
+                          ;; else
+                          (x11-utf8-lookup input-context event buffer size
+                                           symbol status)))
+               (result (if legacy 4 (cffi:mem-ref status :int))))
+          (if (= result -1)
+              (setf size (max (1+ size) count))
+              ;; else
+              (return-from x11-lookup-key
+                (values
+                 (if (and (member result '(2 4)) (plusp count))
+                     (cffi:foreign-string-to-lisp buffer :count count
+                       :encoding (if legacy :iso-8859-1 :utf-8))
+                     ;; else
+                     "")
+                 (if (member result '(3 4))
+                     (cffi:mem-ref symbol :ulong) 0)))))))))
 
 (fn (x11-copy-clipboard integer) ((window x11-x-window) (text string))
   "Retain TEXT and claim the X clipboard selection for WINDOW."
@@ -409,12 +477,12 @@
     (#xff51 "ArrowLeft") (#xff53 "ArrowRight") (#xff08 "Backspace")
     (otherwise (if (<= 32 code 126) (string (code-char code)) ""))))
 
-(fn (x11-key-input (or null event)) (event &optional context)
+(fn (x11-key-input (or null event))
+    ((event cffi:foreign-pointer) &optional ((context (or null backend)) nil)
+           ((input-context cffi:foreign-pointer) (cffi:null-pointer)))
   "Translate an X key event into LUI keyboard or text input."
-  (cffi:with-foreign-objects ((buffer :char 64) (symbol :ulong))
-    (let* ((length (lookup-string event buffer 64 symbol (cffi:null-pointer)))
-           (code (cffi:mem-ref symbol :ulong))
-           (state (cffi:foreign-slot-value event '(:struct key-event) 'state))
+  (multiple-value-bind (text code) (x11-lookup-key event input-context)
+    (let* ((state (cffi:foreign-slot-value event '(:struct key-event) 'state))
            (control (logtest state 4))
            (alt (logtest state 8))
            (shift (logtest state 1))
@@ -457,10 +525,9 @@
                                (and text-p shift))))
 
             ;; Unmodified printable input becomes text only after command routing.
-            ((and (plusp length) (not control) (not alt))
-             (event-make :kind :text :value
-                         (cffi:foreign-string-to-lisp
-                          buffer :count length :encoding :iso-8859-1)))))))
+            ((and (plusp (length text))
+                  (or (and (not control) (not alt)) (and control alt)))
+             (event-make :kind :text :value text))))))
 
 (fn (x11-cursor-for integer) ((window x11-x-window) (kind symbol))
   "Find or create the native cursor matching a LUI cursor kind."
@@ -557,12 +624,22 @@
       ;; Drain the native queue once, preserving arrival order for the frame.
       (loop :while (plusp (pending display))
             :do (next-event display event)
+            :unless (and (not (cffi:null-pointer-p
+                              (x11-x-window-input-context window)))
+                         (not (zerop (x11-filter-event event 0))))
+            :do
             (case (cffi:mem-ref event :int)
+              (9
+               (unless (cffi:null-pointer-p (x11-x-window-input-context window))
+                 (x11-set-input-focus (x11-x-window-input-context window))))
               (8
                (setf (x11-x-window-pointer-x window) -1
                      (x11-x-window-pointer-y window) -1)
                (push (event-make :kind :move :x -1 :y -1) events))
-              ((10 18) (push (event-make :kind :cancel :buttons 0) events))
+              ((10 18)
+               (unless (cffi:null-pointer-p (x11-x-window-input-context window))
+                 (x11-unset-input-focus (x11-x-window-input-context window)))
+               (push (event-make :kind :cancel :buttons 0) events))
 
               ;; Predict focus from earlier queued pointer events before translating keys.
               (2
@@ -572,7 +649,8 @@
                          (backend-pending-input
                           context events (x11-x-window-width window)
                           (x11-x-window-height window))))
-                      (input (x11-key-input event predicted)))
+                      (input (x11-key-input event predicted
+                               (x11-x-window-input-context window))))
                  (when input (push input events))))
               ((4 5 6 7)
                (setf events (x11-pointer-input-events window event events)))
@@ -724,6 +802,10 @@
 (fn (x11-close-x11-window (values))
     ((window x11-x-window) display glx gl-gpu font)
   "Release rendering resources, native cursors, the window, and its display connection."
+  (unless (cffi:null-pointer-p (x11-x-window-input-context window))
+    (x11-destroy-input-context (x11-x-window-input-context window)))
+  (unless (cffi:null-pointer-p (x11-x-window-input-method window))
+    (x11-close-input-method (x11-x-window-input-method window)))
   (when gl-gpu (gl-close-gpu gl-gpu))
   (when font (font-close font))
   (unless (cffi:null-pointer-p glx)
@@ -779,9 +861,10 @@
                  (x11-x-window-clipboard window)
                  (intern-atom display "CLIPBOARD" 0))
            (store-name display (x11-x-window-window window) title)
+           (x11-open-input-method window)
            (select-input display (x11-x-window-window window)
                          (logior 1 4 8 16 32 64 #x8000 #x20000 #x200000
-                                 #x400000))
+                                 #x400000 (x11-x-window-input-event-mask window)))
            (cffi:with-foreign-object (atom :ulong)
              (setf (cffi:mem-ref atom :ulong) delete)
              (set-protocols display (x11-x-window-window window) atom 1))
