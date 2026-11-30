@@ -99,6 +99,76 @@ class ECLWebTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate("window.eclRemainingRoots"), 1)
         self.page.wait_for_timeout(1100)
 
+    def test_canvas_recording_replays_pixels_and_rejects_backdrops(self):
+        self.assertTrue(self.page.evaluate("""() => {
+          for (const scale of [1, 1.5, 2]) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 120 * scale; canvas.height = 80 * scale;
+            const context = canvas.getContext('2d');
+            const graphics = LuiECL.canvasRecorder(context);
+            const reset = () => {
+              canvas.width = canvas.width;
+              context.scale(scale, scale); context.save();
+            };
+            reset();
+            LuiECL.canvasBegin(graphics);
+            LuiECL.canvasClip(graphics, .3, .7, 112.4, 74.6);
+            LuiECL.canvasSurface(graphics, 2, 3, 90, 50, 8, '#234567', .7, null);
+            LuiECL.canvasText(graphics, '16px sans-serif', 'café 漢字', 5, 30, '#fff');
+            const commands = LuiECL.canvasEnd(graphics);
+            const expected = context.getImageData(0, 0, canvas.width, canvas.height).data;
+            reset();
+            LuiECL.canvasReplay(graphics, commands);
+            const actual = context.getImageData(0, 0, canvas.width, canvas.height).data;
+            if (!actual.every((value, index) => value === expected[index])) return false;
+            LuiECL.canvasBegin(graphics);
+            graphics.drawImage(document.createElement('canvas'), 0, 0);
+            if (LuiECL.canvasEnd(graphics) !== null) return false;
+          }
+          return true;
+        }"""))
+
+    def test_canvas_primitives_match_direct_pixels(self):
+        """Bridge primitives retain clip, stroke, alpha, text and DPI semantics."""
+        self.assertTrue(self.page.evaluate("""() => {
+          for (const scale of [1, 1.5, 2]) {
+            const canvases = [0, 1].map(() => {
+              const c = document.createElement('canvas');
+              c.width = 160 * scale; c.height = 120 * scale; return c;
+            });
+            for (let i = 0; i < 2; i++) {
+              const g = canvases[i].getContext('2d');
+              g.scale(scale, scale); g.save();
+              if (i === 0) {
+                g.restore(); g.save(); g.beginPath();
+                g.roundRect(3.25, 2.5, 140.5, 100.75, 0); g.clip();
+                g.globalAlpha = 0.6; g.fillStyle = '#d24682';
+                g.beginPath(); g.roundRect(0, 0, 80, 60, 7); g.fill();
+                g.globalAlpha = 0.8; g.strokeStyle = '#2858b4';
+                g.lineWidth = 3;
+                g.beginPath(); g.roundRect(31.5, 21.5, 87, 47, 6.5);
+                g.stroke();
+                g.globalAlpha = 1; g.fillStyle = '#339944';
+                g.fillRect(80, 0, 40, 20);
+                g.globalAlpha = 1; g.font = '16px sans-serif';
+                g.fillStyle = '#111111'; g.fillText('café 漢字 😀', 5, 90);
+              } else {
+                LuiECL.canvasClip(g, 3.25, 2.5, 140.5, 100.75);
+                LuiECL.canvasSurface(g, 0, 0, 80, 60, 7, '#d24682', 0.6, null);
+                LuiECL.canvasSurface(g, 30, 20, 90, 50, 8, '#2858b4', 0.8, 3);
+                LuiECL.canvasSurface(g, 80, 0, 40, 20, 0, '#339944', 1, null);
+                LuiECL.canvasText(g, '16px sans-serif', 'café 漢字 😀', 5, 90,
+                                  '#111111');
+              }
+              g.restore();
+            }
+            const data = canvases.map(c => c.getContext('2d')
+              .getImageData(0, 0, c.width, c.height).data);
+            if (!data[0].every((v, i) => v === data[1][i])) return false;
+          }
+          return true;
+        }"""))
+
 
 if __name__ == "__main__":
     unittest.main()

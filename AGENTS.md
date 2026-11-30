@@ -188,7 +188,9 @@ the change and report material limitations instead of claiming untested support.
   should not be mutated after completion.
 - Measurement receives `(widget available-content-width)` and returns width
   and height. NIL width requests intrinsic measurement. Dimensions must be
-  nonnegative; measured leaves cannot have children.
+  nonnegative; measured leaves cannot have children. The low-level `element`
+  measure callback receives `(element-content available-content-width)`;
+  widget elements use the context measurer directly without a wrapper closure.
 - Widgets accept `:position :automatic`, `:absolute`, or `:fixed`.
   `:fixed` uses `:offset-x` and `:offset-y` in logical client-surface coordinates.
   It ignores ancestor scrolling but obeys ancestor clips. `lui:parent-scroll-position`
@@ -711,8 +713,17 @@ optional target-info override, and `EMCC` the compiler. Subsequent builds activa
 EMSDK_ENV again or shell activation. Explicit EMCC overrides are respected;
 compiler paths recorded in target info must remain available.
 
-Application C and final WebAssembly use `-O3 -g0`; Lisp uses speed 3, safety 2.
-Prebuilt ECL/GMP/GC libraries retain their toolchain settings. Preserve the
+The setup script builds the ECL runtime and collector with `-O3 -g0`, overriding
+upstream's appended `-O0` through `EMCC_CFLAGS`. Rerun `make web-ecl-toolchain`
+to upgrade an older local runtime; changed flags trigger a clean target build.
+Explicit `EMCC_CFLAGS` overrides remain supported. Application C and final
+WebAssembly also use `-O3 -g0`; Lisp uses speed 3, safety 2. Externally supplied
+ECL/GMP/GC libraries retain their toolchain settings. The pinned ECL compiler
+needs the build script's checked structure-reader expansion for both `LUI` and
+its implementation packages; browser fixtures verify wrong-type rejection.
+The browser collector uses an 8 MiB minimum allocation interval to amortize
+tracing of transient frame data. Explicit GC remains available; report measured
+linear-memory size alongside timings, rather than treating it as live heap use. Preserve the
 pointer-spilling linker pass, larger stack, and persistent callback runtime.
 The interop bridge transfers numbers, Unicode strings, and object identities
 through imports; separate argument frames permit synchronous DOM reentrancy
@@ -728,6 +739,11 @@ without JavaScript generation or Lisp text parsing. Set
   mean, median, p95, maximum, and FPS.
 - `make benchmark PLATFORM=web-ecl` builds the ECL gallery and measures steady
   redraws with matching viewports. BENCH_FRAMES/WARMUP are per case.
+  `BENCH_CPU_RATE` sets Chromium CPU throttling (default 1), and
+  `BENCH_DEVICE_SCALE` sets device pixel ratio (default 1). These are laboratory
+  controls, not a substitute for testing the actual mobile browser. Compare
+  mean active milliseconds, with matching warmup, page mix, and sample counts;
+  presented FPS is separately limited by animation-frame scheduling.
   `PROFILE=1` saves CPU profiles under `build/profiles/`. These measurements
   exclude GPU rasterization and do not measure input latency or scrolling.
 - Measurement/caption reuse is limited to matching previous-frame inputs.

@@ -90,6 +90,27 @@
       (concatenate 'string (cdr (assoc 'c::*cc-flags* *target-info*))
                    " -O3 -g0"))
 (proclaim '(optimize (speed 3) (debug 0) (space 0) (safety 2)))
+(defun inline-structure-readers ()
+  "Use ECL's checked slot expansion for standard LUI structure readers."
+  ;; This ECL revision records STRUCTURE-ACCESS but does not install reader
+  ;; compiler macros. Keep standard DEFSTRUCT and its runtime checks intact.
+  (do-all-symbols (name)
+    (let* ((package (symbol-package name))
+           (access (si:get-sysprop name 'si::structure-access)))
+      (when (and package
+                 (or (equal "LUI" (package-name package))
+                     (search "LUI." (package-name package)))
+                 (consp access) (symbolp (car access))
+                 (not (member (car access) '(list vector)))
+                 (integerp (cdr access)))
+        (setf (compiler-macro-function name)
+              (lambda (form environment)
+                (declare (ignore environment))
+                (if (= (length form) 2)
+                    `(locally (declare (optimize ext:inline-slot-access))
+                       (si:structure-ref (the ,(car access) ,(second form))
+                                         ',(car access) ,(cdr access)))
+                    form)))))))
 
 (load "modules/protocols/package.lisp")
 (load "modules/protocols/01-fn.lisp")
@@ -106,6 +127,7 @@
   (load "modules/backend/package.lisp")
 (load "modules/backend/backend-ecl-emscripten.lisp"))
 (load "scripts/ecl-web-reader.lisp")
+(inline-structure-readers)
 
 (defun prepare-source (source)
   (if (member source '("modules/backend/backend-web-font.lisp"
@@ -139,16 +161,17 @@
                                            (subseq source 0 (- (length source) 5)))
                                    :type "o")
                     *output*)))
+      (unless (equal source *entry*)
+        (let ((*features* (cons :lui-ecl-host *features*)))
+          (load prepared)
+          (inline-structure-readers)))
       (multiple-value-bind (output warnings failure)
           (compile-file prepared :output-file object :system-p t
                                  :target *target-info*)
         (declare (ignore warnings))
         (when (or failure (null output))
           (error "ECL compilation failed: ~A" source))
-        (push output objects))
-      (unless (equal source *entry*)
-        (let ((*features* (cons :lui-ecl-host *features*)))
-          (load prepared)))))
+        (push output objects))))
   ;; Replacing archive members leaves an old generated initializer behind.
   (let ((archive (merge-pathnames "liblui-web.a" *output*)))
     (when (probe-file archive)

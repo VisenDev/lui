@@ -1,4 +1,5 @@
 #include <ecl/ecl.h>
+#include <ecl/gc/gc.h>
 #include <emscripten.h>
 #include <math.h>
 
@@ -20,6 +21,9 @@ EM_JS(void, js_push, (int frame, int kind, double number, const void *data, int 
       case 5: case 6: {
         const view = kind === 5 ? HEAPU8.subarray(data, data + length)
                                : HEAPU32.subarray(data >>> 2, (data >>> 2) + length);
+        if (length <= 1024) {
+          value = String.fromCodePoint(...view); break;
+        }
         const parts = [];
         for (let i = 0; i < length; i += 1024)
           parts.push(String.fromCodePoint(...view.subarray(i, i + 1024)));
@@ -31,14 +35,7 @@ EM_JS(void, js_push, (int frame, int kind, double number, const void *data, int 
     LuiECL.frames.get(frame).push(value);
 });
 EM_JS(int, js_kind, (int frame, int index), {
-    const value = LuiECL.frames.get(frame)[index];
-    if (value === null) return 0;
-    if (value === undefined) return 1;
-    if (value === false) return 2;
-    if (value === true) return 3;
-    if (typeof value === 'number') return 4;
-    if (typeof value === 'string') return 5;
-    return LuiECL.rootIds.has(value) ? 8 : 7;
+    return LuiECL.kind(LuiECL.frames.get(frame)[index]);
 });
 EM_JS(double, js_number, (int frame, int index), {
     return LuiECL.frames.get(frame)[index];
@@ -94,9 +91,8 @@ static void push_value(int frame, cl_object value)
     }
 }
 
-static cl_object read_value(int frame, int index)
+static cl_object read_value(int frame, int index, int kind)
 {
-    int kind = js_kind(frame, index);
     if (kind < 4) return constants[kind];
     if (kind == 4) {
         double number = js_number(frame, index);
@@ -110,7 +106,8 @@ static cl_object read_value(int frame, int index)
         return string;
     }
     int id = js_identity(frame, index, kind);
-    return cl_funcall(2, kind == 8 ? root_value : reference_for, ecl_make_fixnum(id));
+    if (kind == 8) return cl_funcall(2, root_value, ecl_make_fixnum(id));
+    return cl_funcall(2, reference_for, ecl_make_fixnum(id));
 }
 
 cl_object lui_js_operation(int op, cl_object arguments)
@@ -119,10 +116,11 @@ cl_object lui_js_operation(int op, cl_object arguments)
     int frame = js_begin();
     for (cl_object rest = arguments; rest != ECL_NIL; rest = ECL_CONS_CDR(rest))
         push_value(frame, ECL_CONS_CAR(rest));
-    int failed = js_execute(frame, op);
-    cl_object result = read_value(frame, 0);
+    /* Return the result kind with the status, avoiding another JS crossing. */
+    int status = js_execute(frame, op);
+    cl_object result = read_value(frame, 0, status & 15);
     js_end(frame);
-    if (failed) FEerror("Browser operation failed: ~A", 1, result);
+    if (status & 16) FEerror("Browser operation failed: ~A", 1, result);
     return result;
 }
 
@@ -132,7 +130,7 @@ int lui_callback(int id, int frame)
     initialize_bridge();
     cl_object arguments = ECL_NIL;
     for (int i = js_count(frame) - 1; i >= 0; i--)
-        arguments = ecl_cons(read_value(frame, i), arguments);
+        arguments = ecl_cons(read_value(frame, i, js_kind(frame, i)), arguments);
     return cl_funcall(3, dispatch, ecl_make_fixnum(id), arguments) != ECL_NIL;
 }
 
@@ -146,6 +144,8 @@ void lui_release(int id)
 int main(int argc, char **argv)
 {
     cl_boot(argc, argv);
+    /* Amortize tracing over transient frame allocations; explicit GC is unchanged. */
+    GC_set_min_bytes_allocd(8 * 1024 * 1024);
     ecl_init_module(NULL, init_lui_web);
     return 0; /* Emscripten keeps the runtime alive for browser callbacks. */
 }

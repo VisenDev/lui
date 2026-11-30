@@ -78,6 +78,10 @@
   "Construct a JavaScript object from its constructor and arguments."
   (ecl-transfer 4 (cons constructor arguments)))
 
+(fn (ecl-call-global t) ((path string) &rest arguments)
+  "Resolve and invoke a global function without transporting a temporary wrapper."
+  (ecl-transfer 7 (cons path arguments)))
+
 (fn (ecl-jsstring string) ((value string))
   "Return a Lisp string for direct Unicode transfer through the ECL bridge."
   value)

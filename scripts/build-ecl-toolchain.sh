@@ -55,6 +55,13 @@ mkdir -p "$deps/ecl-host-build" "$deps/ecl-wasm-build"
 export ECL_TO_RUN=$deps/ecl-host/bin/ecl
 (
     cd "$deps/ecl-wasm-build"
+    # ECL's wasm configure appends -O0. EMCC_CFLAGS is applied last, including
+    # to the runtime and collector, rather than only to application objects.
+    export EMCC_CFLAGS=${EMCC_CFLAGS:--O3 -g0}
+    if [[ -f Makefile ]] && { [[ ! -f .lui-emcc-flags ]] ||
+         [[ $(cat .lui-emcc-flags) != "$EMCC_CFLAGS" ]]; }; then
+        emmake make clean
+    fi
     emconfigure "$ECL_SOURCE/src/configure" \
         --host=wasm32-unknown-emscripten \
         --build="$("$ECL_SOURCE/src/gmp/config.guess")" \
@@ -63,4 +70,5 @@ export ECL_TO_RUN=$deps/ecl-host/bin/ecl
     emmake make -j"$JOBS"
     # ECL's Emscripten install is flat; some revisions leave bindir empty.
     emmake make install bindir="$deps/ecl-wasm"
+    printf '%s\n' "$EMCC_CFLAGS" > .lui-emcc-flags
 )

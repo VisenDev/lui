@@ -718,31 +718,33 @@ void main() {
         (gl-gpu-damage gpu) #())
   (values))
 
+(fn (gl-union-damage box) ((a box) (b box))
+  "Union nonempty repair rectangles without enlarging an empty region."
+  (cond ((or (zerop (box-width a)) (zerop (box-height a))) b)
+        ((or (zerop (box-width b)) (zerop (box-height b))) a)
+        (t (let ((x (min (box-x a) (box-x b)))
+                 (y (min (box-y a) (box-y b))))
+             (box-make :x x :y y
+                       :width (- (max (box-right a) (box-right b)) x)
+                       :height (- (max (box-bottom a) (box-bottom b)) y))))))
+
 (fn (gl-command-damage box)
     ((gpu gl-gpu) (commands (vector gl-command)) (surface box))
   "Union old and new bounds for changed commands in the completed frame."
   (let ((previous (gl-gpu-commands gpu))
-        (left (box-width surface))
-        (top (box-height surface))
-        (right 0)
-        (bottom 0))
+        (damage (box-make)))
     (when (/= (length commands) (length previous))
       (return-from gl-command-damage surface))
     (loop :for command :across commands :for old :across previous
           :unless (and (equal (gl-command-key command) (gl-command-key old))
                        (equalp (gl-command-clip command)
                                (gl-command-clip old)))
-            :do (dolist (bounds (list (gl-command-bounds command)
-                                     (gl-command-bounds old)))
-                  (setf left (min left (box-x bounds))
-                        top (min top (box-y bounds))
-                        right (max right (box-right bounds))
-                        bottom (max bottom (box-bottom bounds)))))
-    (intersect-boxes surface
-                    (box-make :x (floor left) :y (floor top)
-                              :width (max 0 (- (ceiling right) (floor left)))
-                              :height (max 0 (- (ceiling bottom)
-                                                (floor top)))))))
+            :do (setf damage
+                      (gl-union-damage damage
+                       (gl-union-damage (gl-command-bounds command)
+                                        (gl-command-bounds old)))))
+    ;; Round once, in framebuffer coordinates, when applying the scissor.
+    (intersect-boxes surface damage)))
 
 (fn (gl-repaint-commands (values))
     ((gpu gl-gpu) (commands (vector gl-command)) (damage box))
@@ -771,7 +773,8 @@ void main() {
   (unless *gl-groups*
     (funcall draw)
     (return-from renderer-call-with-cache (values)))
-  (let* ((index (length *gl-groups*))
+  (let* ((key (funcall key))
+         (index (length *gl-groups*))
          (old (when (< index (length *gl-previous-groups*))
                 (aref *gl-previous-groups* index))))
     (cond ((and old (equal key (gl-command-group-key old))
@@ -794,16 +797,6 @@ void main() {
                  :clip *gl-command-clip*)
                 *gl-groups*)))))
   (values))
-
-(fn (gl-union-damage box) ((a box) (b box))
-  "Union nonempty repair rectangles without enlarging an empty region."
-  (cond ((or (zerop (box-width a)) (zerop (box-height a))) b)
-        ((or (zerop (box-width b)) (zerop (box-height b))) a)
-        (t (let ((x (min (box-x a) (box-x b)))
-                 (y (min (box-y a) (box-y b))))
-             (box-make :x x :y y
-                       :width (- (max (box-right a) (box-right b)) x)
-                       :height (- (max (box-bottom a) (box-bottom b)) y))))))
 
 (fn (gl-buffer-damage box) ((gpu gl-gpu) (damage box) (surface box))
   "Include changes since this host back buffer was last shown."

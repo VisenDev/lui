@@ -1,5 +1,11 @@
 (in-package #:lui.backend)
 
+(defstruct web-text-metrics
+  "Lisp-owned Canvas metrics; cache numeric values instead of browser handles."
+  (width 0 :type real)
+  (ascent nil :type (or null real))
+  (descent nil :type (or null real)))
+
 (defstruct (web-font (:include font)
                          (:constructor web-make-web-font)
                          (:copier web-copy-web-font))
@@ -42,26 +48,30 @@
                       "sans-serif"))))
   (web-font-css-value font))
 
-(fn (web-measure-text t) ((font web-font) (text string))
+(fn (web-measure-text web-text-metrics) ((font web-font) (text string))
   "Measure TEXT on Canvas, caching metrics by size and content."
-  (let ((css (font-css font))
-        (cache (web-font-metrics font))
+  (let ((cache (web-font-metrics font))
         (key (list (font-size font) text)))
     (or (gethash key cache)
         (let ((context (web-font-loader font)))
           (when (>= (hash-table-count cache) 2048) (clrhash cache))
-          (setf (ecl-oget context "font") (ecl-jsstring css))
-          (setf (gethash key cache)
-                ((ecl-oget context "measureText")
-                 (ecl-jsstring text)))))))
+          (setf (ecl-oget context "font") (ecl-jsstring (font-css font)))
+          (let* ((metrics ((ecl-oget context "measureText") (ecl-jsstring text)))
+                 (ascent (ecl-oget metrics "fontBoundingBoxAscent"))
+                 (descent (ecl-oget metrics "fontBoundingBoxDescent")))
+            (setf (gethash (list (font-size font) (copy-seq text)) cache)
+                  (make-web-text-metrics
+                   :width (ecl-oget metrics "width")
+                   :ascent (when (numberp ascent) ascent)
+                   :descent (when (numberp descent) descent))))))))
 
 (defmethod font-text-width ((font web-font) text)
-  (ecl-oget (web-measure-text font text) "width"))
+  (web-text-metrics-width (web-measure-text font text)))
 
 (defmethod font-line-height ((font web-font))
   (let* ((metrics (web-measure-text font "Mg"))
-         (ascent (ecl-oget metrics "fontBoundingBoxAscent"))
-         (descent (ecl-oget metrics "fontBoundingBoxDescent")))
+         (ascent (web-text-metrics-ascent metrics))
+         (descent (web-text-metrics-descent metrics)))
     (if (and (numberp ascent) (numberp descent)
              (plusp (+ ascent descent)))
         (max (* (font-size font) 1.2f0) (+ ascent descent))
@@ -71,8 +81,8 @@
 (defmethod font-baseline ((font web-font))
   "Match the font-baseline of a native label with the same CSS line height."
   (let* ((metrics (web-measure-text font "Mg"))
-         (ascent (ecl-oget metrics "fontBoundingBoxAscent"))
-         (descent (ecl-oget metrics "fontBoundingBoxDescent")))
+         (ascent (web-text-metrics-ascent metrics))
+         (descent (web-text-metrics-descent metrics)))
     (if (and (numberp ascent) (plusp ascent) (numberp descent))
         (+ ascent (/ (- (font-line-height font) ascent descent) 2))
         ;; else

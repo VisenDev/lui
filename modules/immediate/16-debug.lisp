@@ -563,11 +563,11 @@
          (title-padding (* 2 (element-padding title)))
          (close-padding (* 2 (element-padding close))))
     (multiple-value-bind (close-width close-height)
-        (funcall (element-measure close) nil)
+        (funcall (element-measure close) (element-content close) nil)
       (max (+ close-height close-padding)
            (+ title-padding
               (nth-value 1
-                         (funcall (element-measure title)
+                         (funcall (element-measure title) (element-content title)
                                   (max 0 (- width close-width close-padding
                                             (element-gap header)
                                             title-padding)))))))))

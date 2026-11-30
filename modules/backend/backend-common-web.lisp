@@ -53,31 +53,10 @@
    (max 0 (- (box-height box) (* 2 inset))) (max 0 (- radius inset))))
 
 (fn (web-canvas-surface t) (g box radius color alpha &optional stroke)
-  "Paint a filled or stroked rounded Canvas surface."
-  (setf (ecl-oget g "globalAlpha") alpha)
-  (if stroke
-      (setf (ecl-oget g "lineWidth") stroke
-            (ecl-oget g "strokeStyle") (ecl-jsstring color))
-
-      ;; else
-      (setf (ecl-oget g "fillStyle") (ecl-jsstring color)))
-  (cond ((zerop radius)
-         (if stroke
-             ((ecl-oget g "strokeRect")
-              (+ (box-x box) (/ stroke 2))
-              (+ (box-y box) (/ stroke 2))
-              (max 0 (- (box-width box) stroke))
-              (max 0 (- (box-height box) stroke)))
-
-             ;; else
-             ((ecl-oget g "fillRect") (box-x box) (box-y box)
-              (box-width box) (box-height box))))
-        (t
-         (web-rounded-path g box radius (if stroke (/ stroke 2) 0))
-         (if stroke
-             ((ecl-oget g "stroke"))
-             ;; else
-             ((ecl-oget g "fill"))))))
+  "Paint one complete Canvas surface in a single browser transfer."
+  (ecl-call-global "LuiECL:canvasSurface" g
+                   (box-x box) (box-y box) (box-width box) (box-height box)
+                   radius color alpha stroke))
 
 (fn (web-canvas-polygons t) (g paths color alpha)
   "Fill closed Canvas contours with a shared color and alpha."
@@ -95,12 +74,8 @@
   ((ecl-oget g "fill")))
 
 (fn (web-canvas-text t) (g font text x y color)
-  "Paint text with the resolved browser font and font-baseline."
-  (setf (ecl-oget g "globalAlpha") 1
-        (ecl-oget g "font")
-        (ecl-jsstring (font-css font))
-        (ecl-oget g "fillStyle") (ecl-jsstring color))
-  ((ecl-oget g "fillText") (ecl-jsstring text) x y))
+  "Paint text with the resolved browser font and baseline in one transfer."
+  (ecl-call-global "LuiECL:canvasText" g (font-css font) text x y color))
 
 (fn (web-canvas-stipple t) (g tile ink patterns box border color)
   "Reuse a colored checkerboard pattern to fill a rectangle or border."
@@ -155,7 +130,67 @@
         ((ecl-oget g "drawImage") sample 0 0 sw sh x y w h)
         ((ecl-oget g "restore"))))))
 
-(defstruct (web-canvas-renderer (:include renderer) (:constructor web-make-canvas-renderer) (:copier web-copy-canvas-renderer)) canvas graphics tile ink sample blur)
+(defstruct web-paint-group
+  "One deterministic painter's commands and incoming/outgoing clip state."
+  (key nil :type list)
+  (input-clip nil :type (or null box))
+  (clip nil :type (or null box))
+  commands)
+
+(defvar *web-paint-groups* nil)
+(defvar *web-previous-groups* #())
+
+(defstruct (web-canvas-renderer (:include renderer)
+             (:constructor web-make-canvas-renderer)
+             (:copier web-copy-canvas-renderer))
+  canvas graphics tile ink sample blur
+  (clip nil :type (or null box))
+  (groups #() :type (vector web-paint-group)))
+
+(defmethod renderer-call-with-frame ((renderer web-canvas-renderer) draw)
+  (let ((*web-paint-groups*
+          (make-array 0 :element-type 'web-paint-group
+                        :adjustable t :fill-pointer 0))
+        (*web-previous-groups* (web-canvas-renderer-groups renderer)))
+    (setf (web-canvas-renderer-groups renderer) #()
+          (web-canvas-renderer-clip renderer) nil)
+    (funcall draw)
+    (setf (web-canvas-renderer-groups renderer) *web-paint-groups*))
+  (values))
+
+(defmethod renderer-call-with-cache ((renderer web-canvas-renderer) key draw)
+  (unless *web-paint-groups*
+    (funcall draw)
+    (return-from renderer-call-with-cache (values)))
+  (let* ((key (funcall key))
+         (index (length *web-paint-groups*))
+         (old (when (< index (length *web-previous-groups*))
+                (aref *web-previous-groups* index)))
+         (clip (web-canvas-renderer-clip renderer))
+         (g (web-canvas-renderer-graphics renderer)))
+    (cond
+      ((and old (not (eq (web-paint-group-commands old) #j:null))
+            (equal key (web-paint-group-key old))
+            (equalp clip (web-paint-group-input-clip old)))
+       (ecl-call-global "LuiECL:canvasReplay" g (web-paint-group-commands old))
+       (setf (web-canvas-renderer-clip renderer) (web-paint-group-clip old))
+       (vector-push-extend old *web-paint-groups*))
+
+      (t
+       (let ((commands nil))
+         (ecl-call-global "LuiECL:canvasBegin" g)
+         (unwind-protect
+              (let ((*web-paint-groups* nil)) (funcall draw))
+           (setf commands (ecl-call-global "LuiECL:canvasEnd" g)))
+         (vector-push-extend
+          (make-web-paint-group
+           :key (mapcar (lambda (item)
+                          (if (stringp item) (copy-seq item) item)) key)
+           :input-clip clip :clip (web-canvas-renderer-clip renderer)
+           :commands commands)
+          *web-paint-groups*)))))
+  (values))
+
 (defmethod renderer-surface ((renderer web-canvas-renderer) box radius color alpha &optional stroke)
   (web-canvas-surface (web-canvas-renderer-graphics renderer) box radius color alpha stroke))
 (defmethod renderer-polygons ((renderer web-canvas-renderer) paths color alpha)
@@ -163,9 +198,11 @@
 (defmethod renderer-text ((renderer web-canvas-renderer) font text x y color)
   (web-canvas-text (web-canvas-renderer-graphics renderer) font text x y color))
 (defmethod renderer-clip ((renderer web-canvas-renderer) box)
-  (let ((g (web-canvas-renderer-graphics renderer)))
-    ((ecl-oget g "restore")) ((ecl-oget g "save"))
-    (web-rounded-path g box 0) ((ecl-oget g "clip"))))
+  (unless (equalp box (web-canvas-renderer-clip renderer))
+    (ecl-call-global "LuiECL:canvasClip" (web-canvas-renderer-graphics renderer)
+                     (box-x box) (box-y box) (box-width box) (box-height box))
+    (setf (web-canvas-renderer-clip renderer) (box-copy box)))
+  (values))
 (defmethod renderer-stipple ((renderer web-canvas-renderer) box border color)
   (web-canvas-stipple (web-canvas-renderer-graphics renderer) (web-canvas-renderer-tile renderer)
     (web-canvas-renderer-ink renderer) (renderer-patterns renderer) box border color)
@@ -177,10 +214,11 @@
 
 (fn (web-canvas-renderer renderer) (canvas g)
   "Create a renderer with reusable stipple and backdrop scratch surfaces."
-  (let* ((tile (#j:document:createElement #j"canvas"))
-         (sample (#j:document:createElement #j"canvas")))
+  (let ((tile (#j:document:createElement #j"canvas"))
+        (sample (#j:document:createElement #j"canvas")))
     (setf (ecl-oget tile "width") 2 (ecl-oget tile "height") 2)
-    (web-make-canvas-renderer :font (font-open) :canvas canvas :graphics g
+    (web-make-canvas-renderer :font (font-open) :canvas canvas
+      :graphics (ecl-call-global "LuiECL:canvasRecorder" g)
       :tile tile :ink ((ecl-oget tile "getContext") #j"2d")
       :sample sample :blur ((ecl-oget sample "getContext") #j"2d"))))
 
@@ -425,7 +463,7 @@
                              :ffi-owner
                              *ecl-owner*
                              :host host :stage stage :overlay labels
-                             :canvas canvas :graphics g :renderer renderer
+                             :canvas canvas :graphics (ecl-call-global "LuiECL:canvasRecorder" g) :renderer renderer
                              :context context :callback callback :scrollport
                              port))
                        (resize (lambda (&rest ignored)

@@ -1,0 +1,99 @@
+Supersonic simplification and ECL browser evidence — 2026-11-30
+
+Baseline: 66c00f5 (original supersonic plus the PDF/X11 master integration).
+Candidate: the commit containing this report. Raw measurements and standalone
+HTML SHA-256 hashes are in tests/supersonic-ecl.json. No dependencies added.
+Host: AMD Ryzen 7 7800X3D, Radeon RX 7800 XT, Linux, SBCL 2.6.9.
+Browser: Chromium 156.0.8078.47; pinned ECL 855f93431 / Emscripten 4.0.12.
+
+WEB RESULT
+Three fixed before/after pairs, alternating order, without concurrent builds
+or tests: 3.1895x, 3.1285x, 3.1492x. Ratio of all summed mean times: 3.156x.
+Mean active redraw work: 16.6542 ms -> 5.2774 ms (68.3% less work).
+Each run used Qt Controls, Editing, Layout, Scroll and Styles; 390x844 CSS
+pixels, DPR 2, 4x Chromium CPU throttling, 100 warmup and 300 measured frames
+per page. Every page and run has equal weight. Do not average page FPS ratios.
+
+Per-page median of the three mean-time measurements:
+                Before ms    After ms    Speedup
+Controls           15.969       4.976      3.209x
+Editing            13.433       4.474      3.002x
+Layout             17.190       5.709      3.011x
+Scroll             23.523       7.063      3.331x
+Styles             12.788       4.107      3.114x
+
+Final presented cadence was approximately 60 FPS. These are active CPU and
+browser-layout measurements, not 3x delivered FPS or a 120-FPS phone claim.
+GPU rasterization, scrolling/input latency and actual phone/browser performance
+are not established by this test. The Scroll page is redrawn without scrolling.
+Wasm linear memory: 23,199,744 -> 23,134,208 bytes; this is not live heap size
+or total browser memory. Explicit garbage collection remains supported.
+
+Reproduce, one workload at a time, with matching standalone HTML builds:
+  BENCH_WIDTH=390 BENCH_HEIGHT=844 BENCH_DEVICE_SCALE=2 BENCH_CPU_RATE=4 \
+    BENCH_FRAMES=300 WARMUP=100 BENCH_OUTPUT=result.json \
+    ECL_PAGE=build/web-ecl/index.html python3 tests/benchmark-web.py
+The baseline needs its original unoptimized runtime; do not link the baseline
+against the newly optimized libraries. The final build uses the default
+build/deps/ecl-wasm prefix after rerunning make web-ecl-toolchain. Application
+Lisp retains safety 2. The final collector has an 8 MiB minimum allocation
+interval. Both application and runtime C use -O3; pointer spilling is retained.
+
+NATIVE REGRESSION CHECK
+Three alternating original/candidate runs across all 65 gallery cases:
+  make benchmark-wayland-uncapped BENCH_FRAMES=6500 WARMUP=1300
+720x520 logical, 1080x780 framebuffer, same host/compositor/driver.
+Median active time: 0.367572 -> 0.350540 ms (4.63% lower).
+Median allocated bytes/frame: 309,422.9 -> 273,849.0 (11.50% lower).
+These active timings include glFinish; build/layout and GPU timings overlap.
+ASDF source registries explicitly selected each checkout. A preliminary run
+that accidentally selected the default checkout was discarded, not counted.
+
+The short per-case buckets suggested three Motif outliers. Two longer paired
+runs per case, each 2600 warmup / 13000 measured frames, resolved them:
+                         Before ms    After ms
+Motif / 7GUIs / Circles    0.136152     0.125144
+Motif / Styles            0.137193     0.133036
+Motif / 7GUIs / Cells     0.313366     0.289655
+No regression was reproduced in these focused comparisons. Native allocation
+counters are process-wide; foreign/GPU allocations are excluded.
+
+DESIGN AND COST
+- Reuse the existing damage-union helper and round only at framebuffer scissor
+  application. Remove duplicate arithmetic without changing rendering quality.
+- Leaves share an empty child vector until their first append. Layout borrows
+  all-flow child vectors and compacts one private distribution buffer instead
+  of allocating group/peer vectors repeatedly. A 3000-case differential check
+  matched the original growth/shrink algorithm; bounded cases remain in tests.
+- Measurement uses (content, available-width) directly, removing per-widget
+  closures. All in-tree low-level element-measure callers were migrated.
+  Context measurement still receives (widget, available-content-width).
+- Cache keys are lazy for renderers without caching. Avoid duplicate palette
+  and key-list copies while preserving dynamic providers and captured values.
+- Use shallow hash discriminators for ECL widget IDs while retaining all EQUAL
+  identity parts; cache numeric text metrics; group Canvas primitives into one
+  bridge call; reuse unchanged clips and deterministic painter commands.
+- Keep checked structure-reader compiler expansions scoped to LUI packages
+  for the pinned ECL revision. Wrong-receiver tests cover protocol and main
+  packages. Do not replace standard DEFSTRUCT or remove safety checks.
+- Web command replay earns its maintenance cost: a matched pre-final ablation
+  measured 5.292 ms with replay versus 7.864 ms without it. Disabling replay
+  reduced the improvement to 2.17x. An extra immediate reference-release path
+  had no clear benefit and was removed; the existing release queue remains.
+- Library modules: 17,959 -> 18,030 physical lines (+71). The already-exceeded
+  10,200-line guideline remains exceeded. The browser gain is a measured size
+  tradeoff, not a claim that total source size decreased. Tests/build glue and
+  generated documentation are outside these module totals.
+
+VALIDATION
+PASS: core/native tests; portable ECL source runner; full GL pixel parity,
+including fractional DPI and buffer-age cases; PDF Unicode extraction,
+clipping and masking; ECL gallery/input/Unicode/GC/unmount tests (4); startup
+and offline entry points (3); independent raw browser backend; documentation
+extraction/examples and all six offline/mobile documentation browser tests.
+The browser fixtures also check Canvas primitive/replay pixels at 1, 1.5 and
+2x scale, backdrop replay exclusion, checked readers and nonlocal cleanup.
+make docs-pages regenerated docs/index.html using the default optimized runtime.
+make lint reports 5 existing warnings and 4 existing informational findings
+(PDF, X11 and font discovery); no rules were disabled. One existing needless
+LET* warning in the touched browser renderer was removed.

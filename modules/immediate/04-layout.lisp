@@ -93,8 +93,7 @@ Use UNITS in dimensional options; RESOLVE-UNITS converts for arithmetic."
 Offsets use surface coordinates for :FIXED and parent coordinates otherwise."
   (id nil :type object-id)
   content
-  (children (make-array 0 :element-type 'element :adjustable t :fill-pointer
-                        0) :type (vector element))
+  (children #() :type (vector element))
   (box (box-make) :type box)
   (width (fit) :type sizing)
   (height (fit) :type sizing)
@@ -108,7 +107,8 @@ Offsets use surface coordinates for :FIXED and parent coordinates otherwise."
   (padding 0 :type real)
   (align :start :type (member :start :center :end))
   (cross-align :start :type (member :start :center :end))
-  ;; Callback returns intrinsic width and height; width is NIL before sizing.
+  ;; Callback receives CONTENT and available width (NIL before width sizing).
+  ;; It returns intrinsic width and height.
   (measure nil :type (or null function))
   (focus-color "#0078d4" :type string)
   (accessible-name nil :type (or null string))
@@ -146,7 +146,13 @@ Offsets use surface coordinates for :FIXED and parent coordinates otherwise."
 
 (fn (append-child element) ((parent element) (child element))
   "Append CHILD to PARENT in declaration order and return CHILD."
-  (vector-push-extend child (element-children parent))
+  (let ((children (element-children parent)))
+    ;; Leaves need no mutable child buffer. Allocate one on the first append.
+    (unless (array-has-fill-pointer-p children)
+      (setf (element-children parent)
+            (make-array (length children) :element-type 'element
+                        :initial-contents children :adjustable t :fill-pointer t)))
+    (vector-push-extend child (element-children parent)))
   child)
 
 (defmacro do-children ((child node &optional result) &body body)
@@ -155,7 +161,9 @@ Offsets use surface coordinates for :FIXED and parent coordinates otherwise."
         (index (gensym "INDEX")))
     `(let ((,children (element-children ,node)))
        (dotimes (,index (length ,children) ,result)
-         (let ((,child (aref ,children ,index))) ,@body)))))
+         (let ((,child (aref ,children ,index)))
+           (declare (type element ,child))
+           ,@body)))))
 
 (fn (walk-elements (values)) ((root element) (function function))
   "Call FUNCTION on ROOT and every descendant in declaration order."
@@ -197,8 +205,11 @@ This changes the solved dimension, not the sizing policy."
   (eq (element-position node) :automatic))
 
 (fn (flow-children (vector element)) ((node element))
-  "Return NODE's automatic children in declaration order."
-  (remove-if-not #'flow-element-p (element-children node)))
+  "Return automatic children in declaration order; do not mutate this vector."
+  (let ((children (element-children node)))
+    (if (every #'flow-element-p children) children
+        ;; else
+        (remove-if-not #'flow-element-p children))))
 
 (fn (content-size real) ((node element) (axis symbol))
   "Return solved space inside NODE's padding and horizontal scrollbar gutter."
@@ -259,7 +270,7 @@ Measure single-column cells first, then spread spanning cells' deficits equally.
 (fn (measure-leaf-size real) ((node element) (axis symbol))
   "Measure a leaf on AXIS, validating both dimensions returned by its callback."
   (multiple-value-bind (width height)
-      (funcall (element-measure node)
+      (funcall (element-measure node) (element-content node)
                (when (eq axis :y)
                  (max 0 (- (element-size-on-axis node :x)
                            (* 2 (element-padding node))))))
@@ -332,54 +343,50 @@ already resolved content width."
      (amount real) (growing boolean))
   "Add positive AMOUNT to the smallest children or remove a negative AMOUNT
 from the largest, respecting each child's size bounds. GROWING selects which
-case applies. Update solved dimensions on AXIS in place."
+case applies. Update solved dimensions on AXIS in place. CHILDREN is a private
+working vector and may be compacted."
 
   ;; Level the smallest growable or largest shrinkable children together.
   (loop :while (and (plusp (length children)) (> (abs amount) 0.0001f0))
-        :do (let* ((level (reduce (if growing #'min #'max) children
-                                  :key (lambda (child)
-                                         (element-size-on-axis child axis))))
-                   (group (remove-if-not
-                           (lambda (child)
-                             (= (element-size-on-axis child axis) level))
-                           children))
-                   (others (remove-if
-                            (lambda (child)
-                              (= (element-size-on-axis child axis) level))
-                            children))
-                   (step (/ (abs amount) (length group))))
+        :do (let ((level (element-size-on-axis (aref children 0) axis))
+                  (count 0)
+                  (step (abs amount)))
+              (loop :for child :across children
+                    :for size := (element-size-on-axis child axis)
+                    :do (setf level (if growing (min level size)
+                                       ;; else
+                                       (max level size))))
 
-              ;; Stop this step at the next size level or the first size bound.
-              (loop :for child :across others :do
-                    (setf step
-                          (min step
-                               (abs (- (element-size-on-axis child axis)
-                                       level)))))
-              (loop :for child :across group :do
-                    (let* ((rule (element-sizing-on-axis child axis))
-                           (limit (if growing
-                                      (sizing-maximum rule)
-                                      ;; else
-                                      (sizing-minimum rule))))
-                      (when limit
-                        (setf step (min step (abs (- limit level)))))))
+              ;; Count the active level and find its next size or bound.
+              ;; No temporary vectors are needed for the group or its peers.
+              (loop :for child :across children
+                    :for size := (element-size-on-axis child axis)
+                    :do (if (= size level)
+                            (let* ((rule (element-sizing-on-axis child axis))
+                                   (limit (if growing (sizing-maximum rule)
+                                              ;; else
+                                              (sizing-minimum rule))))
+                              (incf count)
+                              (when limit
+                                (setf step (min step (abs (- limit level))))))
+                            ;; else
+                            (setf step (min step (abs (- size level))))))
+              (setf step (min step (/ (abs amount) count)))
 
-              ;; Apply the shared step and subtract the space it consumed.
-              (loop :for child :across group :do
-                    (setf (element-size-on-axis child axis)
-                          (+ level (if growing step (- step)))))
-              (incf amount (* (if growing -1 1) step (length group)))
-
-              ;; Bounded children leave the next round; redistribute among the rest.
+              ;; Apply the shared step; bounded children leave the next round.
+              (loop :for child :across children
+                    :when (= (element-size-on-axis child axis) level)
+                      :do (setf (element-size-on-axis child axis)
+                                (+ level (if growing step (- step)))))
+              (incf amount (* (if growing -1 1) step count))
               (setf children
-                    (remove-if
+                    (delete-if
                      (lambda (child)
                        (let ((rule (element-sizing-on-axis child axis)))
                          (if growing
                              (and (sizing-maximum rule)
                                   (>= (element-size-on-axis child axis)
                                       (sizing-maximum rule)))
-
                              ;; else
                              (<= (element-size-on-axis child axis)
                                  (sizing-minimum rule)))))
@@ -471,12 +478,12 @@ case applies. Update solved dimensions on AXIS in place."
                     :sum (element-size-on-axis child axis)))
          (remaining (- available used))
          (growing (plusp remaining))
-         (eligible
-           (remove-if-not
-            (lambda (child)
-              (let ((kind (sizing-kind (element-sizing-on-axis child axis))))
-                (or (eq kind :grow) (and (not growing) (eq kind :fit)))))
-            children)))
+         (eligible (make-array (length children) :element-type 'element
+                                                :fill-pointer 0)))
+    (loop :for child :across children
+          :for kind := (sizing-kind (element-sizing-on-axis child axis))
+          :when (or (eq kind :grow) (and (not growing) (eq kind :fit)))
+            :do (vector-push child eligible))
     (distribute-space eligible axis remaining growing))
   (values))
 

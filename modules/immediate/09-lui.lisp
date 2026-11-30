@@ -201,7 +201,7 @@ Use a distinct :ID or WITH-KEY scope for each repeated instance."
          (if custom (funcall custom ,@args options)
              ;; else
              (let ((style %*toolkit*))
-               (multiple-value-bind (defaults palette) (toolkit-defaults
+               (multiple-value-bind (defaults palette) (%control-defaults
                                                         %*toolkit* ,kind)
                  (declare (ignorable palette))
                    ,@body)))))

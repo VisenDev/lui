@@ -400,7 +400,8 @@
                      (assert (>= (box-width clip) (box-width box)))
                      (assert
                       (<= (nth-value 1
-                            (funcall (element-measure node) (box-width box)))
+                            (funcall (element-measure node) (element-content node)
+                                     (box-width box)))
                           (box-height box))))))
           (frame) (frame)
           (frame (event-make :kind :activate

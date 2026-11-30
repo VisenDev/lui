@@ -102,21 +102,18 @@
                 (funcall paint renderer node))
       (setf (renderer-font renderer) font))))
 
+(fn (frame-first-widget (or null widget)) ((node element))
+  "Find the first widget in declaration order without a nonlocal exit."
+  (let ((content (element-content node)))
+    (or (when (widget-p content) content)
+        (loop :for child :across (element-children node)
+              :thereis (frame-first-widget child)))))
+
 (fn (frame-background string) ((context context))
-  "Use the first declared widget's captured window color for the surface.
-Fall back to its background role, or the current toolkit for an empty frame."
-  (let ((palette nil))
-    (block found
-      (when (context-root context)
-        (walk-elements
-         (context-root context)
-         (lambda (node)
-           (let ((widget (element-content node)))
-             (when (widget-p widget)
-               (setf palette (widget-palette widget))
-               (return-from found)))))))
-    (unless palette
-      (setf palette (toolkit-palette)))
+  "Use the first widget's captured palette, or the toolkit for an empty frame."
+  (let* ((root (context-root context))
+         (widget (when root (frame-first-widget root)))
+         (palette (if widget (widget-palette widget) (toolkit-palette))))
     (or (palette-color palette :window-background)
         (palette-color palette :background)
         "#ffffff")))
@@ -1272,8 +1269,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
   (let ((w (element-content node))
         (box (element-box node))
         (clip (element-clip node)))
-    (append
-     (list paint (renderer-font renderer) (font-size (renderer-font renderer))
+    (list* paint (renderer-font renderer) (font-size (renderer-font renderer))
            (widget-kind w) (widget-style w) (widget-text w) (widget-value w)
            (widget-icon w) (widget-center-text-p w) (widget-disabled-p w)
            (widget-foreground w) (widget-background w) (widget-accent w)
@@ -1285,8 +1281,8 @@ Fall back to its background role, or the current toolkit for an empty frame."
            (equal (element-id node) (context-hover *context*))
            (equal (element-id node) (context-active *context*))
            (equal (element-id node) (context-focus *context*))
-           (context-focus-visible-p *context*) (element-focus-color node))
-     (widget-palette w))))
+           (context-focus-visible-p *context*) (element-focus-color node)
+           (widget-palette w))))
 
 (fn (paint-cached-widget t)
     ((renderer renderer) (node element) (paint function) (geometry function))
@@ -1298,7 +1294,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
                        :highlight :list-item))
              (eq (toolkit-geometry (widget-style widget)) geometry))
         (renderer-call-with-cache
-         renderer (cached-paint-key renderer node paint)
+         renderer (lambda () (cached-paint-key renderer node paint))
          (lambda () (funcall paint renderer node)))
         ;; else
         (funcall paint renderer node))))

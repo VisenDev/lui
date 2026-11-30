@@ -260,12 +260,11 @@ Most applications should use the public LUI controls."
                                             '(:label :gauge :spinner :hr :vr))))
            :pointer-focus-p (eq kind :text-field)
            :measure (if (member kind '(:hr :vr :spinner))
-                        (lambda (available)
-                          (declare (ignore available)) (values 0 0))
+                        (lambda (content available)
+                          (declare (ignore content available)) (values 0 0))
 
                         ;; else
-                        (lambda (available)
-                          (funcall measure widget available)))))
+                        measure)))
 
     ;; Only actionable, enabled controls report activation to the caller.
     (and (not disabled-p)

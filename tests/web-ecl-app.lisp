@@ -8,6 +8,45 @@
 (defvar *app* nil)
 (defvar *count* 0)
 
+(let ((cleaned nil))
+  (assert (eq :escaped
+              (catch 'exit
+                (unwind-protect
+                     (funcall (lambda () (throw 'exit :escaped)))
+                  (setf cleaned t)))))
+  (assert cleaned))
+
+(defun checked-box-x (object)
+  "Exercise checked compiler-expanded structure access in the wasm bundle."
+  (lui.protocols:box-x object))
+
+(assert (= 7 (checked-box-x (lui.protocols:box-make :x 7))))
+(assert (handler-case (progn (checked-box-x "wrong structure") nil)
+          (type-error () t)))
+
+(defun checked-element-content (object)
+  "Exercise checked readers in the application package as well as protocols."
+  (lui:element-content object))
+
+(assert (eq :checked (checked-element-content
+                      (lui:make-element :content :checked))))
+(assert (handler-case (progn (checked-element-content "wrong structure") nil)
+          (type-error () t)))
+
+(defun check-bridge-batches ()
+  "Transport multiple chunks, long Unicode strings, and rooted Lisp values."
+  (let* ((text (concatenate 'string (make-string 2048 :initial-element #\é)
+                           (string (code-char 0)) "漢字 😀"))
+         (opaque (list :batched-object))
+         (arguments (loop for i below 40 collect
+                      (case (mod i 4)
+                        (0 text) (1 i) (2 opaque) (3 :false))))
+         (array (apply #'lui.backend:ecl-call-global "Array" arguments)))
+    (ext:gc t)
+    (assert (= 40 (lui.backend:ecl-oget array "length")))
+    (loop for expected in arguments for index from 0 do
+      (assert (equal expected (lui.backend:ecl-oget array index))))))
+
 (defun check-bridge ()
   (let* ((lui.backend:*ecl-owner* (list :bridge-check))
          (object (lui.backend:ecl-new (lui.backend:ecl-global
@@ -17,6 +56,11 @@
          (opaque (list :lisp-object)))
     (unwind-protect
          (progn
+           (check-bridge-batches)
+           (dotimes (i 40)
+             (declare (ignorable i))
+             (assert (= 1 (length (multiple-value-list
+                                  (lui.backend:ecl-global "window"))))))
            (assert (eq (lui.backend:ecl-global "window")
                        (lui.backend:ecl-global "window")))
            (assert (eq :undefined (lui.backend:ecl-oget object "missing")))
@@ -37,6 +81,14 @@
            (lui.backend:ecl-invoke (lui.backend:ecl-oget object "callback") "nested")
            (assert (equal "nested"
                           (lui.backend:ecl-oget object "nested" "value")))
+           (assert (equal "123" (lui.backend:ecl-call-global "String" 123)))
+           (assert (equal "SPAN"
+                          (lui.backend:ecl-oget
+                           (lui.backend:ecl-call-global "document:createElement"
+                                                        "span") "tagName")))
+           (assert (handler-case
+                       (progn (lui.backend:ecl-call-global "missingFunction") nil)
+                     (error () t)))
            (assert (handler-case
                        (progn (lui.backend:ecl-invoke 123) nil)
                      (error () t))))

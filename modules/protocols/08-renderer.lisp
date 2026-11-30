@@ -19,7 +19,8 @@
 
 (defgeneric renderer-call-with-cache (renderer key draw)
   (:documentation "Draw deterministic output for KEY, optionally reusing commands.
-KEY is a flat list of immutable values or strings, compared with EQUAL.
+KEY is a zero-argument function returning a flat list of immutable values or
+strings, compared with EQUAL. Uncached renderers never evaluate KEY.
 Include every drawing input; DRAW may only issue operations on RENDERER.
 Implementations may skip DRAW when its key and incoming clip match. No values
 are returned; renderers without caching call DRAW every time."))

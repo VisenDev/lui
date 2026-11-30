@@ -129,11 +129,26 @@ the current input event, or next frame when posted outside input routing."
   (when (and (boundp '*parent*) (boundp '*context*))
     (gethash *parent* (context-container-scopes *context*))))
 
+(fn (make-scoped-widget-id list) ((site symbol) (key object-id))
+  "Keep a shallow hash discriminator while retaining all EQUAL identity parts."
+  (let* ((parent (parent-identity-scope))
+         (owner (car parent))
+         (parent-hash (if (and (consp owner)
+                              (eq (car owner) :lui-widget-id)
+                              (integerp (second owner)))
+                          (second owner)
+                          ;; else
+                          (sxhash parent)))
+         (hash (logxor (sxhash key) (ash (sxhash site) -1)
+                       (sxhash *key-scope*) (ash parent-hash -2))))
+    ;; ECL hashes only the first two cons cells. Keep the distinguishing value
+    ;; there; the original site remains present so hash collisions are harmless.
+    (list :lui-widget-id hash *key-scope* key parent site)))
+
 (fn (call-site-id list) ((site symbol) (options list))
   "Combine identity components, rejecting repeated declarations before state changes."
   (let* ((key (getf options :id site))
-         (id (list :lui-widget-id site *key-scope* key
-                   (parent-identity-scope))))
+         (id (make-scoped-widget-id site key)))
     (when (gethash id (context-ids *context*))
       (error 'configuration-error
              :operation :declare-widget :setting :id :value key
@@ -155,8 +170,7 @@ the current input event, or next frame when posted outside input routing."
            :id
            (cond ((null key) (call-site-id site options))
                  ((resolved-widget-id-p key) key)
-                 (t (list :lui-widget-id :container *key-scope* key
-                          (parent-identity-scope))))
+                 (t (make-scoped-widget-id :container key)))
            (resolve-layout-options options))))
 
 (fn (widget-key object-id) ((id object-id))

@@ -287,6 +287,100 @@
        (configuration-error () t))))
   (values))
 
+(defun test-space-distribution-bounds ()
+  "Level mixed sizes through bounds without changing declaration order."
+  (let* ((root (make-element :direction :row))
+         (a (append-child root (make-element :width (grow 0 10))))
+         (b (append-child root (make-element :width (grow 5 20))))
+         (c (append-child root (make-element :width (grow 10)))))
+    (solve root 36 10)
+    (assert (equal '(10 13 13)
+                   (map 'list (lambda (node) (box-width (element-box node)))
+                        (element-children root))))
+    (solve root 100 10)
+    (assert (equal '(10 20 70)
+                   (map 'list (lambda (node) (box-width (element-box node)))
+                        (element-children root))))
+    (assert (equalp (vector a b c) (element-children root))))
+  (let ((root (make-element :direction :row)))
+    (loop for width in '(30 20 10) for minimum in '(0 12 8) do
+      (append-child root
+        (make-element :width (fit minimum) :content width
+          :measure (lambda (content available)
+                     (declare (ignore available)) (values content 1)))))
+    (solve root 30 10)
+    (assert (equal '(9 12 9)
+                   (map 'list (lambda (node) (box-width (element-box node)))
+                        (element-children root))))
+    (solve root 10 10)
+    (assert (equal '(0 12 8)
+                   (map 'list (lambda (node) (box-width (element-box node)))
+                        (element-children root))))))
+
+(defun test-lazy-child-storage ()
+  "Appending children isolates empty leaves and preserves a supplied vector."
+  (let* ((first (make-element))
+         (second (make-element))
+         (parent (make-element :children (vector first))))
+    (assert (eq second (append-child parent second)))
+    (assert (equalp (vector first second) (element-children parent)))
+    (append-child first (make-element))
+    (assert (= 1 (length (element-children first))))
+    (assert (zerop (length (element-children second))))))
+
+(defun test-uncached-renderer-key ()
+  "Uncached drawing evaluates the body once without constructing a cache key."
+  (let ((draws 0))
+    (renderer-call-with-cache
+     (renderer-make) (lambda () (error "Uncached renderer evaluated key"))
+     (lambda () (incf draws)))
+    (assert (= draws 1))))
+
+(defun test-repeated-identity-hashes ()
+  "Repeated keys retain identity across order changes without ECL hash pileups."
+  (let ((context (make-test-context))
+        (ids nil)
+        (hashes (make-hash-table)))
+    (labels ((draw (keys)
+               (setf ids nil)
+               (dolist (key keys)
+                 (push (cons key (nth-value 2 (button "Repeated" :id key)))
+                       ids))))
+      (let ((keys (loop :for i :below 128 :collect i)))
+        (with-frame (context 80 30) (draw keys))
+        (let ((saved ids))
+          (with-frame (context 80 30) (draw (reverse keys)))
+          (dolist (entry saved)
+            (assert (equal (cdr entry) (cdr (assoc (car entry) ids)))))))
+      (dolist (entry ids) (setf (gethash (sxhash (cdr entry)) hashes) t))
+      ;; This is an ECL-specific performance regression, not a CL hash promise.
+      #+ecl (assert (> (hash-table-count hashes) 64)))))
+
+(defun test-defaults-cache-isolation ()
+  "Dynamic providers stay live and returned defaults cannot mutate shared state."
+  (let ((context (make-test-context))
+        (defaults (list :palette (list :foreground "#112233")))
+        (calls 0))
+    (register-toolkit :test-defaults-cache :parent :qt
+      :defaults (lambda () (incf calls) defaults))
+    (with-frame (context 80 30)
+      (with-toolkit (:test-defaults-cache)
+        (label "Before")
+        (setf (getf (getf defaults :palette) :foreground) "#445566")
+        (label "After")
+        (multiple-value-bind (options palette) (toolkit-defaults)
+          (setf (getf options :foreground) "#badbad"
+                (getf palette :border) "#badbad"))
+        (multiple-value-bind (options palette) (toolkit-defaults)
+          (assert (equal "#445566" (getf options :foreground)))
+          (assert (not (equal "#badbad" (getf palette :border)))))))
+    (assert (>= calls 4))
+    (let ((children (element-children (context-root context))))
+      (assert (equal "#112233" (widget-foreground
+                                (element-content (aref children 0)))))
+      (assert (equal "#445566" (widget-foreground
+                                (element-content (aref children 1))))))))
+
 (defun test-default-scroll-panel-id ()
   "Keep a scrolling panel's state when a sibling appears before it."
   (let ((context (make-test-context)))
@@ -310,6 +404,11 @@
 (defun run-tests ()
   (test-default-scroll-panel-id)
   (test-container-identities)
+  (test-space-distribution-bounds)
+  (test-lazy-child-storage)
+  (test-uncached-renderer-key)
+  (test-repeated-identity-hashes)
+  (test-defaults-cache-isolation)
   (test-conditions)
   (test-side-effect-values)
   (test-absolute-placement)
@@ -402,9 +501,10 @@
       (let* ((root (make-element :direction :row))
              (a (append-child
                  root
-                 (make-element :width (fit 8)
-                               :measure (lambda (width)
+                 (make-element :width (fit 8) :content :measured
+                               :measure (lambda (content width)
                                           (declare (ignore width))
+                                          (assert (eq content :measured))
                                           (values 30 1)))))
              (b (append-child root (make-element :width (fixed 10)))))
         (solve root 20 10)

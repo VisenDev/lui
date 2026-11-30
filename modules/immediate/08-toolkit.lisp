@@ -130,8 +130,16 @@ inherit only from an explicit PARENT."
 For :PANEL, prepend :panel-options (graphical panel layout defaults).
 For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
 :border-p and padding for its optional panel frame."
+  (multiple-value-bind (options palette) (%control-defaults name kind)
+    (let ((snapshot (copy-list palette)))
+      (setf (getf options :palette) snapshot)
+      (values options snapshot))))
+
+(fn (%control-defaults (values list list))
+    (&optional ((name symbol) %*toolkit*) ((kind symbol) nil))
+  "Resolve control defaults; DECLARE-WIDGET captures the palette on declaration."
   (let* ((defaults (defaults-of (%find-toolkit name)))
-         (palette (copy-list (%resolve-palette defaults))))
+         (palette (%resolve-palette defaults)))
     (values
      (append
       (case kind

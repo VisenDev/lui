@@ -17,6 +17,7 @@
    #:cocoa-with-cocoa-float-mode #:cocoa-with-rect #:code #:convert-selection
    #:cursor-image #:decoration-configure #:display #:draw-view #:ecl-clbool
    #:ecl-clstring #:ecl-global #:ecl-invoke #:ecl-jsstring #:ecl-new
+   #:ecl-call-global
    #:ecl-oget #:ecl-release-owner #:flipped #:flush-graphics
    #:fractional-preferred-scale #:free-cursor #:gl-allocate-backdrop
    #:gl-backdrop-area #:gl-backdrop-texture #:gl-begin-gpu-frame

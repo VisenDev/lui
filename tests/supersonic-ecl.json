@@ -1,0 +1,737 @@
+{
+  "date": "2026-11-30",
+  "baseline_commit": "66c00f5f7ef4c7dd46a1d353d9dc15ccc027717d",
+  "baseline_runtime": "Original pinned ECL toolchain (-O0)",
+  "final_runtime": "Pinned ECL toolchain rebuilt with EMCC_CFLAGS=-O3 -g0",
+  "host": "AMD Ryzen 7 7800X3D; Radeon RX 7800 XT; Linux; SBCL 2.6.9",
+  "metric": "Mean active redraw milliseconds including browser layout flush; excludes GPU rasterization and input latency",
+  "aggregation": "Equal weight per page and per run; speedup is ratio of summed mean times",
+  "artifacts": {
+    "baseline": "2a325ea8f137d3e434a76d1f82f0e43ed52e205262f51aab13d43852f4be8933",
+    "final": "35a91d3b5b6b559596f89fbe3cc8a69e919e7c6aff659aa08b2e324a074d60f8"
+  },
+  "web_pairs": [
+    {
+      "run": 1,
+      "order": [
+        "baseline",
+        "final"
+      ],
+      "baseline": [
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Controls",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 16.5393333363533,
+          "median_ms": 14.299999952316284,
+          "p95_ms": 36.299999952316284,
+          "active_fps": 47.697289708827284
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Editing",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 14.13100000778834,
+          "median_ms": 12.399999856948853,
+          "p95_ms": 22.100000143051147,
+          "active_fps": 53.097030827793034
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Layout",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 17.18999999920527,
+          "median_ms": 16.0,
+          "p95_ms": 19.5,
+          "active_fps": 45.17639948628843
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Scroll",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 23.582666669686635,
+          "median_ms": 22.0,
+          "p95_ms": 45.700000047683716,
+          "active_fps": 35.033041196240156
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Styles",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 13.03966667175293,
+          "median_ms": 12.200000047683716,
+          "p95_ms": 14.299999952316284,
+          "active_fps": 57.56420622949735
+        }
+      ],
+      "final": [
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Controls",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 4.985333344936371,
+          "median_ms": 4.700000047683716,
+          "p95_ms": 5.8999998569488525,
+          "active_fps": 60.00280949724515
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Editing",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 4.4123333398501074,
+          "median_ms": 4.199999809265137,
+          "p95_ms": 5.199999809265137,
+          "active_fps": 59.99678947060794
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Layout",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 5.709333341916402,
+          "median_ms": 5.400000095367432,
+          "p95_ms": 6.400000095367432,
+          "active_fps": 60.007626386725796
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Scroll",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 7.2743333379427595,
+          "median_ms": 6.700000047683716,
+          "p95_ms": 10.900000095367432,
+          "active_fps": 59.603309080035885
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Styles",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 4.106333347161611,
+          "median_ms": 3.8999998569488525,
+          "p95_ms": 4.6000001430511475,
+          "active_fps": 60.00040134105132
+        }
+      ],
+      "speedup": 3.189509578324887
+    },
+    {
+      "run": 2,
+      "order": [
+        "final",
+        "baseline"
+      ],
+      "baseline": [
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Controls",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 15.753333342075347,
+          "median_ms": 13.799999952316284,
+          "p95_ms": 33.5,
+          "active_fps": 50.645347065011514
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Editing",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 13.433000004291534,
+          "median_ms": 12.100000143051147,
+          "p95_ms": 18.5,
+          "active_fps": 56.43532587255471
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Layout",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 16.991666671435038,
+          "median_ms": 15.899999856948853,
+          "p95_ms": 19.199999809265137,
+          "active_fps": 45.76063666972758
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Scroll",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 23.523333332538606,
+          "median_ms": 22.0,
+          "p95_ms": 44.59999990463257,
+          "active_fps": 35.05686481416344
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Styles",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 12.78766667286555,
+          "median_ms": 12.0,
+          "p95_ms": 14,
+          "active_fps": 57.74318765676731
+        }
+      ],
+      "final": [
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Controls",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 4.944000012079875,
+          "median_ms": 4.699999809265137,
+          "p95_ms": 5.900000095367432,
+          "active_fps": 59.993178034989086
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Editing",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 4.4886666663487755,
+          "median_ms": 4.200000047683716,
+          "p95_ms": 5.6000001430511475,
+          "active_fps": 59.9991973340045
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Layout",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 5.666000008583069,
+          "median_ms": 5.300000071525574,
+          "p95_ms": 6.3999998569488525,
+          "active_fps": 60.00280949437429
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Scroll",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 7.0626666776339215,
+          "median_ms": 6.699999809265137,
+          "p95_ms": 8.400000095367432,
+          "active_fps": 60.00040134105132
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Styles",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 4.20600000222524,
+          "median_ms": 3.9000000953674316,
+          "p95_ms": 4.8999998569488525,
+          "active_fps": 59.999197336875014
+        }
+      ],
+      "speedup": 3.12845439754818
+    },
+    {
+      "run": 3,
+      "order": [
+        "baseline",
+        "final"
+      ],
+      "baseline": [
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Controls",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 15.968666671117147,
+          "median_ms": 14.0,
+          "p95_ms": 33.700000047683716,
+          "active_fps": 50.0
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Editing",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 13.095000006357829,
+          "median_ms": 11.899999856948853,
+          "p95_ms": 16.700000047683716,
+          "active_fps": 56.76855895196506
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Layout",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 17.87266667286555,
+          "median_ms": 16.0,
+          "p95_ms": 38.700000047683716,
+          "active_fps": 44.16739294176905
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Scroll",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 23.155000007947287,
+          "median_ms": 21.700000047683716,
+          "p95_ms": 44.200000047683716,
+          "active_fps": 35.72666116964659
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Styles",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23199744,
+          "mean_ms": 12.750000003973643,
+          "median_ms": 11.899999856948853,
+          "p95_ms": 13.800000190734863,
+          "active_fps": 57.68971039273347
+        }
+      ],
+      "final": [
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Controls",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 4.976000006993612,
+          "median_ms": 4.700000047683716,
+          "p95_ms": 5.799999952316284,
+          "active_fps": 60.006422089699505
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Editing",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 4.474333341916402,
+          "median_ms": 4.299999952316284,
+          "p95_ms": 5.1000001430511475,
+          "active_fps": 60.010035122930255
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Layout",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 5.784333344300588,
+          "median_ms": 5.5,
+          "p95_ms": 6.5,
+          "active_fps": 59.99799337814789
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Scroll",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 6.964000001748403,
+          "median_ms": 6.5,
+          "p95_ms": 7.5,
+          "active_fps": 59.99678947060794
+        },
+        {
+          "backend": "ecl",
+          "toolkit": "Qt",
+          "page": "Styles",
+          "frames": 300,
+          "warmup": 100,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "browser": "156.0.8078.47",
+          "cpu_rate": 4.0,
+          "device_scale": 2.0,
+          "wasm_memory_bytes": 23134208,
+          "mean_ms": 4.10700000445048,
+          "median_ms": 3.8999998569488525,
+          "p95_ms": 4.6000001430511475,
+          "active_fps": 60.00160539355011
+        }
+      ],
+      "speedup": 3.1491820492092333
+    }
+  ],
+  "native_all_cases": {
+    "original": [
+      {
+        "frames": 6500,
+        "mean_ms": 0.368311,
+        "bytes_mean": 309634.8
+      },
+      {
+        "frames": 6500,
+        "mean_ms": 0.367572,
+        "bytes_mean": 309422.9
+      },
+      {
+        "frames": 6500,
+        "mean_ms": 0.361255,
+        "bytes_mean": 309210.1
+      }
+    ],
+    "final": [
+      {
+        "frames": 6500,
+        "mean_ms": 0.344345,
+        "bytes_mean": 273849.0
+      },
+      {
+        "frames": 6500,
+        "mean_ms": 0.353105,
+        "bytes_mean": 273712.5
+      },
+      {
+        "frames": 6500,
+        "mean_ms": 0.35054,
+        "bytes_mean": 273859.4
+      }
+    ]
+  },
+  "native_focused": {
+    "motif-seven-circles": {
+      "original": [
+        {
+          "frames": 13000,
+          "mean_ms": 0.136056,
+          "bytes_mean": 158434.2
+        },
+        {
+          "frames": 13000,
+          "mean_ms": 0.136247,
+          "bytes_mean": 158661.3
+        }
+      ],
+      "final": [
+        {
+          "frames": 13000,
+          "mean_ms": 0.124576,
+          "bytes_mean": 134814.2
+        },
+        {
+          "frames": 13000,
+          "mean_ms": 0.125711,
+          "bytes_mean": 134663.6
+        }
+      ]
+    },
+    "motif-styles": {
+      "original": [
+        {
+          "frames": 13000,
+          "mean_ms": 0.135525,
+          "bytes_mean": 168078.8
+        },
+        {
+          "frames": 13000,
+          "mean_ms": 0.13886,
+          "bytes_mean": 167684.8
+        }
+      ],
+      "final": [
+        {
+          "frames": 13000,
+          "mean_ms": 0.132321,
+          "bytes_mean": 146508.1
+        },
+        {
+          "frames": 13000,
+          "mean_ms": 0.133751,
+          "bytes_mean": 146534.4
+        }
+      ]
+    },
+    "motif-seven-cells": {
+      "original": [
+        {
+          "frames": 13000,
+          "mean_ms": 0.312465,
+          "bytes_mean": 469063.5
+        },
+        {
+          "frames": 13000,
+          "mean_ms": 0.314267,
+          "bytes_mean": 470027.7
+        }
+      ],
+      "final": [
+        {
+          "frames": 13000,
+          "mean_ms": 0.284471,
+          "bytes_mean": 391032.6
+        },
+        {
+          "frames": 13000,
+          "mean_ms": 0.294839,
+          "bytes_mean": 390563.6
+        }
+      ]
+    }
+  }
+}
