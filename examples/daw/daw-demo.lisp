@@ -657,7 +657,7 @@
          (title (ecase action (:load "Open project")
                   (:save-as "Save project as") (:wav "Export WAV")
                   (:mp3 "Export MP3"))))
-    (if (eq lui.protocols:*backend* :terminal)
+    (if (eq lui:*backend* :terminal)
         (make-pathname :type type
                        :defaults (pathname (session-file-input session)))
         ;; else
@@ -757,7 +757,7 @@
                        (if (plusp (length (session-path session)))
                            (session-path session) "Untitled project"))
                :width (lui:grow))
-    (when (eq lui.protocols:*backend* :terminal)
+    (when (eq lui:*backend* :terminal)
       (setf (session-file-input session)
             (lui:text-field :id :file-destination
                             :value (session-file-input session)
@@ -819,7 +819,7 @@
   (and (not (or (session-pending session) (playing-p session)
                 (recording-p session)))
        (loop :for event :across (lui:events-for (lui:focused-widget))
-             :thereis (lui.protocols:event-shortcut-p event lui.key:s :primary t))))
+             :thereis (lui:event-shortcut-p event lui.key:s :primary t))))
 
 (defun session-footer (session)
   "Keep status visible and reveal optional MIDI setup and instructions on demand."
@@ -897,6 +897,6 @@ Recording plays the backing mix and optional click, without live monitoring."
          (lui:run (lambda () (draw session)) :title "LUI Pocket Studio"
                   :interactive interactive :max-fps 30
                   :on-close (lambda () (request-session-close session))
-                  :width (unless (eq lui.protocols:*backend* :terminal) 1200)
-                  :height (unless (eq lui.protocols:*backend* :terminal) 880))
+                  :width (unless (eq lui:*backend* :terminal) 1200)
+                  :height (unless (eq lui:*backend* :terminal) 880))
       (close-session session))))

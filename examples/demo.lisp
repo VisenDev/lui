@@ -122,9 +122,9 @@
 
 (defun positioning-scene (g)
   (let* ((previous (lui:previous-box :position-stage))
-         (x (+ (if previous (lui.protocols:box-x previous) 0)
+         (x (+ (if previous (lui:box-x previous) 0)
                (lui:resolve-units (lui:units (gallery-manual-x g)))))
-         (y (+ (if previous (lui.protocols:box-y previous) 0)
+         (y (+ (if previous (lui:box-y previous) 0)
                (lui:resolve-units (lui:units (gallery-manual-y g))))))
     (unless previous (lui:request-frame))
     (lui:panel

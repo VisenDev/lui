@@ -151,7 +151,8 @@
   (declare (ignore screen)) nil)
 
 (defgeneric backend-text-input-p (backend)
-  (:documentation "Backend capability: text input p."))
+  (:documentation "Return whether BACKEND currently directs keyboard input to a text editor.
+Backend adapters use this to distinguish text entry from control activation."))
 (defmethod backend-text-input-p ((backend backend))
   nil)
 
@@ -166,6 +167,9 @@
   (declare (ignore x y)) :default)
 
 (defgeneric backend-pending-input (backend events &optional width height)
-  (:documentation "Backend capability: pending input."))
+  (:documentation "Return an input-routing view after EVENTS, without committing a frame.
+EVENTS is a list in arrival order. Optional WIDTH and HEIGHT describe a pending
+resize. Backend adapters use the result with BACKEND-TEXT-INPUT-P to translate
+keys following a queued pointer press; raw backends return themselves."))
 (defmethod backend-pending-input ((backend backend) events &optional width height)
   (declare (ignore events width height)) backend)

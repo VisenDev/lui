@@ -94,14 +94,16 @@
   (let* ((height (array-dimension cells 0))
          (width (array-dimension cells 1))
          (rect (uncursed:make-rect :x 0 :y 0 :rows height :cols width))
-         (style (lui.backend:terminal-cell-style "#e2eaf4" "#0d1522")))
+         (style (uncursed:make-style :fg #xe2eaf4 :bg #x0d1522)))
     (labels ((text (string x y &optional (ink style))
                (when (and (<= 0 x) (< x width) (<= 0 y) (< y height))
                  (uncursed:puts string (1+ y) (1+ x) rect ink cells)))
              (cell (x y color string)
                (when (>= y 0)
                  (text string (+ 1 (* 2 x)) (+ 2 y)
-                       (lui.backend:terminal-cell-style color "#0d1522")))))
+                       (uncursed:make-style
+                        :fg (parse-integer color :start 1 :radix 16)
+                        :bg #x0d1522)))))
       (text "TETRIS / RAW BACKEND" 1 0)
       (dotimes (y 20)
         (dotimes (x 10)
@@ -120,8 +122,11 @@
       (text "Next" 25 7)
       (map-piece (lambda (x y)
                    (text "[]" (+ 25 (* 2 x)) (+ 9 y)
-                         (lui.backend:terminal-cell-style
-                          (aref *colors* (1+ (game-next game))) "#0d1522")))
+                         (uncursed:make-style
+                          :fg (parse-integer
+                               (aref *colors* (1+ (game-next game)))
+                               :start 1 :radix 16)
+                          :bg #x0d1522)))
                  (game-next game) 0 0 0)
       (loop :for string :in '("Arrows: move / Up: rotate" "Space: drop"
                               "P: pause / R: restart" "Q: quit")

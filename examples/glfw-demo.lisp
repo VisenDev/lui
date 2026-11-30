@@ -286,7 +286,7 @@
              :copy (lambda (text) (setf (glfw:clipboard-string window) text))
              :paste (lambda (receive)
                       (funcall receive (or (glfw:clipboard-string window) "")))))
-         (lui.protocols:*unit* 8))
+         (lui:*unit* 8))
     (setf (input-state-backend input) backend
           (glfw:swap-interval window) 0)
     (loop

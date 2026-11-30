@@ -224,6 +224,7 @@ test-backend-modules:
 	$(SBCL) --script tests/backend-modules.lisp
 
 test-modules:
+	$(PYTHON) tests/demo-api.py
 	$(SBCL) --script tests/modules.lisp
 
 test-core: test-modules

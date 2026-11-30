@@ -288,7 +288,7 @@
 (defun symbol-rows (state)
   (let* ((width (reference-width))
          (key (list width (lui:current-toolkit)
-                    (lui:toolkit-revision) lui.protocols:*unit*
+                    (lui:toolkit-revision) lui:*unit*
                     (lui:text-mode-p))))
     (unless (equal key (browser-row-key state))
       (let* ((text-p (lui:text-mode-p))
@@ -396,12 +396,12 @@
            (offset (if page-p
                        (if viewport
                            (- (lui:page-scroll-position)
-                              (lui.protocols:box-y viewport) (lui:resolve-units (lui:units 0.5)))
+                              (lui:box-y viewport) (lui:resolve-units (lui:units 0.5)))
                            0)
                        (nth-value 1 (lui:scroll-position :docs-entries))))
            (bottom (+ offset (if page-p
                                  (lui:viewport-height)
-                                 (if viewport (lui.protocols:box-height viewport)
+                                 (if viewport (lui:box-height viewport)
                   (lui:resolve-units (lui:units 18))))))
            (start (max 0 (1- (or (position-if
                                   (lambda (row)
@@ -449,10 +449,10 @@
   (let ((box (lui:previous-box :docs-preview-canvas)))
     (when box
       (loop for event across (lui:events-for :docs-preview-canvas) do
-        (when (and (eq (lui.protocols:event-kind event) :press)
-                   (eq (lui.protocols:event-button event) :primary))
-          (push (list (/ (- (lui.protocols:event-x event) (lui.protocols:box-x box)) lui.protocols:*unit*)
-                      (/ (- (lui.protocols:event-y event) (lui.protocols:box-y box)) lui.protocols:*unit*))
+        (when (and (eq (lui:event-kind event) :press)
+                   (eq (lui:event-button event) :primary))
+          (push (list (/ (- (lui:event-x event) (lui:box-x box)) lui:*unit*)
+                      (/ (- (lui:event-y event) (lui:box-y box)) lui:*unit*))
                 (browser-circles state)))))
     (lui:canvas
                 (loop :for (x y) :in (browser-circles state)

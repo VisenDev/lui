@@ -38,8 +38,10 @@ in `AGENTS.md` and application documentation in docstrings and
   do not introduce callback records or keyword capability dispatch tables.
   Demos and examples must use only Common Lisp in `:use`; qualify their LUI API
   references. Demos must not call internal LUI APIs or packages; use public
-  APIs and ordinary DEFUN for example functions. Keep local variables and structure slot names ordinary local
-  symbols. Qualify or explicitly import other external API symbols.
+  APIs and ordinary DEFUN for example functions. `tests/demo-api.py` checks
+  all example sources against the documented public API and explicit demo
+  exports. Keep local variables and structure slot names ordinary local symbols.
+  Qualify or explicitly import other external API symbols.
 - Side-effect-only functions declare `(values)` and end with `(values)`,
   including early function exits; reserve `null` for an actual NIL result.
 - Declare application API symbols in `lui`'s module package. Backend-neutral
