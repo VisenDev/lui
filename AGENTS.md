@@ -301,9 +301,13 @@ and embeds the WebAssembly runtime and app for offline use; `docs/index.html` is
 - X11 needs Xlib and GLX/OpenGL; Wayland needs libwayland, xkbcommon, EGL/OpenGL,
   and a compositor. Win32 uses User32/GDI32/Kernel32/GDI+. Cocoa is SBCL-only
   and requires AppKit/Objective-C. PDF uses cl-pdf and native font outlines;
-  exported text is vector outlines, not selectable/searchable text.
-- Native IME/clipboard coverage, Wayland text-input support, shaping, and full
-  terminal grapheme handling remain incomplete. Do not infer support from a
+  visible text uses vector outlines with a positioned Unicode ActualText layer
+  for selection/search. PDF extraction tests require Poppler's `pdftotext`.
+- Native IME/clipboard coverage and Wayland text-input support remain incomplete.
+  Full native complex-script shaping is deferred by user decision: keep the
+  existing dependencies rather than add HarfBuzz/FriBidi or platform shapers.
+  Terminal grapheme display/width limitations belong to uncursed; the user
+  requested leaving that dependency's behavior unchanged. Do not infer support from a
   successful build. A browser long-press check can skip when the engine also
   fails to select an ordinary HTML paragraph; report that limitation.
 
