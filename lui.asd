@@ -240,3 +240,15 @@
   :perform (test-op (operation component)
              (declare (ignore operation component))
              (uiop:symbol-call :%lui.tests.native :run-tests)))
+
+(defsystem "lui/glfw-demo"
+  :description "Custom GLFW backend, bitmap font and OpenGL painter; no host backends"
+  :depends-on ("lui/graphics" "glfw")
+  :components ((:file "examples/glfw-demo")))
+
+(defsystem "lui/tetris-demo"
+  :description "Tetris using raw host backend surfaces without either UI module"
+  :depends-on ("lui/backend")
+  :serial t
+  :components ((:file "examples/tetris-model")
+               (:file "examples/tetris-demo")))
