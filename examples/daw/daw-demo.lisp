@@ -24,6 +24,7 @@
                                (merge-pathnames "Untitled.lisp"
                                                 (user-homedir-pathname)))))
 
+#-lui-web
 (defun scratch-path (session)
   "Allocate one private temporary WAV per window."
   (or (session-scratch session)
@@ -85,6 +86,8 @@
   (if (string= type "wav")
       (render-wav (session-song session) path)
       ;; else
+      #+lui-web (error "MP3 export requires the native app; use WAV here.")
+      #-lui-web
       (progn
         (render-wav (session-song session) (scratch-path session))
         (ensure-directories-exist path)
@@ -93,6 +96,7 @@
                (namestring (scratch-path session)) "-codec:a" "libmp3lame"
                "-q:a" "2" (namestring path))
          :output nil :error-output :string)))
+  (%lui.example.daw-files:publish-file path)
   (setf (session-status session) (format nil "Exported ~A" path))
   (values))
 
@@ -150,7 +154,8 @@
   (unwind-protect (stop-recording session)
     (stop-player session)
     (when (session-scratch session)
-      (uiop:delete-file-if-exists (session-scratch session))))
+      (when (probe-file (session-scratch session))
+        (delete-file (session-scratch session)))))
   (values))
 
 (defun update-transport (session)
@@ -279,7 +284,7 @@
           (run-action session (lambda () (stop-recording session)
                                 (stop-player session)
                                 (setf (session-status session) "Stopped."))))
-        (when (lui:button "Record MIDI" :disabled-p busy)
+        (when (lui:button "Record MIDI" :disabled-p #+lui-web t #-lui-web busy)
           (run-action session (lambda () (start-recording session)))))
       (responsive-bar (70)
         (lui:label (format nil "Bar ~D / Beat ~,2F"
@@ -640,6 +645,7 @@
                       (if (pathname-type current) current
                           (output-path session "lisp"))))))
        (save-song (session-song session) path)
+       (%lui.example.daw-files:publish-file path)
        (setf (session-path session) (namestring path)
              (session-dirty-p session) nil
              (session-status session) "Project saved.")))
@@ -651,32 +657,43 @@
     (lui:request-close))
   (values))
 
-(defun select-file-action (session action)
-  "Select an independent Open, Save As or export destination."
-  (let* ((type (case action (:wav "wav") (:mp3 "mp3") (t "lisp")))
-         (title (ecase action (:load "Open project")
-                  (:save-as "Save project as") (:wav "Export WAV")
-                  (:mp3 "Export MP3"))))
-    (if (eq lui:*backend* :terminal)
-        (make-pathname :type type
-                       :defaults (pathname (session-file-input session)))
-        ;; else
-        (%lui.example.daw-files:choose-file
-         (eq action :load) title (output-path session type) type))))
-
 (defun prepare-file-action (session action)
-  "Choose a path and defer destructive changes until explicitly confirmed."
+  "Choose a path asynchronously and confirm destructive changes before I/O."
   (declare (values))
-  (let ((path (unless (eq action :new) (select-file-action session action))))
-    (cond
-      ((and (not (eq action :new)) (null path))
-       (setf (session-close-after-save-p session) nil))
-      ((if (member action '(:new :load))
-           (session-dirty-p session)
-           (probe-file path))
-       (setf (session-pending session) action
-             (session-pending-path session) path))
-      (t (perform-file-action session action path))))
+  (labels ((receive (path)
+             (when (eq (session-pending session) :file-picker)
+               (setf (session-pending session) nil))
+             (run-action session
+               (lambda ()
+                 (cond
+                   ((and (not (eq action :new)) (null path))
+                    (setf (session-close-after-save-p session) nil))
+                   ((if (member action '(:new :load))
+                        (session-dirty-p session)
+                        (probe-file path))
+                    (setf (session-pending session) action
+                          (session-pending-path session) path))
+                   (t (perform-file-action session action path)))))))
+    (if (eq action :new)
+        (receive nil)
+        ;; else
+        (let* ((type (case action (:wav "wav") (:mp3 "mp3") (t "lisp")))
+               (title (ecase action (:load "Open project")
+                        (:save-as "Save project as") (:wav "Export WAV")
+                        (:mp3 "Export MP3"))))
+          (if (eq lui:*backend* :terminal)
+              (receive (make-pathname :type type
+                                     :defaults (session-file-input session)))
+              ;; else
+              (progn
+                (setf (session-pending session) :file-picker)
+                (handler-case
+                    (%lui.example.daw-files:request-file
+                     (eq action :load) title (output-path session type) type
+                     #'receive)
+                  (error (condition)
+                    (setf (session-pending session) nil)
+                    (error condition))))))))
   (values))
 
 (defun request-file-action (session action)
@@ -763,7 +780,7 @@
                             :value (session-file-input session)
                             :width (lui:units 30))))
     (responsive-bar (95)
-      (dolist (action '(:new :load :save :save-as :wav :mp3))
+      (dolist (action '(:new :load :save :save-as :wav #-lui-web :mp3))
         (when (lui:button (ecase action (:new "New") (:load "Open…")
                                  (:save "Save") (:save-as "Save As…")
                                  (:wav "Export WAV…") (:mp3 "Export MP3…"))
@@ -826,7 +843,8 @@
   (declare (values))
   (let ((details nil))
     (lui:row (:width (lui:grow) :gap (lui:units 0.5f0) :cross-align :center)
-      (setf details (lui:checkbox "MIDI & Help" :id :daw-details))
+      (setf details (lui:checkbox #+lui-web "Help" #-lui-web "MIDI & Help"
+                                 :id :daw-details))
       (lui:label (session-status session) :width (lui:grow)))
     (when details
       (lui:label
@@ -841,12 +859,21 @@
       (lui:label
        "Ctrl/Cmd+S saves. Closing asks about unsaved changes."
        :width (lui:grow))
-      (midi-controls session)))
+      #-lui-web (midi-controls session)
+      #+lui-web
+      (progn
+        (lui:label "Save downloads a project file. Open imports it. Download your changes before leaving this page."
+                   :width (lui:grow))
+        (lui:label "Browser edition: WAV export; MIDI recording and MP3 export require the native app."
+                   :width (lui:grow)))))
   (values))
 
 (defun draw (session)
   "Draw an arrangement overview and direct-manipulation piano-roll editor."
   (declare (values))
+  (run-action session
+    (lambda ()
+      (when (%lui.example.daw-files:poll-files) (lui:request-frame 0.1))))
   (let ((save-p (save-shortcut-p session)))
     (run-action session (lambda () (update-transport session)))
     (lui:with-toolkit (:qt)
@@ -886,7 +913,9 @@
   (values))
 
 (defun main (&key (interactive t))
-  "Run with make daw-demo. Native Lisp MIDI uses RtMidi; playback uses SDL2 audio.
+  "Run natively with make daw-demo; make daw-web-build builds the browser edition.
+Native MIDI uses RtMidi and native playback uses SDL2 audio.
+The browser uses Web Audio and project/WAV downloads, without MIDI or MP3.
 The editor supports drag/marquee/resize, right-click deletion, undo/redo,
 quantization, track duplication, variable song lengths and cycle playback.
 Notes are synthesized on Play; gains and effects update during playback.

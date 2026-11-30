@@ -854,10 +854,10 @@ working audio devices, MIDI hardware or window behavior on either platform.
 
 Native MIDI uses Common Lisp CFFI bindings in `daw-midi.lisp` and the RtMidi
 shared library; `LUI_DAW_MIDI_LIBRARY` can select a full library path. There is
-no Python runtime in this demo or its tests. The demo loads `lui/native` for
-public drawing APIs; no core dependencies are added. `daw-audio.lisp` queues
-float samples through SDL2, with dry notes synthesized on Play and live Lisp
-mixing/effects. The queue targets about 93 ms, plus device and UI latency;
+no Python runtime in native MIDI handling. The demo loads `lui/native` for
+public drawing APIs; no core dependencies are added. `daw-audio.lisp` owns
+shared dry-note synthesis and live Lisp mixing/effects; `daw-audio-native.lisp`
+queues its float samples through SDL2. The queue targets about 93 ms, plus device and UI latency;
 long UI stalls can underrun. Cycle can be disabled live to continue through
 the song without replacing the device. Export excludes the metronome and
 uses the same distortion, low-pass cutoff/resonance, reverb and gains.
@@ -865,8 +865,29 @@ The playhead/record backing timing is approximate, with no live monitoring or
 sample-synchronized overdubbing. CLM is not integrated. `daw-drums.lisp`
 provides four synthesized voices and a 16-step pattern editor with a basic
 beat preset. Project format 2 stores master gain and effects and reads format 1
-with neutral defaults. Browser integration is a later task: native SDL2,
-RtMidi and filesystem/export access need browser audio, MIDI and file adapters.
+with neutral defaults.
+
+`make daw-web-build` creates standalone `build/daw.html`; `make docs-pages`
+ships it as `docs/daw.html`, linked from the library documentation. The browser
+build shares the editor, model and mixer, with demo-owned ECL/C/JavaScript
+adapters in `daw-web.lisp`, `scripts/daw-web.c`, and `scripts/daw-web.js`.
+It uses no internal LUI APIs and introduces no core dependencies. The wasm
+build compiles `daw-model.lisp` and `daw-audio.lisp` with C optimization disabled:
+`-O3` loses a live Lisp object during full-song allocation/GC on this toolchain,
+even with spill-pointers. Preserve this demo-local workaround unless repeated
+playback/export tests establish a safe replacement. UI code remains optimized.
+Web Audio plays mono 22,050 Hz blocks, with a roughly 370 ms queue; initial note synthesis
+runs on Play. Project Open uploads validated Lisp data into the virtual
+filesystem. Save and WAV export download files; these must be saved by the
+user before leaving the page, since the virtual filesystem is not persistent.
+File selection uses callback delivery on both hosts; browser completions are
+polled on the UI thread. Cancellation and errors preserve the current model.
+Browser MIDI recording and MP3 export are unavailable; their native providers
+are excluded from the build. The page exposes this limit in its Help panel.
+`make test-daw-web` checks real browser audio scheduling with nonzero samples,
+stop/resume, project upload/download, rejected executable reader forms, WAV
+headers/audio, editing, and mobile sizing in Chromium. This does not establish
+audible device output, Safari/Firefox support, or hardware MIDI support.
 
 `make test-daw` covers native MIDI ABI doubles, real LUI pointer routing, capture
 cancellation, undo/redo, clipboard, project handling, WAV timing/pitch, MP3

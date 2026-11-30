@@ -14,13 +14,17 @@
   (or (uiop:getenv "ECL_TARGET_INFO")
       (error "Set ECL_TARGET_INFO to the wasm ECL target-info.lsp file.")))
 (defparameter *docs-p* (equal (uiop:getenv "ECL_WEB_KIND") "docs"))
+(defparameter *daw-p* (equal (uiop:getenv "ECL_WEB_KIND") "daw"))
+(when *daw-p* (pushnew :lui-web *features*))
 (defparameter *raw-p* (equal (uiop:getenv "ECL_WEB_KIND") "backend"))
 (defparameter *output*
-  (cond (*docs-p* #p"build/docs-ecl/")
+  (cond (*daw-p* #p"build/daw-ecl/")
+        (*docs-p* #p"build/docs-ecl/")
         (*raw-p* #p"build/backend-web-ecl/")
         (t #p"build/web-ecl/")))
 (defparameter *entry*
-  (cond (*docs-p* "scripts/start-docs-web.lisp")
+  (cond (*daw-p* "scripts/start-daw-web.lisp")
+        (*docs-p* "scripts/start-docs-web.lisp")
         (*raw-p* "tests/backend-web-app.lisp")
         (t (or (uiop:getenv "ECL_WEB_APP") "scripts/start-demo.lisp"))))
 (defparameter *sources*
@@ -64,9 +68,15 @@
     "modules/03-immediate/24-web-ui.lisp"))
 (setf *sources*
       (append *sources*
-              '("examples/seven-model.lisp" "examples/seven-circles.lisp"
-                "examples/seven-cells.lisp" "examples/seven.lisp"
-                "examples/demo.lisp")
+              (if *daw-p*
+                  '("examples/daw/daw-model.lisp" "examples/daw/daw-web.lisp"
+                    "examples/daw/daw-audio.lisp" "examples/daw/daw-audio-web.lisp"
+                    "examples/daw/daw-midi-web.lisp" "examples/daw/daw-files-web.lisp"
+                    "examples/daw/daw-state.lisp" "examples/daw/daw-drums.lisp"
+                    "examples/daw/daw-roll.lisp" "examples/daw/daw-demo.lisp")
+                  '("examples/seven-model.lisp" "examples/seven-circles.lisp"
+                    "examples/seven-cells.lisp" "examples/seven.lisp"
+                    "examples/demo.lisp"))
               (when *docs-p*
                 '("examples/docs.lisp" "build/docs-data.lisp"))))
 
@@ -83,6 +93,7 @@
 (pushnew :lui-ecl-web *features*)
 (defparameter *target-info* (c::read-target-info *target*))
 (pushnew :lui-ecl-web (cdr (assoc '*features* *target-info*)))
+(when *daw-p* (pushnew :lui-web (cdr (assoc '*features* *target-info*))))
 ;; Override the target's conservative default for application code. The final
 ;; link still runs spill-pointers so ECL's collector can find live references.
 (setf (cdr (assoc 'c:*cc-optimize* *target-info*)) "-O3"
@@ -90,6 +101,20 @@
       (concatenate 'string (cdr (assoc 'c::*cc-flags* *target-info*))
                    " -O3 -g0"))
 (proclaim '(optimize (speed 3) (debug 0) (space 0) (safety 2)))
+(defun source-target-info (source)
+  "Keep allocating DAW synthesis locals visible to the wasm conservative GC."
+  (if (and *daw-p*
+           (member source '("examples/daw/daw-model.lisp"
+                            "examples/daw/daw-audio.lisp") :test #'equal))
+      (let ((target (copy-tree *target-info*)))
+        ;; At -O3, collecting during a full-song render can lose a live Lisp
+        ;; object even with spill-pointers. Keep this workaround demo-local.
+        (setf (cdr (assoc 'c:*cc-optimize* target)) "-O0"
+              (cdr (assoc 'c::*cc-flags* target))
+              (concatenate 'string (cdr (assoc 'c::*cc-flags* target)) " -O0"))
+        target)
+      *target-info*))
+
 (defun inline-structure-readers ()
   "Use ECL's checked slot expansion for standard LUI structure readers."
   ;; This ECL revision records STRUCTURE-ACCESS but does not install reader
@@ -167,7 +192,7 @@
           (inline-structure-readers)))
       (multiple-value-bind (output warnings failure)
           (compile-file prepared :output-file object :system-p t
-                                 :target *target-info*)
+                                 :target (source-target-info source))
         (declare (ignore warnings))
         (when (or failure (null output))
           (error "ECL compilation failed: ~A" source))

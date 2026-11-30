@@ -46,6 +46,8 @@ help:
 	@echo 'make demo                 Build and run the tabbed demo executable'
 	@echo 'make retained-demo        Run the retained data playground'
 	@echo 'make daw-demo             Run the piano-roll DAW (optional MIDI, MP3)'
+	@echo 'make daw-web-build        Build the standalone browser DAW'
+	@echo 'make test-daw-web         Check browser audio, files and editor'
 	@echo 'make manual-demo          Run the explicit-position-only native demo'
 	@echo 'make build                Save the demo executable in build/bin/'
 	@echo 'make pdf                  Build and open build/pdf-demo.pdf'
@@ -167,9 +169,10 @@ test-docs: build/docs.html
 
 docs-html: build/docs.html
 
-docs-pages: build/docs.html
+docs-pages: build/docs.html build/daw.html
 	@mkdir -p docs
 	@cmp -s "$<" docs/index.html || cp "$<" docs/index.html
+	@cmp -s build/daw.html docs/daw.html || cp build/daw.html docs/daw.html
 
 $(DOC_DATA): scripts/docs-data.lisp scripts/setup.lisp $(DOC_SOURCES)
 	@mkdir -p build
@@ -350,3 +353,16 @@ test-modular-demos:
 	  --eval '(asdf:load-system "lui/tetris-demo")' --load tests/tetris-demo.lisp
 	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp \
 	  --eval '(asdf:load-system "lui/glfw-demo")' --load tests/glfw-demo.lisp
+
+.PHONY: daw-web-build test-daw-web
+daw-web-build: build/daw.html
+
+build/daw.html: $(DOC_SOURCES) scripts/build-web-ecl.sh scripts/build-web-ecl.lisp \
+        scripts/start-daw-web.lisp scripts/daw-web.c scripts/daw-web.js \
+        scripts/ecl-web.c scripts/ecl-web.js scripts/ecl-web-reader.lisp \
+        scripts/package-web-ecl.py examples/web-ecl.html
+	ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" PYTHON="$(PYTHON)" \
+		bash scripts/build-web-ecl.sh daw
+
+test-daw-web: build/daw.html
+	$(PYTHON) tests/daw-web.py

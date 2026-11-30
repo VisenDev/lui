@@ -10,32 +10,7 @@
   ((message :initarg :message :reader audio-error-message))
   (:report (lambda (condition stream)
              (write-string (audio-error-message condition) stream)))
-  (:documentation "SDL audio library loading, device opening or queuing failed."))
-
-(cffi:define-foreign-library sdl-audio
-    (:darwin (:or "libSDL2.dylib" (:framework "SDL2")))
-  (:windows "SDL2.dll")
-  (:unix (:or "libSDL2-2.0.so.0" "libSDL2.so")))
-
-(defvar *library* nil "Lazily loaded SDL2 shared library.")
-
-(cffi:defcstruct audio-spec
-    (frequency :int) (format :uint16) (channels :uint8) (silence :uint8)
-    (samples :uint16) (padding :uint16) (size :uint32)
-    (callback :pointer) (userdata :pointer))
-(cffi:defcfun ("SDL_SetMainReady" main-ready) :void)
-(cffi:defcfun ("SDL_InitSubSystem" init-audio) :int (flags :uint32))
-(cffi:defcfun ("SDL_QuitSubSystem" quit-audio) :void (flags :uint32))
-(cffi:defcfun ("SDL_GetError" last-error) :string)
-(cffi:defcfun ("SDL_OpenAudioDevice" open-device) :uint32
-  (name :pointer) (capture :int) (desired :pointer) (obtained :pointer)
-  (changes :int))
-(cffi:defcfun ("SDL_CloseAudioDevice" close-device) :void (device :uint32))
-(cffi:defcfun ("SDL_PauseAudioDevice" pause-device) :void
-  (device :uint32) (pause :int))
-(cffi:defcfun ("SDL_GetQueuedAudioSize" queued-size) :uint32 (device :uint32))
-(cffi:defcfun ("SDL_QueueAudio" queue-audio) :int
-  (device :uint32) (data :pointer) (length :uint32))
+  (:documentation "Audio device initialization or sample queuing failed."))
 
 (defstruct stem
   (track nil :type (or null track))
@@ -47,6 +22,7 @@
 (defstruct player
   (device 0 :type (unsigned-byte 32))
   (rate 44100 :type fixnum)
+  (queue-frames 4096 :type fixnum)
   (frames 0 :type integer)
   (sent 0 :type integer)
   (cursor 0 :type integer)
@@ -62,12 +38,11 @@
   (click (make-array 0 :element-type 'single-float)
          :type (simple-array single-float (*))))
 
-(defun prepare-player (song start end loop-p metronome)
+(defun prepare-player (song start end loop-p metronome &key (rate 44100))
   "Snapshot note synthesis; keep source track references for live mix controls."
-  (let* ((rate 44100)
-         (frames (ceiling (* rate (%lui.example.daw-model:song-beats song)
+  (let* ((frames (ceiling (* rate (%lui.example.daw-model:song-beats song)
                              (/ 60 (song-tempo song)))))
-         (player (make-player :frames frames :start start :tempo (song-tempo song)
+         (player (make-player :rate rate :frames frames :start start :tempo (song-tempo song)
                               :cursor (round (* rate start (/ 60 (song-tempo song))))
                               :range-start (round (* rate start (/ 60 (song-tempo song))))
                               :range-end (round (* rate end (/ 60 (song-tempo song))))
@@ -125,7 +100,7 @@
     result))
 
 (defun active-p (player)
-  "Return whether this player still owns a live SDL device."
+  "Return whether this player still owns a live audio device."
   (plusp (player-device player)))
 
 (defun close-player (player)
@@ -166,11 +141,12 @@
   (values))
 
 (defun pump (player song)
-  "Keep roughly 93 ms queued; return NIL once a nonlooping range has drained."
+  "Fill the device queue; return NIL once a nonlooping range has drained."
   (when (active-p player)
     (position-beat player)
-    (loop :repeat 4
-          :while (and (< (queued-size (player-device player)) (* 4096 4))
+    (loop :repeat (ceiling (player-queue-frames player) 1024)
+          :while (and (< (queued-size (player-device player))
+                         (* (player-queue-frames player) 4))
                       (or (player-loop-p player)
                           (< (player-cursor player) (player-range-end player))))
           :do (when (>= (player-cursor player) (player-range-end player))
@@ -178,11 +154,8 @@
           (let* ((count (min 1024 (- (player-range-end player)
                                      (player-cursor player))))
                  (samples (mix-block player song count)))
-            (cffi:with-foreign-object (buffer :float count)
-              (dotimes (i count)
-                (setf (cffi:mem-aref buffer :float i) (aref samples i)))
-              (when (minusp (queue-audio (player-device player) buffer (* count 4)))
-                (error 'audio-error :message (last-error))))))
+            (when (minusp (queue-samples (player-device player) samples))
+              (error 'audio-error :message (last-error)))))
     (if (or (player-loop-p player)
             (< (player-cursor player) (player-range-end player))
             (plusp (queued-size (player-device player))))
@@ -193,41 +166,3 @@
             (setf (player-drained-at player) now))
           (< (/ (- now (player-drained-at player)) internal-time-units-per-second)
              (/ 1024 (player-rate player)))))))
-
-(defun open-player (song start end loop-p metronome)
-  "Render dry stems and open a lazily loaded SDL2 queue without Lisp callbacks."
-  (let ((player (prepare-player song start end loop-p metronome))
-        (initialized nil)
-        (success nil))
-    (unwind-protect
-         (progn
-           (handler-case
-               (or *library*
-                   (setf *library*
-                         (cffi:load-foreign-library
-                          (or (uiop:getenv "LUI_DAW_AUDIO_LIBRARY") 'sdl-audio))))
-             (error (condition)
-               (error 'audio-error :message (format nil "Install SDL2 audio: ~A" condition))))
-           (main-ready)
-           (when (minusp (init-audio #x10))
-             (error 'audio-error :message (last-error)))
-           (setf initialized t)
-           (cffi:with-foreign-object (spec '(:struct audio-spec))
-             (dotimes (i (cffi:foreign-type-size '(:struct audio-spec)))
-               (setf (cffi:mem-aref spec :uint8 i) 0))
-             (cffi:with-foreign-slots
-                 ((frequency format channels samples) spec (:struct audio-spec))
-               (setf frequency (player-rate player)
-                     format #+big-endian #x9120 #-big-endian #x8120
-                     channels 1 samples 1024))
-             (setf (player-device player)
-                   (open-device (cffi:null-pointer) 0 spec (cffi:null-pointer) 0)))
-           (unless (active-p player)
-             (error 'audio-error :message (last-error)))
-           (pump player song)
-           (pause-device (player-device player) 0)
-           (setf success t)
-           player)
-      (unless success
-        (if (active-p player) (close-player player)
-            (when initialized (quit-audio #x10)))))))

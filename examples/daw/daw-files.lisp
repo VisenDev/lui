@@ -1,6 +1,6 @@
 (defpackage #:%lui.example.daw-files
   (:use #:cl)
-  (:export #:choose-file #:*picker* #:apple-string #:macos-script))
+  (:export #:request-file #:poll-files #:publish-file #:choose-file #:*picker* #:apple-string #:macos-script))
 (in-package #:%lui.example.daw-files)
 
 (define-condition picker-error (simple-error)
@@ -73,3 +73,16 @@
     (error (condition)
       (error 'picker-error :format-control "File dialog failed: ~A"
                            :format-arguments (list condition)))))
+
+(defun request-file (open-p title default type receive)
+  "Deliver a selected path, or NIL on cancellation, to RECEIVE."
+  (funcall receive (choose-file open-p title default type)))
+
+(defun poll-files ()
+  "Native file dialogs complete synchronously; no pending work remains."
+  nil)
+
+(defun publish-file (path)
+  "Native saves already reside at PATH; browser providers offer a download."
+  (declare (ignore path) (values))
+  (values))

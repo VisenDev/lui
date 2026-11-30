@@ -83,7 +83,8 @@
   (gesture nil :type (or null gesture))
   (pending-path nil :type (or null pathname))
   (close-after-save-p nil :type boolean)
-  (pending nil :type (member nil :new :load :save :save-as :wav :mp3 :close :remove-track)))
+  (pending nil :type (member nil :new :load :save :save-as :wav :mp3 :close
+                        :remove-track :file-picker)))
 
 (defun current-track (session)
   "Return the track selected for editing and recording."

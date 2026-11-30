@@ -129,7 +129,8 @@
   :depends-on ("lui/native" "lui/graphics" "file-select")
   :serial t
   :components ((:module "examples/daw" :serial t
-                :components ((:file "daw-model") (:file "daw-audio") (:file "daw-midi")
+                :components ((:file "daw-model") (:file "daw-audio")
+                             (:file "daw-audio-native") (:file "daw-midi")
                              (:file "daw-files")
                              (:file "daw-state") (:file "daw-drums") (:file "daw-roll")
                              (:file "daw-demo")))))

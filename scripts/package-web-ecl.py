@@ -22,4 +22,12 @@ if count != 1:
     raise SystemExit("Expected exactly one ECL loader script in the HTML template")
 html = re.sub(r"<title>.*?</title>",
               lambda match: "<title>" + html_module.escape(args.title) + "</title>", html)
+if Path(args.output).name in ('docs.html', 'daw.html'):
+    href, label = ('daw.html', 'Open Pocket Studio demo') if Path(args.output).name == 'docs.html' else ('index.html', 'LUI documentation')
+    navigation = (
+        '<nav aria-label="Related pages" style="position:fixed;bottom:8px;right:12px;'
+        'z-index:1000;font:13px system-ui;background:#fff;border:1px solid #999;'
+        'border-radius:5px;padding:7px 10px">'
+        f'<a href="{href}" style="color:#174f85">{label}</a></nav>')
+    html = html.replace('</html>', navigation + '\n</html>')
 (ROOT / args.output).write_text(html)

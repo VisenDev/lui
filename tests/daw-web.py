@@ -1,0 +1,124 @@
+"""Exercise the standalone browser DAW with canvas input and real Web Audio."""
+from pathlib import Path
+import io
+import re
+import shutil
+import unittest
+import wave
+
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = b'''(:LUI-DAW 2 120 4 0.6
+ (("Browser tone" :SINE 0.8 NIL NIL 0.0 20000.0 0.0 0.0 ((69 0 1 100)))))'''
+
+
+class DawWebTests(unittest.TestCase):
+    def setUp(self):
+        self.runtime = sync_playwright().start()
+        self.browser = self.runtime.chromium.launch(
+            executable_path=shutil.which('chromium-browser') or shutil.which('chromium'),
+            args=['--no-sandbox'])
+        self.page = self.browser.new_page(viewport={'width': 1440, 'height': 1000})
+        self.errors = []
+        self.page.on('pageerror', lambda error: self.errors.append(str(error)))
+        self.page.on('console', lambda message: self.errors.append(message.text)
+                     if 'LUI browser callback:' in message.text else None)
+        self.page.goto((ROOT / 'build/daw.html').as_uri())
+        expect(self.page.get_by_role('button', name='Play', exact=True)).to_be_visible(timeout=30000)
+
+    def tearDown(self):
+        self.browser.close()
+        self.runtime.stop()
+        self.assertEqual(self.errors, [])
+
+    def click(self, name):
+        self.page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+        button = self.page.get_by_role('button', name=name, exact=True)
+        expect(button).to_be_visible()
+        # Accessibility mirrors sit underneath the canvas; click physical geometry.
+        box = button.bounding_box()
+        self.page.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+
+    def upload(self, content, filename='browser.lisp'):
+        with self.page.expect_file_chooser() as choice:
+            self.click('Open…')
+        choice.value.set_files({'name': filename, 'mimeType': 'text/plain', 'buffer': content})
+
+    def download(self, name):
+        with self.page.expect_download(timeout=60000) as event:
+            self.click(name)
+        download = event.value
+        self.assertIsNone(download.failure())
+        return Path(download.path()).read_bytes()
+
+    def test_documentation_navigation(self):
+        self.page.goto((ROOT / 'docs/index.html').as_uri())
+        link = self.page.get_by_role('link', name='Open Pocket Studio demo')
+        expect(link).to_have_attribute('href', 'daw.html')
+        expect(self.page.get_by_role('button', name='DAW example', exact=True)).to_have_count(0)
+        link.click()
+        expect(self.page.get_by_role('button', name='Play', exact=True)).to_be_visible(timeout=30000)
+        self.page.get_by_role('link', name='LUI documentation').click()
+        expect(self.page.get_by_text('Search API', exact=True)).to_be_visible(timeout=30000)
+
+    def test_default_playback_pause_and_resume(self):
+        expect(self.page.get_by_role('button', name='Record MIDI', exact=True)).to_be_disabled()
+        expect(self.page.get_by_role('button', name='Export MP3…', exact=True)).to_have_count(0)
+        self.click('Play')
+        self.page.wait_for_function('DawWeb.snapshot().blocks > 12', timeout=60000)
+        before = self.page.evaluate('DawWeb.snapshot()')
+        self.assertEqual(before['state'], 'running')
+        self.assertGreater(before['peak'], 0.01)
+        self.page.wait_for_function('(n) => DawWeb.snapshot().blocks > n + 8', arg=before['blocks'])
+        self.click('Pause')
+        self.page.wait_for_function('DawWeb.snapshot().players === 0')
+        self.click('Play')
+        self.page.wait_for_function('DawWeb.snapshot().players === 1', timeout=60000)
+        self.click('Stop')
+        self.page.wait_for_function('DawWeb.snapshot().players === 0')
+        # Exercise the full startup song's allocating export path as well.
+        with wave.open(io.BytesIO(self.download('Export WAV…'))) as wav:
+            self.assertEqual(wav.getnframes(), 1568000)
+            self.assertEqual(wav.getframerate(), 44100)
+
+    def test_project_roundtrip_wav_and_invalid_upload(self):
+        self.upload(PROJECT)
+        expect(self.page.get_by_role('button', name='Browser tone', exact=True)).to_be_visible()
+        saved = self.download('Save')
+        self.assertIn(b':LUI-DAW', saved.upper())
+        self.assertIn(b'Browser tone', saved)
+        data = self.download('Export WAV…')
+        with wave.open(io.BytesIO(data)) as wav:
+            self.assertEqual((wav.getnchannels(), wav.getsampwidth()), (1, 2))
+            self.assertEqual(wav.getframerate(), 44100)
+            self.assertEqual(wav.getnframes(), 88200)
+            self.assertNotEqual(set(wav.readframes(44100)), {0})
+        self.upload(b'#.(error "must not evaluate")', 'invalid.lisp')
+        expect(self.page.get_by_role('button', name='Browser tone', exact=True)).to_be_visible()
+        expect(self.page.get_by_text(re.compile('Cannot evaluate the form|READ-EVAL|read-eval|read-time'))).to_be_visible()
+        # A canceled picker releases the pending callback and permits another open.
+        with self.page.expect_file_chooser():
+            self.click('Open…')
+        self.page.locator('input[type=file]').dispatch_event('cancel')
+        self.page.wait_for_function("!document.querySelector('input[type=file]')")
+        self.upload(saved, 'roundtrip.lisp')
+        expect(self.page.get_by_text('Project loaded.', exact=True)).to_be_visible()
+        expect(self.page.get_by_role('button', name='Browser tone', exact=True)).to_be_visible()
+
+    def test_edit_undo_and_mobile_layout(self):
+        self.upload(PROJECT)
+        expect(self.page.get_by_role('button', name='Browser tone', exact=True)).to_be_visible()
+        self.click('+ Track')
+        expect(self.page.get_by_role('button', name='Undo', exact=True)).to_be_enabled()
+        self.click('Undo')
+        expect(self.page.get_by_role('button', name='Redo', exact=True)).to_be_enabled()
+        self.page.set_viewport_size({'width': 390, 'height': 844})
+        expect(self.page.get_by_role('button', name='Play', exact=True)).to_be_visible()
+        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 390)
+        expect(self.page.get_by_role('link', name='LUI documentation')).to_have_attribute('href', 'index.html')
+        self.page.screenshot(path=str(ROOT / 'build/daw-mobile.png'), full_page=True)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
