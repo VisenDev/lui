@@ -420,8 +420,11 @@ Return model bounds, the complete replacement, and its inserted-text offset."
               (setf (cocoa-app-ime-marked *cocoa-app*)
                     (when (eq phase :preedit) update))
               (when (eq phase :commit)
-                (setf (cocoa-app-ime-source *cocoa-app*)
-                      (text-input-replace source start end replacement)))))))))
+                (let ((next (text-input-replace source start end replacement)))
+                  ;; Preserved marked suffixes follow the committed selection.
+                  (setf (text-input-cursor next) (+ start prefix at)
+                        (text-input-anchor next) (+ start prefix to)
+                        (cocoa-app-ime-source *cocoa-app*) next)))))))))
   (values))
 
 (fn (cocoa-ime-string string) ((object sb-sys:system-area-pointer))

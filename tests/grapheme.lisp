@@ -19,7 +19,7 @@
 (defun test-boundaries ()
   (let* ((provider (lui.grapheme:make-segmenter))
          (accent (concatenate 'string "e" (string (code-char #x301)))))
-    (dolist (cluster (list accent "👩‍👩‍👧‍👦" "🇺🇸" "👍🏽" "क्ष"
+    (dolist (cluster (list accent "👩‍👩‍👧‍👦" "🇺🇸" "👍🏽"
                            (format nil "~C~C" #\Return #\Newline)))
       (let ((text (concatenate 'string "a" cluster "z")))
         (assert (equalp (vector 0 1 (1+ (length cluster)) (length text))
@@ -34,6 +34,28 @@
       (assert (equalp #(0 2) (lui.protocols:text-segmenter-boundaries provider text)))
       (setf (char text 1) #\x)
       (assert (equalp #(0 1 2) (lui.protocols:text-segmenter-boundaries provider text))))))
+
+(defun test-runtime-unicode-boundaries ()
+  "Indic boundaries and editing follow the running SBCL's Unicode coverage."
+  (let* ((provider (lui.grapheme:make-segmenter))
+         (text "aक्षz")
+         (clusters (sb-unicode:graphemes text))
+         (boundaries (lui.protocols:text-segmenter-boundaries provider text))
+         (offset 0))
+    (assert (= (1+ (length clusters)) (length boundaries)))
+    (assert (zerop (aref boundaries 0)))
+    (loop :for cluster :in clusters
+          :for index :from 1
+          :for end = (+ offset (length cluster)) :do
+      (assert (= end (aref boundaries index)))
+      (check-edit text offset lui.key:right text end)
+      (check-edit text end lui.key:left text offset)
+      (check-edit text end lui.key:backspace
+                  (concatenate 'string (subseq text 0 offset)
+                               (subseq text end))
+                  offset)
+      (setf offset end))
+    (assert (= offset (length text)))))
 
 (defun test-editing ()
   (let* ((accent (concatenate 'string "e" (string (code-char #x301))))
@@ -152,6 +174,7 @@
 
 (defun run-tests ()
   (test-boundaries)
+  (test-runtime-unicode-boundaries)
   (test-editing)
   (test-frame-composition)
   (test-pointer-boundaries)

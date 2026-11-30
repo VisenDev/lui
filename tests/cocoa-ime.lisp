@@ -58,5 +58,42 @@
                                      (* lui.backend::cocoa-range)))))
       (assert (equal '(0.0d0 0.0d0 0.0d0 0.0d0) (rect-values rect))))))
 
+(defun test-cocoa-ime-batched-partial-commit ()
+  "Partial commits preserve the predicted selection for later queued edits."
+  (dolist (case '(("abcd" "X" 1 1 1 0 "aXcd" 2 2 "aXYcd")
+                  ("a😀cd" "語😀" 1 2 1 2 "a語😀cd" 2 3 "a語Ycd")))
+    (destructuring-bind
+        (marked inserted location count cursor selection-length
+         committed at anchor expected)
+        case
+      (let* ((source (text-input-make :id :editor :token (gensym)))
+             (state (make-edit-state))
+             (lui.backend:*cocoa-app* (lui.backend:cocoa-make-cocoa-app)))
+        (setf (lui::edit-state-input-token state) (text-input-token source)
+              (lui.backend::cocoa-app-ime-source lui.backend:*cocoa-app*) source)
+        (lui.backend::cocoa-ime-update
+         :preedit marked #x7fffffffffffffff 0 0 0)
+        (lui.backend::cocoa-ime-update
+         :commit inserted location count cursor selection-length)
+        (let ((predicted (lui.backend::cocoa-app-ime-source
+                          lui.backend:*cocoa-app*)))
+          (assert (string= committed (text-input-text predicted)))
+          (assert (= at (text-input-cursor predicted)))
+          (assert (= anchor (text-input-anchor predicted))))
+        ;; Queue another commit before the editor consumes any of the events.
+        (lui.backend::cocoa-ime-update :commit "Y" #x7fffffffffffffff 0 1 0)
+        (let* ((events (coerce (reverse (lui.backend::cocoa-app-ime-events
+                                        lui.backend:*cocoa-app*)) 'vector))
+               (result (edit-text "" state events))
+               (predicted (lui.backend::cocoa-app-ime-source
+                           lui.backend:*cocoa-app*)))
+          (assert (string= expected result))
+          (assert (string= result (text-input-text predicted)))
+          (assert (= (1+ at) (edit-state-cursor state)
+                     (text-input-cursor predicted)))
+          (assert (= (edit-state-anchor state)
+                     (text-input-anchor predicted))))))))
+
 (test-cocoa-ime)
+(test-cocoa-ime-batched-partial-commit)
 (format t "Cocoa IME UTF-16 ranges, marked replacements and callback safety passed.~%")
