@@ -1,6 +1,15 @@
 (defpackage #:lui.protocols
   (:use #:cl)
   (:export #:backend-check-rates #:backend-begin-frame #:backend-run #:*backend-names* #:min-fps #:max-fps #:on-close
+   #:backend-text-input #:backend-text-caret
+   #:text-input #:text-input-make #:text-input-id #:text-input-token
+   #:text-input-text #:text-input-cursor #:text-input-anchor #:text-input-caret
+   #:text-input-password-p
+   #:text-composition #:text-composition-make #:text-composition-source
+   #:text-composition-phase #:text-composition-text #:text-composition-start
+   #:text-composition-end #:text-composition-cursor #:text-composition-anchor
+   #:text-composition-cursor-visible-p #:text-input-replace
+   #:text-encoding-offset #:text-encoding-index
     #:%*default-backend-function* #:%rectangle-path #:%trapezoids
    #:%typed-vector #:*active-backend* #:*backend* #:*backend-kind*
    #:*backend-options* #:*event-modifiers* #:*unit*

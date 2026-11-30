@@ -297,7 +297,23 @@ Signal an error when the display disconnects or its read/dispatch operation fail
      ())
     ("wp_cursor_shape_device_v1"
      (("destroy" "" ()) ("set_shape" "uu" (nil nil)))
-     ())))
+     ())
+    ("zwp_text_input_manager_v3"
+     (("destroy" "" ())
+      ("get_text_input" "no" ("zwp_text_input_v3" "wl_seat")))
+     ())
+    ("zwp_text_input_v3"
+     (("destroy" "" ()) ("enable" "" ()) ("disable" "" ())
+      ("set_surrounding_text" "sii" (nil nil nil))
+      ("set_text_change_cause" "u" (nil))
+      ("set_content_type" "uu" (nil nil))
+      ("set_cursor_rectangle" "iiii" (nil nil nil nil))
+      ("commit" "" ()))
+     (("enter" "o" ("wl_surface")) ("leave" "o" ("wl_surface"))
+      ("preedit_string" "?sii" (nil nil nil))
+      ("commit_string" "?s" (nil))
+      ("delete_surrounding_text" "uu" (nil nil))
+      ("done" "u" (nil))))))
 
 (fn (wl-call-with-interfaces t) ((function function))
   "Call FUNCTION with fresh dynamically scoped Wayland extension metadata.
@@ -334,7 +350,25 @@ Free all interface allocations on return or error; proxies must not outlive it."
   (listener (cffi:null-pointer) :type cffi:foreign-pointer)
   (mime nil :type (or null string)))
 
+(defstruct wayland-ime
+  "Text-input-v3 resources, focus lifetime, and double-buffered composition."
+  (manager nil :type (or null cffi:foreign-pointer))
+  (input nil :type (or null cffi:foreign-pointer))
+  (entered-p nil :type boolean)
+  (source nil :type (or null text-input))
+  (sent nil :type (or null text-input))
+  (serial 0 :type (unsigned-byte 32))
+  (sources (make-hash-table) :type hash-table)
+  (sync-p t :type boolean)
+  (preedit "" :type string)
+  (commit nil :type (or null string))
+  (cursor 0 :type integer)
+  (anchor 0 :type integer)
+  (before 0 :type integer)
+  (after 0 :type integer))
+
 (defstruct (wayland-wl-window (:constructor wayland-make-wl-window) (:copier wayland-copy-wl-window))
+  (ime (make-wayland-ime) :type wayland-ime)
   display registry compositor shell seat surface xdg toplevel
   decoration-manager decoration decoration-mode pending-decoration-mode
   viewporter viewport fractional-manager fractional-object
@@ -1044,10 +1078,211 @@ Free all interface allocations on return or error; proxies must not outlive it."
 (wayland-callback shell-ping ((serial :uint32))
           (wl-request proxy 3 nil (list (cons :uint32 serial))))
 
+(fn (wayland-ime-reset (values)) ((ime wayland-ime))
+  "Reset double-buffered text events after DONE or focus loss."
+  (setf (wayland-ime-preedit ime) "" (wayland-ime-commit ime) nil
+        (wayland-ime-cursor ime) 0 (wayland-ime-anchor ime) 0
+        (wayland-ime-before ime) 0 (wayland-ime-after ime) 0)
+  (values))
+
+(fn (wayland-ime-event (values))
+    ((source text-input) (phase symbol) (text string) (start integer)
+     (end integer) (cursor integer) (anchor integer) (visible boolean))
+  "Queue a typed composition update bound to the originating editor lifetime."
+  (wayland-queue-input :composition :id (text-input-id source)
+    :value (text-composition-make
+            :source source :phase phase :text text :start start :end end
+            :cursor cursor :anchor anchor :cursor-visible-p visible))
+  (values))
+
+(fn (wayland-ime-apply (values)) ((ime wayland-ime) (serial integer))
+  "Apply a compositor transaction in delete, commit, then preedit order."
+  (let* ((known (gethash serial (wayland-ime-sources ime)))
+         (source (wayland-ime-source ime)))
+    (setf (wayland-ime-sync-p ime) (= serial (wayland-ime-serial ime)))
+    (unwind-protect
+         (when (and known source
+                    (eq (text-input-token known) (text-input-token source)))
+           (let* ((text (text-input-text source))
+                  (left (min (text-input-cursor source) (text-input-anchor source)))
+                  (right (max (text-input-cursor source) (text-input-anchor source)))
+                  (start (text-encoding-index text
+                           (- (text-encoding-offset text left :utf-8)
+                              (wayland-ime-before ime)) :utf-8))
+                  (end (text-encoding-index text
+                         (+ (text-encoding-offset text right :utf-8)
+                            (wayland-ime-after ime)) :utf-8))
+                  (commit (wayland-ime-commit ime)))
+             ;; Reject malformed byte counts rather than splitting a character.
+             (when (and start end)
+               (when (or commit (plusp (wayland-ime-before ime))
+                         (plusp (wayland-ime-after ime)))
+                 ;; A deletion without COMMIT preserves the selected text and
+                 ;; its direction; an explicit empty commit deletes it.
+                 (let* ((replacement (or commit (subseq text left right)))
+                        (cursor (if commit (length commit)
+                                    (- (text-input-cursor source) left)))
+                        (anchor (if commit (length commit)
+                                    (- (text-input-anchor source) left))))
+                   (wayland-ime-event source :commit replacement start end
+                                      cursor anchor t)
+                   (setf source (text-input-replace source start end replacement)
+                         (text-input-cursor source) (+ start cursor)
+                         (text-input-anchor source) (+ start anchor)
+                         (wayland-ime-source ime) source
+                         left (min (text-input-cursor source)
+                                   (text-input-anchor source))
+                         right (max (text-input-cursor source)
+                                    (text-input-anchor source)))))
+               (let* ((preedit (wayland-ime-preedit ime))
+                      (hidden (and (= -1 (wayland-ime-cursor ime))
+                                   (= -1 (wayland-ime-anchor ime))))
+                      (cursor (if hidden 0 (text-encoding-index preedit
+                                             (wayland-ime-cursor ime) :utf-8)))
+                      (anchor (if hidden 0 (text-encoding-index preedit
+                                             (wayland-ime-anchor ime) :utf-8))))
+                 (when (and cursor anchor)
+                   (wayland-ime-event source
+                     (if (zerop (length preedit)) :cancel :preedit)
+                     preedit left right cursor anchor (not hidden)))))))
+      (wayland-ime-reset ime)
+      ;; Wayland events are ordered. Older acknowledged snapshots are no
+      ;; longer needed; retain newer requests until the compositor catches up.
+      (maphash (lambda (request source)
+                 (declare (ignore source))
+                 (when (< 0 (ldb (byte 32 0) (- serial request)) #x80000000)
+                   (remhash request (wayland-ime-sources ime))))
+               (wayland-ime-sources ime))))
+  (values))
+
+(wayland-callback wayland-text-enter ((surface :pointer))
+  (when (cffi:pointer-eq surface (wayland-wl-window-surface *wayland-window*))
+    (setf (wayland-ime-entered-p (wayland-wl-window-ime *wayland-window*)) t)))
+
+(wayland-callback wayland-text-leave ((surface :pointer))
+  (declare (ignore surface))
+  (let* ((ime (wayland-wl-window-ime *wayland-window*))
+         (source (wayland-ime-source ime)))
+    (when source
+      (wayland-ime-event source :cancel "" 0 0 0 0 t))
+    (setf (wayland-ime-entered-p ime) nil
+          (wayland-ime-source ime) nil (wayland-ime-sent ime) nil)
+    (wayland-ime-reset ime)))
+
+(wayland-callback wayland-text-preedit
+    ((text :string) (cursor :int32) (anchor :int32))
+  (let ((ime (wayland-wl-window-ime *wayland-window*)))
+    (setf (wayland-ime-preedit ime) (or text "")
+          (wayland-ime-cursor ime) cursor (wayland-ime-anchor ime) anchor)))
+
+(wayland-callback wayland-text-commit ((text :string))
+  (setf (wayland-ime-commit (wayland-wl-window-ime *wayland-window*))
+        (or text "")))
+
+(wayland-callback wayland-text-delete ((before :uint32) (after :uint32))
+  (let ((ime (wayland-wl-window-ime *wayland-window*)))
+    (setf (wayland-ime-before ime) before (wayland-ime-after ime) after)))
+
+(wayland-callback wayland-text-done ((serial :uint32))
+  (wayland-ime-apply (wayland-wl-window-ime *wayland-window*) serial))
+
+(fn (wayland-create-text-input (values)) ((window wayland-wl-window))
+  "Bind the optional input method protocol after registry discovery."
+  (let ((ime (wayland-wl-window-ime window)))
+    (when (and (wayland-ime-manager ime) (wayland-wl-window-seat window))
+      (setf (wayland-ime-input ime)
+            (wl-request (wayland-ime-manager ime) 1 "zwp_text_input_v3"
+              (list (cons :pointer (cffi:null-pointer))
+                    (cons :pointer (wayland-wl-window-seat window)))))
+      (wayland-attach-listener (wayland-ime-input ime)
+        (list (cffi:callback wayland-text-enter)
+              (cffi:callback wayland-text-leave)
+              (cffi:callback wayland-text-preedit)
+              (cffi:callback wayland-text-commit)
+              (cffi:callback wayland-text-delete)
+              (cffi:callback wayland-text-done)))))
+  (values))
+
+(fn (wayland-ime-surrounding (values string integer integer))
+    ((source text-input))
+  "Bound surrounding UTF-8 text to the protocol limit without splitting characters."
+  (let* ((text (text-input-text source))
+         (left (min (text-input-cursor source) (text-input-anchor source)))
+         (right (max (text-input-cursor source) (text-input-anchor source)))
+         (start left)
+         (end right)
+         (size (text-encoding-offset (subseq text left right) (- right left) :utf-8)))
+    (when (or (text-input-password-p source) (> size 3990))
+      (return-from wayland-ime-surrounding (values "" 0 0)))
+    (loop :while (and (> start 0) (< size 1990)) :do
+      (decf start)
+      (incf size (text-encoding-offset (string (char text start)) 1 :utf-8)))
+    (loop :while (and (< end (length text)) (< size 3990)) :do
+      (incf size (text-encoding-offset (string (char text end)) 1 :utf-8))
+      (incf end))
+    (let ((slice (subseq text start end)))
+      (values slice
+              (text-encoding-offset slice (- (text-input-cursor source) start) :utf-8)
+              (text-encoding-offset slice (- (text-input-anchor source) start) :utf-8)))))
+
+(fn (wayland-ime-send-state (values))
+    ((ime wayland-ime) (source text-input) (cause integer))
+  "Publish surrounding text, privacy hints and candidate-window geometry."
+  (multiple-value-bind (text cursor anchor) (wayland-ime-surrounding source)
+    (wl-request (wayland-ime-input ime) 3 nil
+      (list (cons :string text) (cons :int32 cursor) (cons :int32 anchor))))
+  (wl-request (wayland-ime-input ime) 4 nil (list (cons :uint32 cause)))
+  (wl-request (wayland-ime-input ime) 5 nil
+    (list (cons :uint32 (if (text-input-password-p source) #xc0 0))
+          (cons :uint32 (if (text-input-password-p source) 8 0))))
+  (let ((caret (text-input-caret source)))
+    (wl-request (wayland-ime-input ime) 6 nil
+      (list (cons :int32 (floor (box-x caret)))
+            (cons :int32 (floor (box-y caret)))
+            (cons :int32 (ceiling (box-width caret)))
+            (cons :int32 (ceiling (box-height caret))))))
+  (values))
+
+(fn (wayland-ime-same-document-p boolean)
+    ((a (or null text-input)) (b (or null text-input)))
+  "Distinguish native edits already predicted locally from application changes."
+  (and a b (eq (text-input-token a) (text-input-token b))
+       (string= (text-input-text a) (text-input-text b))
+       (= (text-input-cursor a) (text-input-cursor b))
+       (= (text-input-anchor a) (text-input-anchor b))))
+
+(fn (wayland-sync-text-input (values))
+    ((window wayland-wl-window) (context backend))
+  "Synchronize the focused editor without changing raw-backend input defaults."
+  (let* ((ime (wayland-wl-window-ime window))
+         (source (when (wayland-ime-entered-p ime) (backend-text-input context)))
+         (old (wayland-ime-sent ime)))
+    (when (and (wayland-ime-input ime)
+               (or (null old) (null source)
+                   (not (equalp old source)))
+               (or (null source) (wayland-ime-sync-p ime)))
+      (when (or (null old) (null source)
+                (not (eq (text-input-token old) (text-input-token source))))
+        (when old (wl-request (wayland-ime-input ime) 2 nil nil))
+        (when source (wl-request (wayland-ime-input ime) 1 nil nil))
+        (wayland-ime-reset ime))
+      (let ((predicted (wayland-ime-same-document-p
+                        source (wayland-ime-source ime))))
+        (unless predicted (clrhash (wayland-ime-sources ime)))
+        (when source (wayland-ime-send-state ime source (if predicted 0 1))))
+      (when (or old source)
+        (wl-request (wayland-ime-input ime) 7 nil nil)
+        (setf (wayland-ime-serial ime)
+              (ldb (byte 32 0) (1+ (wayland-ime-serial ime))))
+        (setf (gethash (wayland-ime-serial ime) (wayland-ime-sources ime)) source))
+      (setf (wayland-ime-source ime) source (wayland-ime-sent ime) source)))
+  (values))
+
 (wayland-callback registry-global
           ((name :uint32) (interface-name :string) (version :uint32))
           (when (member interface-name
                         '("wl_compositor" "xdg_wm_base" "wl_seat" "wl_shm"
+                          "zwp_text_input_manager_v3"
                           "wl_data_device_manager"
                           "zxdg_decoration_manager_v1" "wp_viewporter"
                           "wp_fractional_scale_manager_v1"
@@ -1068,6 +1303,9 @@ Free all interface allocations on return or error; proxies must not outlive it."
               (cond ((string= interface-name "wl_compositor")
                      (setf (wayland-wl-window-compositor *wayland-window*) object
                            (wayland-wl-window-compositor-version *wayland-window*) version))
+                    ((string= interface-name "zwp_text_input_manager_v3")
+                     (setf (wayland-ime-manager
+                            (wayland-wl-window-ime *wayland-window*)) object))
                     ((string= interface-name "wl_data_device_manager")
                      (setf (wayland-wl-window-clipboard-manager *wayland-window*) object))
                     ((string= interface-name "wl_shm")
@@ -1218,6 +1456,10 @@ Free all interface allocations on return or error; proxies must not outlive it."
 (fn (wayland-release-extensions (values)) ((window wayland-wl-window))
   "Release WINDOW's optional decoration, scaling, clipboard, and cursor resources."
   (wayland-close-paste window)
+  (let ((ime (wayland-wl-window-ime window)))
+    (wayland-destroy-extension (wayland-ime-input ime))
+    (wayland-destroy-extension (wayland-ime-manager ime))
+    (setf (wayland-ime-input ime) nil (wayland-ime-manager ime) nil))
   (wayland-release-incoming-offers window nil)
   (wayland-release-clipboard-source window)
   (dolist (proxy (list (wayland-wl-window-clipboard-device window)
@@ -1262,6 +1504,20 @@ Free all interface allocations on return or error; proxies must not outlive it."
 
 (wayland-callback toplevel-close ()
           (setf (wayland-wl-window-quit-p *wayland-window*) t))
+
+(fn (wayland-take-input list) ((window wayland-wl-window))
+  "Keep composition transactions separate from pointer-selection mutations."
+  (let* ((events (nreverse (shiftf (wayland-wl-window-events window) nil)))
+         (composition (position :composition events :key #'event-kind))
+         (end (if (eql composition 0)
+                  (position-if (lambda (event)
+                                 (not (eq :composition (event-kind event)))) events)
+                  ;; else
+                  composition)))
+    (when end
+      (setf (wayland-wl-window-events window) (reverse (nthcdr end events))
+            events (subseq events 0 end)))
+    events))
 
 (fn (wait-wayland (values)) (display (context backend) events)
   "Wait for display input, key repetition, or the context's next frame deadline."
@@ -1332,9 +1588,9 @@ Free all interface allocations on return or error; proxies must not outlive it."
           (wayland-poll-paste *wayland-window*)
           (wayland-sync-window-size *wayland-window*)
           (wayland-repeat-input)
-          (setf events (nreverse (shiftf (wayland-wl-window-events *wayland-window*)
-                                         nil)))
+          (setf events (wayland-take-input *wayland-window*))
           (backend-update context (wayland-wl-window-width *wayland-window*) (wayland-wl-window-height *wayland-window*) draw :events events)
+          (wayland-sync-text-input *wayland-window* context)
           (wayland-update-cursor)
           (gl-begin-gpu-frame gl-gpu)
           (backend-draw context renderer)
@@ -1360,6 +1616,7 @@ Free all interface allocations on return or error; proxies must not outlive it."
            :operation :run-window
            :format-control "Wayland registry roundtrip failed."))
   (wayland-create-clipboard-device *wayland-window*)
+  (wayland-create-text-input *wayland-window*)
   (unless (and (wayland-wl-window-compositor *wayland-window*)
                (wayland-wl-window-shell *wayland-window*))
     (error 'backend-error

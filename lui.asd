@@ -143,6 +143,7 @@
                              (:file "debug")
                              (:file "core")
                              (:file "widgets")
+                             (:file "composition")
                              (:file "interaction")
                              (:file "gallery")
                              (:file "seven-model")

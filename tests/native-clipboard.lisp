@@ -152,3 +152,59 @@
 (test-x11-paste-queue)
 (test-wayland-paste-queue)
 (format t "Native clipboard request ordering passed.~%")
+
+(defun test-x11-incremental-copy ()
+  "Round-trip large UTF-8 chunks, acknowledgement matching and final termination."
+  (let ((window (lui.backend::x11-make-x-window :display (cffi:null-pointer) :window 7))
+        (writes nil)
+        (masks nil)
+        (collected (make-array 0 :element-type '(unsigned-byte 8)
+                                :adjustable t :fill-pointer 0)))
+    (with-functions
+        ((lui.backend::x11-clipboard-operation
+          (lambda (display operation) (declare (ignore display))
+            (funcall operation) t))
+         (lui.backend::select-input
+          (lambda (display requestor mask)
+            (declare (ignore display))
+            (assert (= requestor 42)) (push mask masks) 1))
+         (lui.backend::intern-atom
+          (lambda (display name flag)
+            (declare (ignore display flag)) (assert (string= name "INCR")) 9))
+         (lui.backend::max-request-size
+          (lambda (display) (declare (ignore display)) 32768))
+         (lui.backend::change-property
+          (lambda (display requestor property target format mode bytes count)
+            (declare (ignore display mode))
+            (assert (= 42 requestor)) (assert (= 8 property))
+            (push (list target format count) writes)
+            (when (= format 8)
+              (dotimes (i count)
+                (vector-push-extend (cffi:mem-aref bytes :uint8 i) collected))) 1)))
+      (cffi:with-foreign-string ((bytes size) (make-string 150000 :initial-element #\λ)
+                                :encoding :utf-8)
+        (assert (lui.backend::x11-start-incremental window 42 8 10 bytes (1- size)))
+        (assert (equal writes '((9 32 1))))
+        (cffi:with-foreign-object (event '(:struct lui.backend::property-notify))
+          (setf (cffi:foreign-slot-value event '(:struct lui.backend::property-notify)
+                                         'lui.backend::window) 42
+                (cffi:foreign-slot-value event '(:struct lui.backend::property-notify)
+                                         'lui.backend::atom) 8
+                (cffi:foreign-slot-value event '(:struct lui.backend::property-notify)
+                                         'lui.backend::state) 0)
+          ;; PropertyNewValue must not trigger a premature send.
+          (lui.backend::x11-send-incremental window event)
+          (assert (= 1 (length writes)))
+          (setf (cffi:foreign-slot-value event '(:struct lui.backend::property-notify)
+                                         'lui.backend::state) 1)
+          (loop :while (plusp (length (lui.backend::x11-x-window-transfers window)))
+                :do (lui.backend::x11-send-incremental window event)))
+        (assert (= (1- size) (length collected)))
+        (dotimes (i (length collected))
+          (assert (= (aref collected i) (cffi:mem-aref bytes :uint8 i)))))
+      (assert (equal (first writes) '(10 8 0)))
+      (assert (equal masks '(0 #x400000)))
+      (assert (every (lambda (write) (<= (third write) 65536)) writes)))))
+
+(test-x11-incremental-copy)
+(format t "X11 large-copy incremental chunks and termination passed.~%")

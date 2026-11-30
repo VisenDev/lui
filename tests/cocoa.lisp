@@ -347,4 +347,5 @@
   #-darwin (format t "AppKit runtime smoke skipped: macOS unavailable.~%")
   #+darwin (format t "Cocoa native shared demo smoke test passed.~%"))
 
+(load (merge-pathnames "cocoa-ime.lisp" *load-truename*))
 (run-tests)

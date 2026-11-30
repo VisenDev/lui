@@ -6,14 +6,28 @@
 (cffi:define-foreign-library win32-gdi32 (:windows "gdi32.dll"))
 (cffi:define-foreign-library win32-kernel32 (:windows "kernel32.dll"))
 (cffi:define-foreign-library win32-gdiplus (:windows "gdiplus.dll"))
+(cffi:define-foreign-library win32-imm32 (:windows "imm32.dll"))
 (cffi:use-foreign-library win32-user32)
 (cffi:use-foreign-library win32-gdi32)
 (cffi:use-foreign-library win32-kernel32)
 (cffi:use-foreign-library win32-gdiplus)
+(cffi:use-foreign-library win32-imm32)
 
 (defmacro win32-api (name result &rest args)
   "Declare a Windows API function with its calling convention and foreign types."
   `(cffi:defcfun (,@name :convention :stdcall) ,result ,@args))
+
+(win32-api ("ImmGetContext" win32-imm-context) :pointer (window :pointer))
+(win32-api ("ImmReleaseContext" win32-imm-release) :int
+  (window :pointer) (context :pointer))
+(win32-api ("ImmGetCompositionStringW" win32-imm-string) :long
+  (context :pointer) (index :uint32) (buffer :pointer) (size :uint32))
+(win32-api ("ImmSetCandidateWindow" win32-imm-candidate) :int
+  (context :pointer) (form :pointer))
+(win32-api ("ImmAssociateContextEx" win32-imm-associate) :int
+  (window :pointer) (context :pointer) (flags :uint32))
+(win32-api ("ImmNotifyIME" win32-imm-notify) :int
+  (context :pointer) (action :uint32) (index :uint32) (value :uint32))
 
 (win32-api ("MsgWaitForMultipleObjectsEx" wait-messages) :uint
      (count :uint) (handles :pointer) (timeout :uint) (mask :uint) (flags
@@ -185,7 +199,9 @@
   (events nil :type list)
   quit error surrogate context suppress-system-char tracking-p
   (suppressed-spaces 0 :type integer)
-  (capture-p nil :type boolean))
+  (capture-p nil :type boolean)
+  (ime-source nil :type (or null text-input))
+  (ime-enabled-p t :type boolean))
 
 (defvar *win32-windows* (make-hash-table))
 (defvar *win32-class-counter* 0)
@@ -339,6 +355,94 @@
                            :buttons (logand wparam 3) :x x :y y))
   (values))
 
+(fn (win32-ime-string (or null string))
+    ((context cffi:foreign-pointer) (index integer))
+  "Read a counted UTF-16 composition string without requiring a terminator."
+  (let ((size (win32-imm-string context index (cffi:null-pointer) 0)))
+    (when (and (>= size 0) (evenp size))
+      (cffi:with-foreign-object (buffer :uint8 (max size 2))
+        (let ((count (win32-imm-string context index buffer size)))
+          (when (and (<= 0 count size) (evenp count))
+            (cffi:foreign-string-to-lisp buffer :count count
+                                         :encoding :utf-16le)))))))
+
+(fn (win32-ime-event (values))
+    ((window win32-win-window) (phase symbol) (text string) (offset integer))
+  "Queue preedit or committed UTF-16 input using the shared character-index model."
+  (let ((source (win32-win-window-ime-source window)))
+    (when source
+      (let* ((cursor (text-encoding-index text offset :utf-16))
+             (start (min (text-input-cursor source) (text-input-anchor source)))
+             (end (max (text-input-cursor source) (text-input-anchor source))))
+        (when cursor
+          (win32-queue-input window
+            (event-make :kind :composition :id (text-input-id source)
+              :value (text-composition-make
+                      :source source :phase phase :text text
+                      :start start :end end :cursor cursor :anchor cursor)))
+          (when (eq phase :commit)
+            (setf (win32-win-window-ime-source window)
+                  (text-input-replace source start end text)))))))
+  (values))
+
+(fn (win32-ime-compose (values))
+    ((window win32-win-window) (flags integer))
+  "Consume committed and preedit strings, leaving candidate UI to Windows."
+  (let ((context (win32-imm-context (win32-win-window-handle window))))
+    (unless (cffi:null-pointer-p context)
+      (unwind-protect
+           (progn
+             (when (logtest flags #x800)
+               (let ((text (win32-ime-string context #x800)))
+                 (when text
+                   (win32-ime-event window :commit text
+                     (text-encoding-offset text (length text) :utf-16)))))
+             (when (logtest flags #x8)
+               (let ((text (win32-ime-string context #x8))
+                     (cursor (win32-imm-string context #x80
+                                               (cffi:null-pointer) 0)))
+                 (when text
+                   (win32-ime-event window :preedit text (max 0 cursor)))))
+             (when (zerop flags) (win32-ime-event window :cancel "" 0)))
+        (win32-imm-release (win32-win-window-handle window) context))))
+  (values))
+
+(fn (win32-sync-ime (values)) ((window win32-win-window) (backend backend))
+  "Enable the IME only for an editor and position its candidate window at the caret."
+  (let* ((source (backend-text-input backend))
+         (previous (win32-win-window-ime-source window))
+         (enabled (not (null source)))
+         (handle (win32-win-window-handle window)))
+    (when (and previous
+               (or (null source)
+                   (not (eq (text-input-token previous) (text-input-token source)))
+                   (not (string= (text-input-text previous) (text-input-text source)))
+                   (/= (text-input-cursor previous) (text-input-cursor source))
+                   (/= (text-input-anchor previous) (text-input-anchor source))))
+      (let ((context (win32-imm-context handle)))
+        (unless (cffi:null-pointer-p context)
+          (unwind-protect
+               (win32-imm-notify context #x15 4 0)
+            (win32-imm-release handle context)))))
+    (unless (eq enabled (win32-win-window-ime-enabled-p window))
+      (win32-imm-associate handle (cffi:null-pointer) (if enabled #x10 0))
+      (setf (win32-win-window-ime-enabled-p window) enabled))
+    (setf (win32-win-window-ime-source window) source)
+    (when source
+      (let ((context (win32-imm-context handle))
+            (caret (text-input-caret source)))
+        (unless (cffi:null-pointer-p context)
+          (unwind-protect
+               ;; CANDIDATEFORM uses eight 32-bit words on both Win32 and Win64.
+               (cffi:with-foreign-object (form :int32 8)
+                 (dotimes (i 8) (setf (cffi:mem-aref form :int32 i) 0))
+                 (setf (cffi:mem-aref form :int32 1) #x40
+                       (cffi:mem-aref form :int32 2) (floor (box-x caret))
+                       (cffi:mem-aref form :int32 3) (ceiling (box-bottom caret)))
+                 (win32-imm-candidate context form))
+            (win32-imm-release handle context))))))
+  (values))
+
 (fn (win32-keyboard-message integer)
     ((window win32-win-window) handle (message integer) (wparam integer)
      (lparam integer))
@@ -416,6 +520,9 @@
 
       ;; Focus loss and pointer messages maintain capture and hover state.
       ((#x8 #x1f #x215)
+       (when (= message #x8)
+         (win32-ime-event window :cancel "" 0)
+         (setf (win32-win-window-ime-source window) nil))
        (win32-cancel-window-capture window message))
       (#x2a3
        (setf (win32-win-window-tracking-p window) nil)
@@ -429,6 +536,18 @@
        (win32-wheel-message window handle wparam x y))
 
       ;; Translate key messages before their associated character messages.
+      (#x281
+       ;; Keep native candidate UI, but paint composition inside the LUI field.
+       (return-from win32-window-message
+         (default-procedure handle message wparam
+                            (logand lparam (lognot #x80000000)))))
+      (#x10d
+       (when (win32-win-window-context window)
+         (win32-sync-ime window
+           (backend-pending-input (win32-win-window-context window)
+                                 (win32-win-window-events window)))))
+      (#x10f (win32-ime-compose window lparam))
+      (#x10e (win32-ime-event window :cancel "" 0))
       ((#x100 #x104)
        (return-from win32-window-message
          (win32-keyboard-message window handle message wparam lparam)))
@@ -678,10 +797,24 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
   (values))
 
 (fn (win32-pump-messages (values)) ((window win32-win-window))
-  "Dispatch queued Windows messages until none remain."
+  "Dispatch messages, finishing earlier edits before an IME transaction."
   (cffi:with-foreign-object (message '(:struct message))
     (loop :while
-          (plusp (peek-message message (win32-win-window-handle window) 0 0 1)) :do
+          (plusp (peek-message message (win32-win-window-handle window) 0 0 0)) :do
+          ;; Commit before a following pointer event can change its selection.
+          (when (find :composition (win32-win-window-events window)
+                      :key #'event-kind)
+            (return))
+          ;; The next frame publishes the caret/model resulting from these
+          ;; events before the IME takes its replacement snapshot.
+          (when (and (win32-win-window-events window)
+                     (member (cffi:foreign-slot-value
+                              message '(:struct message) 'message)
+                             '(#x10d #x10f)))
+            (return))
+          (unless (plusp (peek-message message
+                          (win32-win-window-handle window) 0 0 1))
+            (return))
           (translate-message message)
           (dispatch-message message)))
   (when (win32-win-window-error window) (error (win32-win-window-error window)))
@@ -716,6 +849,7 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
                    (= height (win32-win-window-height window)))
         (win32-resize-buffer window width height))))
   (backend-update context (win32-win-window-width window) (win32-win-window-height window) draw :events (nreverse (shiftf (win32-win-window-events window) nil)))
+  (win32-sync-ime window context)
   (win32-checked (reset-clip (win32-win-window-graphics window)))
   (win32-checked (clear-graphics (win32-win-window-graphics window) #xff202532))
   (when (win32-win-window-tracking-p window) (win32-update-cursor window))

@@ -155,6 +155,50 @@
 (defmethod backend-text-input-p ((backend backend))
   nil)
 
+(defstruct (text-input (:constructor text-input-make))
+  "Snapshot of a focused editor. Offsets count Lisp characters, not UTF bytes.
+TOKEN identifies this editor lifetime; PASSWORD-P forbids sharing TEXT with IMEs."
+  (id nil :type object-id)
+  (token nil :type object-id)
+  (text "" :type string)
+  (cursor 0 :type integer)
+  (anchor 0 :type integer)
+  (caret (box-make) :type box)
+  (password-p nil :type boolean))
+
+(defstruct (text-composition (:constructor text-composition-make))
+  "An IME update bound to a snapshot, with a replacement range in its TEXT.
+PREEDIT is visual only; COMMIT changes the application value; CANCEL clears it.
+CURSOR and ANCHOR are character offsets within the replacement TEXT."
+  (source (text-input-make) :type text-input)
+  (phase :preedit :type (member :preedit :commit :cancel))
+  (text "" :type string)
+  (start 0 :type integer)
+  (end 0 :type integer)
+  (cursor 0 :type integer)
+  (anchor 0 :type integer)
+  (cursor-visible-p t :type boolean))
+
+(fn (text-input-replace text-input)
+    ((source text-input) (start integer) (end integer) (replacement string))
+  "Predict a committed edit for subsequent events in the same native batch."
+  (assert (<= 0 start end (length (text-input-text source))))
+  (text-input-make
+   :id (text-input-id source) :token (text-input-token source)
+   :text (concatenate 'string (subseq (text-input-text source) 0 start)
+                      replacement (subseq (text-input-text source) end))
+   :cursor (+ start (length replacement)) :anchor (+ start (length replacement))
+   :caret (text-input-caret source) :password-p (text-input-password-p source)))
+
+(defgeneric backend-text-input (backend)
+  (:documentation "Return a focused editor snapshot or NIL for native IME state."))
+(defmethod backend-text-input ((backend backend)) nil)
+
+(defgeneric backend-text-caret (backend id)
+  (:documentation "Return the editor caret in logical client coordinates."))
+(defmethod backend-text-caret ((backend backend) id)
+  (declare (ignore id)) (box-make))
+
 (defgeneric backend-activation-p (backend)
   (:documentation "Backend capability: activation p."))
 (defmethod backend-activation-p ((backend backend))

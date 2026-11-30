@@ -20,6 +20,10 @@
     (sb-alien:struct cocoa-rect
                      (origin point)
                      (cocoa-size cocoa-size)))
+(sb-alien:define-alien-type cocoa-range
+    (sb-alien:struct cocoa-range
+                     (location sb-alien:unsigned-long)
+                     (length sb-alien:unsigned-long)))
 
 (defvar *cocoa-selectors* nil)
 
@@ -98,6 +102,10 @@
   (shape-paths (make-hash-table :test 'equalp) :type hash-table)
   (pointer-x -1 :type real) (pointer-y -1 :type real)
   (focused-p nil :type boolean)
+  (ime-source nil :type (or null text-input))
+  (ime-marked nil :type (or null text-composition))
+  (ime-events nil :type list)
+  (ime-key nil :type (or null event))
   (buttons 0 :type integer))
 (defvar *cocoa-app* nil)
 
@@ -306,6 +314,306 @@
            :format-arguments (list name)))
   (values))
 
+(fn (cocoa-ime-call (values &rest t)) ((function function) (fallback t))
+  "Contain errors/nonlocal exits and restore FP state at an IME callback boundary."
+  (let ((completed nil))
+    (unwind-protect
+         (handler-case
+             (multiple-value-prog1
+                 (cocoa-with-cocoa-float-mode (funcall function))
+               (setf completed t))
+           (error (condition)
+             (when *cocoa-app* (setf (cocoa-app-error *cocoa-app*) condition))
+             fallback))
+      (unless completed (return-from cocoa-ime-call fallback)))))
+
+(fn (cocoa-ime-display string) ()
+  "Return the native client's document including its uncommitted marked text."
+  (let ((source (cocoa-app-ime-source *cocoa-app*))
+        (marked (cocoa-app-ime-marked *cocoa-app*)))
+    (cond
+      ((null source) "")
+      (marked
+       (concatenate 'string
+         (subseq (text-input-text source) 0 (text-composition-start marked))
+         (text-composition-text marked)
+         (subseq (text-input-text source) (text-composition-end marked))))
+      (t (text-input-text source)))))
+
+(fn (cocoa-ime-range-values (values integer integer)) ((marked-p boolean))
+  "Return the client's selected or marked range in UTF-16 units."
+  (let ((source (cocoa-app-ime-source *cocoa-app*))
+        (marked (cocoa-app-ime-marked *cocoa-app*)))
+    (if (and source (or marked (not marked-p)))
+        (let* ((text (cocoa-ime-display))
+               (start (if marked
+                          (+ (text-composition-start marked)
+                             (if marked-p 0
+                                 (min (text-composition-cursor marked)
+                                      (text-composition-anchor marked))))
+                          (min (text-input-cursor source)
+                               (text-input-anchor source))))
+               (end (if marked
+                        (+ (text-composition-start marked)
+                           (if marked-p (length (text-composition-text marked))
+                               (max (text-composition-cursor marked)
+                                    (text-composition-anchor marked))))
+                        (max (text-input-cursor source)
+                             (text-input-anchor source))))
+               (offset (text-encoding-offset text start :utf-16)))
+          (values offset (- (text-encoding-offset text end :utf-16) offset)))
+        ;; else
+        (values #x7fffffffffffffff 0))))
+
+(fn (cocoa-ime-replacement (values integer integer string integer))
+    ((text string) (location integer) (count integer))
+  "Translate a presented UTF-16 replacement, preserving unreplaced marked text.
+Return model bounds, the complete replacement, and its inserted-text offset."
+  (let* ((source (cocoa-app-ime-source *cocoa-app*))
+         (marked (cocoa-app-ime-marked *cocoa-app*))
+         (display (cocoa-ime-display))
+         (start (if (= location #x7fffffffffffffff)
+                    (if marked (text-composition-start marked)
+                        (min (text-input-cursor source)
+                             (text-input-anchor source)))
+                    (text-encoding-index display location :utf-16)))
+         (end (if (= location #x7fffffffffffffff)
+                  (if marked (+ start (length (text-composition-text marked)))
+                      (max (text-input-cursor source) (text-input-anchor source)))
+                  (text-encoding-index display (+ location count) :utf-16))))
+    (unless (and start end)
+      (error 'backend-error :backend :cocoa :operation :composition-range
+             :format-control "IME replacement splits a UTF-16 character."))
+    (if marked
+        (let* ((mark-start (text-composition-start marked))
+               (mark-end (+ mark-start (length (text-composition-text marked))))
+               (left (min start mark-start))
+               (right (max end mark-end)))
+          (values left
+                  (+ (text-composition-end marked) (- right mark-end))
+                  (concatenate 'string (subseq display left start) text
+                               (subseq display end right))
+                  (- start left)))
+        ;; else
+        (values start end text 0))))
+
+(fn (cocoa-ime-update (values))
+    ((phase symbol) (text string) (location integer) (count integer)
+     (cursor integer) (selection-length integer))
+  "Queue one NSTextInputClient edit without changing the application model."
+  (when (and (eq phase :preedit) (zerop (length text)))
+    (setf phase :cancel))
+  (let ((source (cocoa-app-ime-source *cocoa-app*)))
+    (when source
+      (multiple-value-bind (start end replacement prefix)
+          (cocoa-ime-replacement text location count)
+        (let* ((at (text-encoding-index text cursor :utf-16))
+               (to (text-encoding-index text (+ cursor selection-length) :utf-16)))
+          (when (and at to)
+            (let ((update (text-composition-make
+                           :source source :phase phase :text replacement
+                           :start start :end end :cursor (+ prefix at)
+                           :anchor (+ prefix to))))
+              (push (event-make :kind :composition :id (text-input-id source)
+                               :value update)
+                    (cocoa-app-ime-events *cocoa-app*))
+              (setf (cocoa-app-ime-marked *cocoa-app*)
+                    (when (eq phase :preedit) update))
+              (when (eq phase :commit)
+                (setf (cocoa-app-ime-source *cocoa-app*)
+                      (text-input-replace source start end replacement)))))))))
+  (values))
+
+(fn (cocoa-ime-string string) ((object sb-sys:system-area-pointer))
+  "Read NSString or NSAttributedString supplied by the native input method."
+  (when (plusp (cocoa-message cocoa-objc-bool object "isKindOfClass:"
+                            cocoa-object (cocoa-objc-class "NSAttributedString")))
+    (setf object (cocoa-message cocoa-object object "string")))
+  (or (cocoa-message cocoa-utf8-string object "UTF8String") ""))
+
+(sb-alien:define-alien-callable cocoa-ime-has-mark cocoa-objc-bool
+  ((view cocoa-object) (selector cocoa-object))
+  (declare (ignore view selector))
+  (if (and *cocoa-app* (cocoa-app-ime-marked *cocoa-app*)) 1 0))
+
+(sb-alien:define-alien-callable cocoa-ime-mark-range cocoa-range
+  ((view cocoa-object) (selector cocoa-object))
+  (declare (ignore view selector))
+  (sb-alien:with-alien ((range cocoa-range))
+    (setf (sb-alien:slot range 'location) #x7fffffffffffffff
+          (sb-alien:slot range 'length) 0)
+    (cocoa-ime-call
+     (lambda ()
+       (multiple-value-bind (start count) (cocoa-ime-range-values t)
+         (setf (sb-alien:slot range 'location) start
+               (sb-alien:slot range 'length) count))) nil)
+    range))
+
+(sb-alien:define-alien-callable cocoa-ime-selection cocoa-range
+  ((view cocoa-object) (selector cocoa-object))
+  (declare (ignore view selector))
+  (sb-alien:with-alien ((range cocoa-range))
+    (setf (sb-alien:slot range 'location) #x7fffffffffffffff
+          (sb-alien:slot range 'length) 0)
+    (cocoa-ime-call
+     (lambda ()
+       (multiple-value-bind (start count) (cocoa-ime-range-values nil)
+         (setf (sb-alien:slot range 'location) start
+               (sb-alien:slot range 'length) count))) nil)
+    range))
+
+(sb-alien:define-alien-callable cocoa-ime-set-mark sb-alien:void
+  ((view cocoa-object) (selector cocoa-object) (text cocoa-object)
+   (selection cocoa-range) (replacement cocoa-range))
+  (declare (ignore view selector))
+  (cocoa-ime-call
+   (lambda ()
+     (cocoa-ime-update :preedit (cocoa-ime-string text)
+       (sb-alien:slot replacement 'location) (sb-alien:slot replacement 'length)
+       (sb-alien:slot selection 'location) (sb-alien:slot selection 'length))) nil))
+
+(sb-alien:define-alien-callable cocoa-ime-insert sb-alien:void
+  ((view cocoa-object) (selector cocoa-object) (text cocoa-object)
+   (replacement cocoa-range))
+  (declare (ignore view selector))
+  (cocoa-ime-call
+   (lambda ()
+     (let ((value (cocoa-ime-string text)))
+       (cocoa-ime-update :commit value
+         (sb-alien:slot replacement 'location) (sb-alien:slot replacement 'length)
+         (text-encoding-offset value (length value) :utf-16) 0))) nil))
+
+(sb-alien:define-alien-callable cocoa-ime-unmark sb-alien:void
+  ((view cocoa-object) (selector cocoa-object))
+  (declare (ignore view selector))
+  (cocoa-ime-call
+   (lambda ()
+     (let ((marked (cocoa-app-ime-marked *cocoa-app*)))
+       (when marked
+         (let ((text (text-composition-text marked)))
+           (cocoa-ime-update :commit text #x7fffffffffffffff 0
+             (text-encoding-offset text (length text) :utf-16) 0))))) nil))
+
+(sb-alien:define-alien-callable cocoa-ime-attributes cocoa-object
+  ((view cocoa-object) (selector cocoa-object))
+  (declare (ignore view selector))
+  (cocoa-ime-call
+   (lambda () (cocoa-message cocoa-object (cocoa-objc-class "NSArray") "array"))
+   (sb-sys:int-sap 0)))
+
+(sb-alien:define-alien-callable cocoa-ime-command sb-alien:void
+  ((view cocoa-object) (selector cocoa-object) (command cocoa-object))
+  (declare (ignore view selector command))
+  (cocoa-ime-call
+   (lambda ()
+     (when (cocoa-app-ime-key *cocoa-app*)
+       (push (cocoa-app-ime-key *cocoa-app*) (cocoa-app-ime-events *cocoa-app*))
+       (setf (cocoa-app-ime-key *cocoa-app*) nil))) nil))
+
+(sb-alien:define-alien-callable cocoa-ime-character sb-alien:unsigned-long
+  ((view cocoa-object) (selector cocoa-object) (point point))
+  (declare (ignore view selector point))
+  ;; The input method may fall back to the reported selection/caret.
+  #x7fffffffffffffff)
+
+(sb-alien:define-alien-callable cocoa-ime-substring cocoa-object
+  ((view cocoa-object) (selector cocoa-object) (range cocoa-range)
+   (actual (* cocoa-range)))
+  (declare (ignore view selector))
+  (cocoa-ime-call
+   (lambda ()
+     (block substring
+      (let ((source (cocoa-app-ime-source *cocoa-app*)))
+       (when (and source (not (text-input-password-p source)))
+         (let* ((text (cocoa-ime-display))
+                (start (text-encoding-index text
+                         (sb-alien:slot range 'location) :utf-16))
+                (end (text-encoding-index text
+                       (+ (sb-alien:slot range 'location)
+                          (sb-alien:slot range 'length)) :utf-16)))
+           (when (and start end)
+             (unless (sb-alien:null-alien actual)
+               (setf (sb-alien:deref actual) range))
+             (return-from substring
+               (cocoa-message cocoa-object
+                 (cocoa-message cocoa-object
+                   (cocoa-message cocoa-object
+                     (cocoa-objc-class "NSAttributedString") "alloc")
+                   "initWithString:" cocoa-object
+                   (cocoa-ns-string (subseq text start end))) "autorelease"))))))
+     (sb-sys:int-sap 0))) (sb-sys:int-sap 0)))
+
+(sb-alien:define-alien-callable cocoa-ime-first-rect cocoa-rect
+  ((view cocoa-object) (selector cocoa-object) (range cocoa-range)
+   (actual (* cocoa-range)))
+  (declare (ignore selector range))
+  (cocoa-with-rect (result 0 0 0 0)
+    (cocoa-ime-call
+     (lambda ()
+       (let ((source (cocoa-app-ime-source *cocoa-app*)))
+         (when source
+           (unless (sb-alien:null-alien actual)
+             (multiple-value-bind (start count) (cocoa-ime-range-values nil)
+               (setf (sb-alien:slot (sb-alien:deref actual) 'location) start
+                     (sb-alien:slot (sb-alien:deref actual) 'length) count)))
+           (let ((caret (text-input-caret source)))
+             (cocoa-with-rect (local (box-x caret) (box-y caret)
+                                    (box-width caret) (box-height caret))
+               (setf result
+                     (cocoa-message cocoa-rect (cocoa-app-window *cocoa-app*)
+                       "convertRectToScreen:" cocoa-rect
+                       (cocoa-message cocoa-rect view "convertRect:toView:"
+                         cocoa-rect local cocoa-object (sb-sys:int-sap 0))))))))) nil)
+    result))
+
+(fn (cocoa-install-ime (values))
+    ((class sb-sys:system-area-pointer) (bool-signature string))
+  "Install the NSTextInputClient contract on both Cocoa view classes."
+  (cocoa-install-method class "hasMarkedText" 'cocoa-ime-has-mark bool-signature)
+  (cocoa-install-method class "markedRange" 'cocoa-ime-mark-range "{_NSRange=QQ}@:")
+  (cocoa-install-method class "selectedRange" 'cocoa-ime-selection "{_NSRange=QQ}@:")
+  (cocoa-install-method class "setMarkedText:selectedRange:replacementRange:"
+                        'cocoa-ime-set-mark "v@:@{_NSRange=QQ}{_NSRange=QQ}")
+  (cocoa-install-method class "insertText:replacementRange:"
+                        'cocoa-ime-insert "v@:@{_NSRange=QQ}")
+  (cocoa-install-method class "unmarkText" 'cocoa-ime-unmark "v@:")
+  (cocoa-install-method class "validAttributesForMarkedText"
+                        'cocoa-ime-attributes "@@:")
+  (cocoa-install-method class "doCommandBySelector:" 'cocoa-ime-command "v@::")
+  (cocoa-install-method class "characterIndexForPoint:"
+                        'cocoa-ime-character "Q@:{CGPoint=dd}")
+  (cocoa-install-method class "attributedSubstringForProposedRange:actualRange:"
+                        'cocoa-ime-substring "@@:{_NSRange=QQ}^{_NSRange=QQ}")
+  (cocoa-install-method class "firstRectForCharacterRange:actualRange:"
+                        'cocoa-ime-first-rect
+                        "{CGRect={CGPoint=dd}{CGSize=dd}}@:{_NSRange=QQ}^{_NSRange=QQ}")
+  (sb-alien:alien-funcall
+   (sb-alien:extern-alien "class_addProtocol"
+     (function cocoa-objc-bool cocoa-object cocoa-object))
+   class (sb-alien:alien-funcall
+          (sb-alien:extern-alien "objc_getProtocol"
+            (function cocoa-object sb-alien:c-string)) "NSTextInputClient"))
+  (values))
+
+(fn (cocoa-sync-ime (values)) ()
+  "Publish the completed editor state and discard marked text on external edits."
+  (let ((source (when (cocoa-app-focused-p *cocoa-app*)
+                  (backend-text-input (cocoa-app-context *cocoa-app*))))
+        (previous (cocoa-app-ime-source *cocoa-app*)))
+    (when (and previous
+               (or (null source)
+                   (not (eq (text-input-token source) (text-input-token previous)))
+                   (not (string= (text-input-text source)
+                                 (text-input-text previous)))
+                   (/= (text-input-cursor source) (text-input-cursor previous))
+                   (/= (text-input-anchor source) (text-input-anchor previous))))
+      (setf (cocoa-app-ime-marked *cocoa-app*) nil)
+      (cocoa-message sb-alien:void
+        (cocoa-message cocoa-object (cocoa-app-view *cocoa-app*) "inputContext")
+        "discardMarkedText"))
+    (setf (cocoa-app-ime-source *cocoa-app*) source))
+  (values))
+
 (fn (cocoa-view-class sb-sys:system-area-pointer) (&optional accelerated)
   "Find or create the LUI view class for AppKit or accelerated OpenGL drawing."
   (let* ((name (if accelerated "LuiOpenGLView" "LuiDrawingView"))
@@ -324,6 +632,7 @@
             (bool-signature (if (member :arm64 *features*) "B@:" "c@:")))
         (unwind-protect
              (progn
+               (cocoa-install-ime class bool-signature)
                (cocoa-install-method class "isFlipped" 'flipped bool-signature)
                (cocoa-install-method class "acceptsFirstResponder" 'flipped
                                bool-signature)
@@ -533,39 +842,87 @@
                              type (cocoa-app-buttons *cocoa-app*)))
                       :x x :y y)))))
 
+(fn (cocoa-next-event sb-sys:system-area-pointer)
+    ((application sb-sys:system-area-pointer) (remove-p boolean))
+  "Peek or remove the next immediately available AppKit event."
+  (cocoa-message cocoa-object application
+    "nextEventMatchingMask:untilDate:inMode:dequeue:"
+    sb-alien:unsigned-long #xffffffffffffffff
+    cocoa-object (cocoa-message cocoa-object (cocoa-objc-class "NSDate")
+                               "distantPast")
+    cocoa-object (sb-alien:extern-alien "NSDefaultRunLoopMode" cocoa-object)
+    cocoa-objc-bool (if remove-p 1 0)))
+
+(fn (cocoa-interpret-input boolean)
+    ((native sb-sys:system-area-pointer) (view sb-sys:system-area-pointer)
+     (input (or null event)))
+  "Let AppKit compose editor text; retain application command shortcuts."
+  (when (and (cocoa-app-ime-source *cocoa-app*)
+             (= 10 (cocoa-message sb-alien:unsigned-long native "type"))
+             (cocoa-same-object-p
+              (cocoa-message cocoa-object native "window")
+              (cocoa-message cocoa-object view "window"))
+             (not (logtest (logior (ash 1 18) (ash 1 20))
+                           (cocoa-message sb-alien:unsigned-long
+                                          native "modifierFlags"))))
+    (setf (cocoa-app-ime-key *cocoa-app*) input)
+    (unwind-protect
+         (cocoa-message sb-alien:void view "interpretKeyEvents:"
+           cocoa-object (cocoa-message cocoa-object (cocoa-objc-class "NSArray")
+                          "arrayWithObject:" cocoa-object native))
+      (setf (cocoa-app-ime-key *cocoa-app*) nil))
+    t))
+
 (fn (cocoa-poll-cocoa-events (vector event)) (application view)
-  "Drain native events, dispatch AppKit messages, and collect translated LUI input."
-  (let ((events nil))
-    (loop :for event :=
-          (cocoa-message cocoa-object application
-                   "nextEventMatchingMask:untilDate:inMode:dequeue:"
-                   sb-alien:unsigned-long #xffffffffffffffff
-                   cocoa-object (cocoa-message cocoa-object (cocoa-objc-class "NSDate") "distantPast")
-                   cocoa-object
-                   (sb-alien:extern-alien "NSDefaultRunLoopMode" cocoa-object)
-                   cocoa-objc-bool 1)
+  "Collect native input, finishing preceding edits before interpreting an IME key."
+  (let ((events nil)
+        (deferred-p nil))
+    (loop :for event := (cocoa-next-event application nil)
           :until (cocoa-null-object-p event)
-          :do (let ((input (cocoa-event event view)))
-                (when input (push input events))
-                ;; Preserve unhandled application shortcuts and native chrome.
-                (unless (and input
-                             (= 10 (cocoa-message sb-alien:unsigned-long
-                                            event "type")))
-                  (cocoa-message sb-alien:void application "sendEvent:"
-                           cocoa-object event))))
+          :do
+          ;; Snapshot the model/caret after earlier clicks and keys have run.
+          (when (and events (= 10 (cocoa-message sb-alien:unsigned-long
+                                                event "type")))
+            (setf deferred-p t)
+            (return))
+          (setf event (cocoa-next-event application t))
+          (let* ((input (cocoa-event event view))
+                 (interpreted (cocoa-interpret-input event view input)))
+            (cond
+              (interpreted
+               (setf events (nconc (cocoa-app-ime-events *cocoa-app*) events)
+                     (cocoa-app-ime-events *cocoa-app*) nil))
+              (input (push input events)))
+            ;; Preserve unhandled application shortcuts and native chrome.
+            (unless (or interpreted
+                        (and input (= 10 (cocoa-message sb-alien:unsigned-long
+                                                        event "type"))))
+              (cocoa-message sb-alien:void application "sendEvent:"
+                             cocoa-object event))
+            (when (and interpreted events)
+              (setf deferred-p t)
+              (return))))
     ;; Sample physical state only after draining historical drag events.
-    (when (and (logbitp 0 (cocoa-app-buttons *cocoa-app*))
+    (when (and (not deferred-p)
+               (logbitp 0 (cocoa-app-buttons *cocoa-app*))
                (not (logbitp 0 (cocoa-message sb-alien:unsigned-long
-                                        (cocoa-objc-class "NSEvent")
-                                        "pressedMouseButtons"))))
+                                 (cocoa-objc-class "NSEvent")
+                                 "pressedMouseButtons"))))
       (setf (cocoa-app-buttons *cocoa-app*) 0)
       (push (event-make :kind :cancel :buttons 0) events))
     (let ((cancel
            (cocoa-focus-event
             (and (not (zerop (cocoa-message cocoa-objc-bool application "isActive")))
-                 (not (zerop (cocoa-message cocoa-objc-bool (cocoa-app-window *cocoa-app*)
-                                      "isKeyWindow")))))))
-      (when cancel (push cancel events)))
+                 (not (zerop (cocoa-message cocoa-objc-bool
+                               (cocoa-app-window *cocoa-app*) "isKeyWindow")))))))
+      (when cancel
+        (when (cocoa-app-ime-source *cocoa-app*)
+          (cocoa-ime-update :cancel "" #x7fffffffffffffff 0 0 0)
+          (setf events (nconc (cocoa-app-ime-events *cocoa-app*) events)
+                (cocoa-app-ime-events *cocoa-app*) nil))
+        (setf (cocoa-app-ime-marked *cocoa-app*) nil
+              (cocoa-app-ime-source *cocoa-app*) nil)
+        (push cancel events)))
     (coerce (nreverse events) '(vector event))))
 
 (fn (cocoa-install-pointer-tracking (values)) (view frame)
@@ -787,6 +1144,7 @@
                  (let* ((bounds (cocoa-message cocoa-rect view "bounds"))
                         (cocoa-size (sb-alien:slot bounds 'cocoa-size)))
                    (backend-update context (sb-alien:slot cocoa-size 'width) (sb-alien:slot cocoa-size 'height) draw :events events))
+                 (cocoa-sync-ime)
                  (cocoa-update-cursor (cocoa-app-pointer-x *cocoa-app*)
                                 (cocoa-app-pointer-y *cocoa-app*))
                  (cocoa-message sb-alien:void application

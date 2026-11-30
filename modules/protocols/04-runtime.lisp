@@ -16,7 +16,7 @@ DRAGGING-P is resolved from capture and the supplied physical button state.
 MODIFIERS records keyboard Shift, Control, Alt and Super/Command in bits 0-3."
   (kind :move :type
         (member :move :press :release :tab :activate :change
-                :key :text :scroll :cancel))
+                :key :text :composition :scroll :cancel))
   (button :primary :type (member :primary :secondary))
   (clicks 1 :type integer)
   (dragging-p nil :type boolean)

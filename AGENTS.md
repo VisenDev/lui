@@ -14,7 +14,8 @@ in `AGENTS.md` and application documentation in docstrings and
   are outside that budget. Prefer simplicity over artificial compression; flag
   any tradeoff that would reduce lines by making the implementation harder to
   understand. `make loc` reports cloc counts; also check physical line totals.
-  The user approved exceeding this cap for the ECL/Emscripten web backend.
+  The user approved exceeding this cap for the ECL/Emscripten web backend,
+  and the API/code cost of the full native composition model.
 - This is a work-in-progress API. When replacing an API, remove the retired form
   and migrate its in-tree callers and documentation. Do not retain compatibility
   shims for obsolete APIs.
@@ -256,7 +257,8 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | --- | --- |
 | Core and native drawing | `make test-core test-native` |
 | Linux clipboard queues | `make test-native-clipboard` (X11 protocol mocks and Wayland pipes; no display server) |
-| Native input methods | `make test-native-ime` (XIM UTF-8/status/overflow mocks; real IME interaction still needs desktop validation) |
+| X11 live large-copy transfer | Load `scripts/setup.lisp` then `tests/x11-incremental.lisp` in SBCL with `DISPLAY`; uses a private selection, not the desktop clipboard |
+| Native input methods | `make test-native-ime` (XIM, Wayland transaction and Win32 UTF-16 mocks); Cocoa range/callback checks run in `make test PLATFORM=cocoa` |
 | Font lookup | `make test-fonts` (fresh process, Linux saved executable and simulated Darwin exclusion) |
 | Portable source runner | `sbcl --script tests/run.lisp`, `clisp -q -q tests/run.lisp`, `ecl -shell tests/run.lisp` |
 | Browser build / serve | `make web-ecl-build` / `make web-ecl-demo`; `PORT` defaults to 8000 |
@@ -300,11 +302,23 @@ and embeds the WebAssembly runtime and app for offline use; `docs/index.html` is
   Unix terminal support uses
   terminfo. Recorded tested revision: `89f9cb6f21bc7e981a04ce0d6361ae73dde49c4f`.
 - X11 needs Xlib and GLX/OpenGL; Wayland needs libwayland, xkbcommon, EGL/OpenGL,
-  and a compositor. Win32 uses User32/GDI32/Kernel32/GDI+. Cocoa is SBCL-only
+  and a compositor. Win32 uses User32/GDI32/Kernel32/GDI+/Imm32. Cocoa is SBCL-only
   and requires AppKit/Objective-C. PDF uses cl-pdf and native font outlines;
   visible text uses vector outlines with a positioned Unicode ActualText layer
   for selection/search. PDF extraction tests require Poppler's `pdftotext`.
-- Native IME/clipboard coverage and Wayland text-input support remain incomplete.
+- Native composition uses protocol snapshots and `:composition` events. Preedit
+  stays separate from application values; commits carry character-indexed
+  replacement and selection ranges. Snapshots bind to an editor lifetime and
+  reject stale model/focus updates. Native caret rectangles use widget geometry.
+  Wayland uses optional text-input-v3, Windows uses IMM32, and Cocoa implements
+  NSTextInputClient. X11 uses UTF-8 XIM commits with IM-owned composition UI.
+  Core and adapter mocks pass on Linux; real X11/Wayland window smoke tests do
+  not establish interactive IME success. Windows and macOS runtime IME checks
+  still require their native hosts. Do not claim those configurations verified.
+  Password fields withhold surrounding text from native input methods.
+  X11 clipboard copies use INCR for large payloads, with acknowledged chunks,
+  timed-out transfer cleanup and scoped X error handling for vanished peers.
+  A real 400,000-byte private-selection round trip is covered by the live test.
   Full native complex-script shaping is deferred by user decision: keep the
   existing dependencies rather than add HarfBuzz/FriBidi or platform shapers.
   Terminal grapheme display/width limitations belong to uncursed; the user

@@ -818,6 +818,62 @@ Fall back to its background role, or the current toolkit for an empty frame."
                color 1 1.5f0)
       (bar 1 5 12 1.5f0) (bar 3 0 2 4) (bar 9 0 2 4))))
 
+(fn (text-field-presentation (values string (or null integer) (or null integer)))
+    ((widget widget) (state (or null edit-state)))
+  "Resolve composition for painting, masking the complete display for passwords."
+  (multiple-value-bind (text cursor anchor)
+      (if state
+          (editor-presentation (widget-value widget) state)
+          ;; else
+          (values (widget-value widget) nil nil))
+    (values (if (widget-password-p widget)
+                (make-string (length text) :initial-element #\*) text)
+            (when cursor (max 0 (min (length text) cursor)))
+            (when anchor (max 0 (min (length text) anchor))))))
+
+(defmethod backend-text-caret ((context context) id)
+  "Use the same toolkit geometry, wrapping and font metrics as editor painting."
+  (let* ((node (gethash id (context-ids context)))
+         (widget (and node (element-content node)))
+         (state (gethash id (context-state context)))
+         (renderer (backend-renderer context)))
+    (unless (and widget renderer (typep state 'edit-state))
+      (return-from backend-text-caret (box-make)))
+    (let* ((font (widget-font renderer widget))
+           (area (text-box widget (element-box node)))
+           (start 0))
+      (multiple-value-bind (text cursor) (text-field-presentation widget state)
+        (loop :for line :across (font-wrap-text font text (box-width area))
+              :for top :from (box-y area) :by (font-line-height font)
+              :for end := (+ start (length line))
+              :when (<= start cursor end) :do
+                (return-from backend-text-caret
+                  (box-make :x (+ (box-x area)
+                                  (font-text-width font (subseq text start cursor)))
+                            :y top :width 1 :height (font-line-height font)))
+              :do (setf start (min (length text) (1+ end)))))
+    (element-box node))))
+
+(fn (paint-editor-preedit (values))
+    ((renderer renderer) (font font) (widget widget)
+     (state (or null edit-state)) (text string) (start integer) (end integer)
+     (x real) (top real))
+  "Underline pending composition without exposing it as the application value."
+  (let ((update (and state (edit-state-composition state))))
+    (when (and update
+               (editor-composition-valid-p (widget-value widget) state update))
+      (let ((left (max start (text-composition-start update)))
+            (right (min end (+ (text-composition-start update)
+                               (length (text-composition-text update))))))
+        (when (< left right)
+          (renderer-shape renderer
+            (box-make
+             :x (+ x (font-text-width font (subseq text start left)))
+             :y (+ top (font-baseline font) 1)
+             :width (font-text-width font (subseq text left right)) :height 1)
+            0 (widget-foreground widget) 1)))))
+  (values))
+
 (fn (%paint-text-field (values))     ((renderer renderer) (node element))
   "Paint editor contents, selection, and caret within the text field's inner clip."
   (let* ((widget (element-content node))
@@ -826,14 +882,11 @@ Fall back to its background role, or the current toolkit for an empty frame."
          (x (box-x area))
          (y (box-y area))
          (width (box-width area))
-         (text (widget-display-value widget))
          (state (when (focused-p node)
                   (gethash (element-id node) (context-state *context*))))
-         (cursor (when (typep state 'edit-state)
-                   (max 0 (min (length text) (edit-state-cursor state)))))
-         (anchor (when cursor
-                   (max 0 (min (length text) (edit-state-anchor state)))))
          (start 0))
+    (multiple-value-bind (text cursor anchor)
+        (text-field-presentation widget state)
 
     ;; Empty editors show their placeholder instead of an empty value.
     (when (zerop (length text))
@@ -867,15 +920,20 @@ Fall back to its background role, or the current toolkit for an empty frame."
                           ;; else
                           (widget-foreground widget)))
 
+          (paint-editor-preedit renderer font widget state text start end x top)
+
           ;; Draw the caret last so it remains visible over text and selection.
-          (when (and cursor (<= start cursor end))
+          (when (and cursor (<= start cursor end)
+                     (or (null (edit-state-composition state))
+                         (text-composition-cursor-visible-p
+                          (edit-state-composition state))))
             (renderer-shape renderer
                    (box-make :x (+ x (font-text-width
                                       font (subseq text start cursor)))
                              :y top :width 1 :height (font-line-height font))
                    0 (widget-foreground widget) 1))
           ;; Wrapping and explicit newlines each consume one separator.
-          (setf start (min (length text) (1+ end)))))
+          (setf start (min (length text) (1+ end))))))
   (values))
 
 (fn (draw-paint-canvas (values)) ((renderer renderer) (node element))

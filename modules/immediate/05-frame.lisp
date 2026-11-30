@@ -647,6 +647,15 @@ ID types are unrestricted and may differ between vector elements."
 (fn (route-frame-event (values)) ((context context) (event event) (resized
                                                                    boolean))
   "Route EVENT against completed geometry and enqueue it for its owning widget."
+  ;; IME commits belong to the editor that requested them, never a new focus.
+  (when (eq (event-kind event) :composition)
+    (let ((update (event-value event)))
+      (unless (and (typep update 'text-composition)
+                   (equal (event-id event)
+                          (text-input-id (text-composition-source update)))
+                   (equal (context-focus context)
+                          (text-input-id (text-composition-source update))))
+        (return-from route-frame-event (values)))))
   (when (event-id event)
     (setf event (event-copy event)
       (event-id event) (widget-id (event-id event) context)))

@@ -138,6 +138,8 @@
 (x11-binding ("XSendEvent" send-event) :int
          (display :pointer) (window :ulong) (propagate :int) (mask :long)
          (event :pointer))
+(x11-binding ("XSetErrorHandler" x11-set-error-handler) :pointer
+             (handler :pointer))
 (x11-binding ("XMaxRequestSize" max-request-size) :long (display :pointer))
 
 (cffi:defcstruct property-notify
@@ -215,6 +217,13 @@
   "Bind a GLX context to its window with floating-point traps masked."
   (x11-call-glx #'%make-current display window context))
 
+(defstruct x11-transfer
+  (requestor 0 :type integer) (property 0 :type integer) (target 0 :type integer)
+  (bytes (make-array 0 :element-type '(unsigned-byte 8))
+         :type (vector (unsigned-byte 8)))
+  (offset 0 :type integer)
+  (time (get-internal-real-time) :type integer))
+
 (defstruct (x11-x-window (:constructor x11-make-x-window) (:copier x11-copy-x-window))
   display context
   (input-method (cffi:null-pointer) :type cffi:foreign-pointer)
@@ -228,6 +237,8 @@
   (paste-bytes (make-array 0 :element-type '(unsigned-byte 8)
                             :adjustable t :fill-pointer 0)
                :type (vector (unsigned-byte 8)))
+  (transfers (make-array 0 :element-type 'x11-transfer)
+             :type (vector x11-transfer))
   (clipboard 0 :type integer) (clipboard-text nil :type (or null string))
   (width 720 :type integer) (height 520 :type integer)
   (cursors (make-hash-table :test 'eq) :type hash-table)
@@ -386,6 +397,12 @@
                        ;; else
                        (cffi:foreign-slot-value event '(:struct selection-notify)
                                                 'property))))
+    ;; Outgoing INCR transfers also subscribe to foreign PropertyNotify events.
+    (unless (= (x11-x-window-window window)
+               (if incremental
+                   (cffi:foreign-slot-value event '(:struct property-notify) 'window)
+                   (cffi:foreign-slot-value event '(:struct selection-notify) 'requestor)))
+      (return-from x11-receive-clipboard (values)))
     (when (and (not incremental) (zerop property))
       (setf (x11-x-window-paste-receiver window) nil))
     (when (and (x11-x-window-paste-receiver window)
@@ -422,6 +439,113 @@
     (send-event display requestor 0 0 reply)
     (flush-display display)))
 
+(defvar *x11-clipboard-display* (cffi:null-pointer))
+(defvar *x11-clipboard-error* nil)
+(defvar *x11-previous-error-handler* (cffi:null-pointer))
+
+(cffi:defcallback x11-clipboard-error :int ((display :pointer) (error :pointer))
+  (if (cffi:pointer-eq display *x11-clipboard-display*)
+      (progn (setf *x11-clipboard-error* t) 0)
+      ;; else
+      (cffi:foreign-funcall-pointer *x11-previous-error-handler* ()
+                                    :pointer display :pointer error :int)))
+
+(fn (x11-clipboard-operation boolean)
+    ((display cffi:foreign-pointer) (operation function))
+  "Check clipboard X requests without letting vanished requestors abort the process.
+Flush preceding requests before temporarily trapping this display's X errors."
+  (sync-display display 0)
+  (let* ((*x11-clipboard-display* display)
+         (*x11-clipboard-error* nil)
+         (*x11-previous-error-handler*
+          (x11-set-error-handler (cffi:callback x11-clipboard-error))))
+    (unwind-protect
+         (progn (funcall operation) (sync-display display 0)
+                (not *x11-clipboard-error*))
+      (unwind-protect (sync-display display 0)
+        (x11-set-error-handler *x11-previous-error-handler*)))))
+
+(fn (x11-start-incremental boolean)
+    ((window x11-x-window) (requestor integer) (property integer)
+     (target integer) (bytes cffi:foreign-pointer) (count integer))
+  "Announce an INCR transfer and retain its encoded bytes until acknowledged."
+  (let* ((display (x11-x-window-display window))
+         (data (make-array count :element-type '(unsigned-byte 8)))
+         (transfer (make-x11-transfer :requestor requestor :property property
+                                     :target target :bytes data)))
+    (dotimes (i count) (setf (aref data i) (cffi:mem-aref bytes :uint8 i)))
+    (when (x11-clipboard-operation display
+            (lambda ()
+              ;; Our own window already subscribes to property changes.
+              (unless (= requestor (x11-x-window-window window))
+                (select-input display requestor #x400000))
+              (cffi:with-foreign-object (size :ulong)
+                (setf (cffi:mem-ref size :ulong) count)
+                (change-property display requestor property
+                  (intern-atom display "INCR" 0) 32 0 size 1))))
+      (setf (x11-x-window-transfers window)
+            (concatenate '(vector x11-transfer)
+              (remove-if (lambda (old)
+                           (and (= requestor (x11-transfer-requestor old))
+                                (= property (x11-transfer-property old))))
+                         (x11-x-window-transfers window))
+              (vector transfer)))
+      t)))
+
+(fn (x11-finish-transfer (values))
+    ((window x11-x-window) (transfer x11-transfer))
+  "Release transfer storage and the now-unused foreign property subscription."
+  (setf (x11-x-window-transfers window)
+        (remove transfer (x11-x-window-transfers window)))
+  (let ((requestor (x11-transfer-requestor transfer))
+        (display (x11-x-window-display window)))
+    (unless (or (= requestor (x11-x-window-window window))
+                (find requestor (x11-x-window-transfers window)
+                      :key #'x11-transfer-requestor))
+      (x11-clipboard-operation display
+        (lambda () (select-input display requestor 0)))))
+  (values))
+
+(fn (x11-send-incremental (values)) ((window x11-x-window) (event cffi:foreign-pointer))
+  "Send one bounded chunk per PropertyDelete acknowledgement, then a terminator."
+  (let* ((display (x11-x-window-display window))
+         (requestor (cffi:foreign-slot-value event '(:struct property-notify) 'window))
+         (property (cffi:foreign-slot-value event '(:struct property-notify) 'atom))
+         (transfer (find-if
+                    (lambda (item)
+                      (and (= requestor (x11-transfer-requestor item))
+                           (= property (x11-transfer-property item))))
+                    (x11-x-window-transfers window))))
+    (when (and transfer
+               (= 1 (cffi:foreign-slot-value event '(:struct property-notify) 'state)))
+      (let* ((data (x11-transfer-bytes transfer))
+             (offset (x11-transfer-offset transfer))
+             (count (min (- (length data) offset)
+                         (max 1 (- (* 4 (max-request-size display)) 64))
+                         65536))
+             (success
+              (x11-clipboard-operation display
+                (lambda ()
+                  (cffi:with-foreign-object (bytes :uint8 (max 1 count))
+                    (dotimes (i count) (setf (cffi:mem-aref bytes :uint8 i)
+                                            (aref data (+ offset i))))
+                    (change-property display requestor property
+                      (x11-transfer-target transfer) 8 2 bytes count))))))
+        (incf (x11-transfer-offset transfer) count)
+        (setf (x11-transfer-time transfer) (get-internal-real-time))
+        (when (or (not success) (zerop count))
+          (x11-finish-transfer window transfer)))))
+  (values))
+
+(fn (x11-expire-transfers (values)) ((window x11-x-window))
+  "Release encoded buffers when a requestor abandons an incremental transfer."
+  (let ((now (get-internal-real-time)))
+    (loop :for transfer :across (x11-x-window-transfers window)
+          :when (> (- now (x11-transfer-time transfer))
+                   (* 30 internal-time-units-per-second))
+            :do (x11-finish-transfer window transfer)))
+  (values))
+
 (fn (x11-selection-request integer) ((window x11-x-window) event)
   "Serve supported clipboard targets and send a selection notification."
   (let* ((display (x11-x-window-display window))
@@ -445,8 +569,11 @@
                (loop :for atom :in (list targets utf8 text-atom 31)
                      :for index :from 0
                      :do (setf (cffi:mem-aref atoms :ulong index) atom))
-               (change-property display requestor destination 4 32 0 atoms 4))
-             (setf result destination))
+               (when (x11-clipboard-operation display
+                       (lambda ()
+                         (change-property display requestor destination
+                                          4 32 0 atoms 4)))
+                 (setf result destination))))
 
             ;; Encode text for the requested target, replacing non-Latin-1 characters.
             ((member target (list utf8 text-atom 31))
@@ -461,15 +588,21 @@
                         ;; else
                         text)
                     :encoding (if legacy :iso-8859-1 :utf-8))
-                 ;; Refuse an oversized direct transfer without an X error.
-                 (when (< byte-size (- (* 4 (max-request-size display)) 64))
-                   (change-property display requestor destination
-                                    (if legacy 31 utf8) 8 0
-                                    bytes (1- byte-size))
+                 (when (if (< byte-size (- (* 4 (max-request-size display)) 64))
+                           (x11-clipboard-operation display
+                             (lambda ()
+                               (change-property display requestor destination
+                                 (if legacy 31 utf8) 8 0 bytes (1- byte-size))))
+                           ;; else
+                           (x11-start-incremental window requestor destination
+                             (if legacy 31 utf8) bytes (1- byte-size)))
                    (setf result destination)))))))
 
         ;; Notify the requestor even when the target or transfer was rejected.
-        (x11-notify-selection display requestor selection target result time)))))
+        (x11-clipboard-operation display
+          (lambda ()
+            (x11-notify-selection display requestor selection target result time)))
+        0))))
 
 (fn (x11-key-name string) ((code integer))
   "Name an X keysym for shared editor commands and printable shortcuts."
@@ -616,6 +749,7 @@
     ((window x11-x-window) (delete
                         integer))
   "Drain pending X events, translating input and tracking window resize and closure."
+  (x11-expire-transfers window)
   (let ((display (x11-x-window-display window))
         (events nil)
         (quit nil))
@@ -663,7 +797,9 @@
                        (x11-x-window-height window) (max 1 height))))
               (29 (setf (x11-x-window-clipboard-text window) nil))
               (30 (x11-selection-request window event))
-              ((28 31) (x11-receive-clipboard window event))
+              (28 (x11-send-incremental window event)
+                  (x11-receive-clipboard window event))
+              (31 (x11-receive-clipboard window event))
               (33
                (when (= (cffi:mem-ref
                          (cffi:foreign-slot-pointer

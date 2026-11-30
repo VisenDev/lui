@@ -241,7 +241,7 @@ test-native-clipboard:
 
 .PHONY: test-native-ime
 test-native-ime:
-	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --load tests/native-ime.lisp
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --load tests/native-ime.lisp --load tests/wayland-ime.lisp --load tests/win32-ime.lisp
 
 test-fonts:
 	$(SBCL) --script tests/font-search.lisp

@@ -38,6 +38,7 @@
 (%lui.tests.core:run-tests)
 
 (load "tests/widgets.lisp")
+(load "tests/composition.lisp")
 
 (%lui.tests.widgets:run-tests)
 

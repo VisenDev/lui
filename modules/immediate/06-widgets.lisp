@@ -278,7 +278,65 @@ Most applications should use the public LUI controls."
   (cursor 0 :type integer)
   (anchor 0 :type integer)
   (kill "" :type string)
+  (composition nil :type (or null text-composition))
+  (input-token (gensym "EDITOR") :type symbol)
+  (input-active-p nil :type boolean)
   (last-command nil :type symbol))
+
+(fn (editor-set-input-active (values)) ((state edit-state) (active boolean))
+  "Invalidate native snapshots whenever an editor gains or loses focus."
+  (unless (eq active (edit-state-input-active-p state))
+    (setf (edit-state-input-active-p state) active
+          (edit-state-input-token state) (gensym "EDITOR")
+          (edit-state-composition state) nil))
+  (values))
+
+(fn (editor-composition-valid-p boolean)
+    ((text string) (state edit-state) (update text-composition))
+  "Reject stale updates after model changes, editor replacement or invalid ranges."
+  (let ((source (text-composition-source update)))
+    (and (eq (edit-state-input-token state) (text-input-token source))
+         (string= text (text-input-text source))
+         (= (edit-state-cursor state) (text-input-cursor source))
+         (= (edit-state-anchor state) (text-input-anchor source))
+         (<= 0 (text-composition-start update) (text-composition-end update)
+             (length text))
+         (<= 0 (text-composition-cursor update)
+             (length (text-composition-text update)))
+         (<= 0 (text-composition-anchor update)
+             (length (text-composition-text update))))))
+
+(fn (editor-composition string)
+    ((text string) (state edit-state) (update text-composition))
+  "Apply a validated IME update while keeping preedit separate from model text."
+  (when (editor-composition-valid-p text state update)
+    (case (text-composition-phase update)
+      (:preedit (setf (edit-state-composition state) update))
+      (:cancel (setf (edit-state-composition state) nil))
+      (:commit
+       (setf (edit-state-composition state) nil
+             text (replace-editor-selection text state
+                    (text-composition-start update) (text-composition-end update)
+                    (text-composition-text update))
+             (edit-state-cursor state)
+             (+ (text-composition-start update) (text-composition-cursor update))
+             (edit-state-anchor state)
+             (+ (text-composition-start update) (text-composition-anchor update))))))
+  text)
+
+(fn (editor-presentation (values string integer integer))
+    ((text string) (state edit-state))
+  "Return displayed text and selection, including pending composition only visually."
+  (let ((update (edit-state-composition state)))
+    (if (and update (editor-composition-valid-p text state update))
+        (let ((start (text-composition-start update)))
+          (values (concatenate 'string (subseq text 0 start)
+                               (text-composition-text update)
+                               (subseq text (text-composition-end update)))
+                  (+ start (text-composition-cursor update))
+                  (+ start (text-composition-anchor update))))
+        ;; else
+        (values text (edit-state-cursor state) (edit-state-anchor state)))))
 
 (fn (focused-widget-data (or null widget)) ((context context))
   "Find the focused widget in the previous completed layout, or return NIL."
@@ -491,10 +549,15 @@ Events include semantic Readline keys, text insertion, and replacement changes."
         (move-editor-cursor text state (edit-state-cursor state) t)
         (setf (edit-state-anchor state)
               (max 0 (min (length text) (edit-state-anchor state))))
+        (unless (eq (event-kind event) :composition)
+          (setf (edit-state-composition state) nil))
         (let ((start (min (edit-state-cursor state) (edit-state-anchor
                                                      state)))
               (end (max (edit-state-cursor state) (edit-state-anchor state))))
           (case (event-kind event)
+            (:composition
+             (when (typep (event-value event) 'text-composition)
+               (setf text (editor-composition text state (event-value event)))))
             (:change
              (when (stringp (event-value event))
                (setf text (event-value event))
@@ -579,7 +642,12 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
                   (setf (gethash id (context-state *context*))
                         (make-edit-state :cursor (length value)
                                          :anchor (length value))))))
-         (setf value (edit-text value state events)))))
+         ;; Commits routed before a later blur still belong to this editor.
+         (when (equal id (context-focus *context*))
+           (editor-set-input-active state t))
+         (setf value (edit-text value state events))
+         (unless (equal id (context-focus *context*))
+           (editor-set-input-active state nil)))))
 
     ;; Present radio choices as selected state, without leaking :choice.
     (apply #'declare-widget kind style id text
