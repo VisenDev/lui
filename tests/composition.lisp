@@ -37,6 +37,12 @@
             (funcall (find-symbol "EDITOR-PRESENTATION" :lui) value state)
           (assert (string= "日本b" display))
           (assert (= 2 cursor anchor)))
+        ;; Hover is not an editing action and must preserve native preedit.
+        (frame (vector (lui.protocols:event-make :kind :move :x 5 :y 5)))
+        (assert (string= "日本b"
+                        (funcall (find-symbol "EDITOR-PRESENTATION" :lui)
+                                 value state)))
+        (assert (not changed))
         (frame (vector (composition-event source :cancel "" 0 1)))
         (assert (string= "ab" value))
         (assert (string= value
@@ -56,6 +62,22 @@
         (setf (lui:context-focus context) field)
         (frame (vector (composition-event source :commit "STALE" 0 1)))
         (assert (string= "日本b" value)))
+      ;; Returning to the same field does not revive its former IME lifetime.
+      (let ((source (lui.protocols:backend-text-input context)))
+        (frame (vector (composition-event source :preedit "仮" 0 1)))
+        (frame (vector (lui.protocols:event-make :kind :tab)
+                       (lui.protocols:event-make :kind :tab)
+                       (composition-event source :commit "STALE" 0 1)))
+        (assert (equal field (lui:context-focus context)))
+        (assert (string= "日本b" value))
+        (assert (not changed))
+        (assert (not (eq (lui.protocols:text-input-token source)
+                         (lui.protocols:text-input-token
+                          (lui.protocols:backend-text-input context)))))
+        (assert (string= value
+                        (funcall (find-symbol "EDITOR-PRESENTATION" :lui)
+                                 value (gethash field
+                                                (lui:context-state context))))))
       ;; A commit received before Tab must survive the later focus change.
       (let ((source (lui.protocols:backend-text-input context)))
         (frame (vector (composition-event source :commit "語" 0 1)

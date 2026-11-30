@@ -601,14 +601,14 @@ Events include semantic Readline keys, text insertion, and replacement changes."
         :for event := (elt events event-index) :do
         ;; Native composition ranges remain exact character offsets. Ordinary
         ;; editing expands externally supplied selections to complete clusters.
-        (normalize-editor-selection
-         text state (unless (eq (event-kind event) :composition) (editor-segmenter)))
-        (unless (eq (event-kind event) :composition)
+        (when (member (event-kind event) '(:key :text :change))
+          (normalize-editor-selection text state (editor-segmenter))
           (setf (edit-state-composition state) nil))
         (let ((start (min (edit-state-cursor state) (edit-state-anchor
                                                      state)))
               (end (max (edit-state-cursor state) (edit-state-anchor state))))
           (case (event-kind event)
+            (:blur (editor-set-input-active state nil))
             (:composition
              (when (typep (event-value event) 'text-composition)
                (setf text (editor-composition text state (event-value event)))))
@@ -696,12 +696,10 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
                   (setf (gethash id (context-state *context*))
                         (make-edit-state :cursor (length value)
                                          :anchor (length value))))))
-         ;; Commits routed before a later blur still belong to this editor.
-         (when (equal id (context-focus *context*))
-           (editor-set-input-active state t))
+         ;; Apply ordered focus losses before publishing the final focus state.
          (setf value (edit-text value state events))
-         (unless (equal id (context-focus *context*))
-           (editor-set-input-active state nil)))))
+         (editor-set-input-active state
+                                  (equal id (context-focus *context*))))))
 
     ;; Present radio choices as selected state, without leaking :choice.
     (apply #'declare-widget kind style id text

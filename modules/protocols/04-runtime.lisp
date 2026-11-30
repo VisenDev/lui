@@ -11,12 +11,13 @@ keep compound IDs stable and do not mutate them after declaration."
   "Backend-neutral input: a kind, target ID, optional key/value, and coordinates.
 BUTTONS is NIL when unknown; otherwise bit 0 means primary and bit 1 secondary,
 with zero meaning no buttons held. :CANCEL ends capture without activation.
+:BLUR records an ordered widget focus loss and invalidates editor snapshots.
 KEY holds a lui.key constant; lui.key:backward marks reverse Tab traversal.
 DRAGGING-P is resolved from capture and the supplied physical button state.
 MODIFIERS records keyboard Shift, Control, Alt and Super/Command in bits 0-3."
   (kind :move :type
         (member :move :press :release :tab :activate :change
-                :key :text :composition :scroll :cancel))
+                :key :text :composition :scroll :cancel :blur))
   (button :primary :type (member :primary :secondary))
   (clicks 1 :type integer)
   (dragging-p nil :type boolean)

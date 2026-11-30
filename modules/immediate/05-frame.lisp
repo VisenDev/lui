@@ -733,19 +733,34 @@ ID types are unrestricted and may differ between vector elements."
       (funcall (context-popup-draw context) nil)))
   events)
 
+(fn (record-frame-focus-change (values))
+    ((context context) (previous object-id))
+  "Queue focus loss after earlier edits, even if this batch later restores focus."
+  (when (and previous (not (equal previous (context-focus context))))
+    (push (event-make :kind :blur :id previous)
+          (gethash previous (context-events context))))
+  (values))
+
 (fn (route-frame-input (values))
     ((context context) (event event) (resized boolean))
   "Route one input and any synchronous clipboard delivery before the next."
-  (when (and (not resized) *context-menu-input*
-             (funcall *context-menu-input* context event))
-    (return-from route-frame-input (values)))
-  (let ((routed (if (and (not resized) (context-input-handler context))
-                    (funcall (context-input-handler context) context event)
-                    ;; else
-                    event)))
-    (when routed (route-frame-event context routed resized)))
+  (let ((previous (context-focus context)))
+    (unwind-protect
+         (progn
+           (when (and (not resized) *context-menu-input*
+                      (funcall *context-menu-input* context event))
+             (return-from route-frame-input (values)))
+           (let ((routed
+                   (if (and (not resized) (context-input-handler context))
+                       (funcall (context-input-handler context) context event)
+                       ;; else
+                       event)))
+             (when routed (route-frame-event context routed resized))))
+      (record-frame-focus-change context previous)))
   (dolist (posted (nreverse (shiftf (context-posted-events context) nil)))
-    (route-frame-event context posted resized))
+    (let ((previous (context-focus context)))
+      (route-frame-event context posted resized)
+      (record-frame-focus-change context previous)))
   (values))
 
 (fn (begin-frame (eql t)) ((context context) (width real) (height real)
