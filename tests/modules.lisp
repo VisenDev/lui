@@ -1,7 +1,7 @@
 ;; Fresh-process protocol isolation and generic extension tests.
 (load "scripts/setup.lisp")
 (asdf:load-system "lui/protocols")
-(dolist (name '("LUI" "LUI.BACKEND" "LUI.RETAINED" "LUI.FONT" "ZPB-TTF"))
+(dolist (name '("LUI" "LUI.BACKEND" "LUI.RETAINED" "LUI.FONT" "LUI.GRAPHEME" "ZPB-TTF"))
   (assert (null (find-package name))))
 
 ;; Key symbols remain isolated from CL and are not protocol reexports.
@@ -56,6 +56,7 @@
                            :backend :test-engine :min-fps 0) nil)
           (lui.protocols:configuration-error () t)))
 (assert (null (find-package "LUI.BACKEND")))
+(assert (null (find-package "LUI.GRAPHEME")))
 ;; Contexts share the same state and deadline implementation as raw backends.
 (let* ((context (lui:make-context :min-fps 2 :max-fps 100))
        (lui:*context* context))

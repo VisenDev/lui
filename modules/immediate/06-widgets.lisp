@@ -417,11 +417,43 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
             :do (incf index direction)))
     (if (minusp direction) (1+ index) index)))
 
+(fn (editor-segmenter (or null text-segmenter)) ()
+  "Use the current window's text policy, including direct EDIT-VALUE calls."
+  (when (and (boundp '*context*) *context*)
+    (context-text-segmenter *context*)))
+
+(fn (editor-boundary integer)
+    ((text string) (position integer)
+     &optional ((bias (member :floor :ceiling :nearest)) :nearest))
+  "Resolve a character offset under the current window's segmentation policy."
+  (text-boundary (editor-segmenter) text position bias))
+
+(fn (editor-step integer) ((text string) (position integer) (direction integer))
+  "Move one editable unit while retaining character offsets in editor state."
+  (editor-boundary text (+ position direction)
+                   (if (minusp direction) :floor :ceiling)))
+
+(fn (normalize-editor-selection (values))
+    ((text string) (state edit-state) (segmenter (or null text-segmenter)))
+  "Clamp selections outward to whole units; collapsed carets use the nearest edge."
+  (let ((cursor (edit-state-cursor state))
+        (anchor (edit-state-anchor state)))
+    (setf (edit-state-cursor state)
+          (text-boundary segmenter text cursor
+                         (cond ((< cursor anchor) :floor)
+                               ((> cursor anchor) :ceiling) (t :nearest)))
+          (edit-state-anchor state)
+          (text-boundary segmenter text anchor
+                         (cond ((< anchor cursor) :floor)
+                               ((> anchor cursor) :ceiling) (t :nearest)))))
+  (values))
+
 (fn (move-editor-cursor (values))
     ((text string) (state edit-state) (position integer) &optional
-     ((extend boolean) nil))
-  "Clamp the caret to TEXT and collapse selection unless EXTEND is true."
-  (setf (edit-state-cursor state) (max 0 (min (length text) position)))
+     ((extend boolean) nil)
+     ((bias (member :floor :ceiling :nearest)) :nearest))
+  "Clamp the caret to an editable boundary and collapse selection unless extended."
+  (setf (edit-state-cursor state) (editor-boundary text position bias))
   (unless extend
     (setf (edit-state-anchor state) (edit-state-cursor state)))
   (values))
@@ -434,10 +466,22 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
         (edit-state-anchor state) (edit-state-cursor state))
   (concatenate 'string (subseq text 0 start) replacement (subseq text end)))
 
+(fn (editor-replace string)
+    ((text string) (state edit-state) (start integer) (end integer)
+     (replacement string))
+  "Replace complete editable units, then place the caret after any joined cluster."
+  (let ((next (replace-editor-selection
+               text state (editor-boundary text start :floor)
+               (editor-boundary text end :ceiling) replacement)))
+    (move-editor-cursor next state (edit-state-cursor state) nil :ceiling)
+    next))
+
 (fn (kill-editor-selection string)
     ((text string) (state edit-state) (start integer) (end integer)
      (backward boolean))
   "Remove START..END and append to a consecutive kill in the proper direction."
+  (setf start (editor-boundary text start :floor)
+        end (editor-boundary text end :ceiling))
   (when (< start end)
     (let ((killed (subseq text start end)))
       (setf (edit-state-kill state)
@@ -452,7 +496,7 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
 
                 ;; else
                 killed)))
-    (setf text (replace-editor-selection text state start end "")))
+    (setf text (editor-replace text state start end "")))
   text)
 
 (fn (move-editor-line (values))
@@ -476,12 +520,13 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
   "Apply a caret-motion KEY and report whether it was handled."
   (let ((cursor (edit-state-cursor state)))
     (flet ((move-to (position &optional extend)
-             (move-editor-cursor text state position extend)))
+             (move-editor-cursor text state position extend
+                                 (if (< position cursor) :floor :ceiling))))
       (case key
-        (lui.key:left (move-to (if (< start end) start (1- cursor))))
-        (lui.key:right (move-to (if (< start end) end (1+ cursor))))
-        (lui.key:shift-left (move-to (1- cursor) t))
-        (lui.key:shift-right (move-to (1+ cursor) t))
+        (lui.key:left (move-to (if (< start end) start (editor-step text cursor -1))))
+        (lui.key:right (move-to (if (< start end) end (editor-step text cursor 1))))
+        (lui.key:shift-left (move-to (editor-step text cursor -1) t))
+        (lui.key:shift-right (move-to (editor-step text cursor 1) t))
         (lui.key:home (move-to (line-start text cursor)))
         (lui.key:end (move-to (line-end text cursor)))
         (lui.key:shift-home (move-to (line-start text cursor) t))
@@ -500,6 +545,18 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
         (otherwise (return-from editor-motion-p nil)))))
   t)
 
+(fn (transpose-editor-units string) ((text string) (state edit-state))
+  "Transpose adjacent editable units without splitting combining or emoji clusters."
+  (let* ((end (editor-step text (edit-state-cursor state) 1))
+         (middle (editor-step text end -1))
+         (start (editor-step text middle -1)))
+    (when (and (plusp (edit-state-cursor state)) (< start middle end))
+      (setf text (concatenate 'string (subseq text 0 start)
+                              (subseq text middle end) (subseq text start middle)
+                              (subseq text end)))
+      (move-editor-cursor text state end nil :ceiling)))
+  text)
+
 (fn (edit-text-key string)
     ((text string) (state edit-state) (key lui.key:key)
      (start integer) (end integer))
@@ -509,11 +566,11 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
   (let ((cursor (edit-state-cursor state)))
     (case key
       (lui.key:backspace
-       (when (= start end) (setf start (max 0 (1- cursor))))
-       (setf text (replace-editor-selection text state start end "")))
+       (when (= start end) (setf start (editor-step text cursor -1)))
+       (setf text (editor-replace text state start end "")))
       (lui.key:delete
-       (when (= start end) (setf end (min (length text) (1+ cursor))))
-       (setf text (replace-editor-selection text state start end "")))
+       (when (= start end) (setf end (editor-step text cursor 1)))
+       (setf text (editor-replace text state start end "")))
       (lui.key:kill-end
        (when (= start end)
          (setf end (line-end text cursor))
@@ -529,14 +586,10 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
        (when (= start end) (setf end (word-position text cursor 1)))
        (setf text (kill-editor-selection text state start end nil)))
       (lui.key:yank
-       (setf text (replace-editor-selection
+       (setf text (editor-replace
                    text state start end (edit-state-kill state))))
       (lui.key:transpose
-       (when (and (plusp cursor) (> (length text) 1))
-         (let ((right (min cursor (1- (length text)))))
-           (setf text (copy-seq text))
-           (rotatef (char text (1- right)) (char text right))
-           (move-editor-cursor text state (1+ right)))))
+       (setf text (transpose-editor-units text state)))
       (otherwise nil)))
   text)
 
@@ -546,9 +599,10 @@ Return the new text; preserve the editor's kill/yank state between frames.
 Events include semantic Readline keys, text insertion, and replacement changes."
   (loop :for event-index :below (length events)
         :for event := (elt events event-index) :do
-        (move-editor-cursor text state (edit-state-cursor state) t)
-        (setf (edit-state-anchor state)
-              (max 0 (min (length text) (edit-state-anchor state))))
+        ;; Native composition ranges remain exact character offsets. Ordinary
+        ;; editing expands externally supplied selections to complete clusters.
+        (normalize-editor-selection
+         text state (unless (eq (event-kind event) :composition) (editor-segmenter)))
         (unless (eq (event-kind event) :composition)
           (setf (edit-state-composition state) nil))
         (let ((start (min (edit-state-cursor state) (edit-state-anchor
@@ -563,7 +617,7 @@ Events include semantic Readline keys, text insertion, and replacement changes."
                (setf text (event-value event))
                (move-editor-cursor text state (length text))))
             (:text
-             (setf text (replace-editor-selection
+             (setf text (editor-replace
                          text state start end (event-value event))))
             (:key
              (setf text (edit-text-key text state (event-key event) start

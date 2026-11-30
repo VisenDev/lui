@@ -1,5 +1,43 @@
 (in-package #:lui.protocols)
 
+(defstruct text-segmenter
+  "Provider of editable text boundaries, expressed as Lisp character offsets.
+A base provider allows every character boundary; specialized providers may
+keep grapheme clusters intact. Boundary vectors are read-only to callers.")
+
+(defgeneric text-segmenter-boundaries (segmenter text)
+  (:documentation "Return strictly increasing character offsets including 0 and LENGTH.
+The returned integer vector is read-only. Providers own their Unicode policy."))
+
+(defmethod text-segmenter-boundaries ((segmenter text-segmenter) text)
+  (let ((result (make-array (1+ (length text)) :element-type 'integer)))
+    (dotimes (i (length result) result) (setf (aref result i) i))))
+
+(fn (text-boundary integer)
+    ((segmenter (or null text-segmenter)) (text string) (position integer)
+     &optional ((bias (member :floor :ceiling :nearest)) :nearest))
+  "Clamp POSITION to an editable boundary. NIL preserves character-based editing.
+BIAS chooses the lower, upper, or nearest boundary; nearest ties use the lower."
+  (let ((at (max 0 (min (length text) position))))
+    (unless segmenter (return-from text-boundary at))
+    (let* ((boundaries (text-segmenter-boundaries segmenter text))
+           (low 0)
+           (high (1- (length boundaries))))
+      (loop :while (< low high) :do
+        (let ((middle (floor (+ low high) 2)))
+          (if (< (aref boundaries middle) at)
+              (setf low (1+ middle))
+              ;; else
+              (setf high middle))))
+      (let ((right (aref boundaries low))
+            (left (aref boundaries (max 0 (1- low)))))
+        (if (= at right) at
+            ;; else
+            (ecase bias
+              (:floor left)
+              (:ceiling right)
+              (:nearest (if (<= (- at left) (- right at)) left right))))))))
+
 (fn (text-character-units integer) ((char character) (encoding symbol))
   "Return the UTF-8 byte or UTF-16 code-unit length of CHAR."
   (let ((code (char-code char)))

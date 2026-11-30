@@ -30,7 +30,8 @@ in `AGENTS.md` and application documentation in docstrings and
   events, layout children, contours, and colors. Configuration plists, control
   alists, Lisp forms, and internal pending-event queues can remain lists.
 - Use one package per module: `lui.protocols`, `lui` (immediate UI),
-  `lui.backend`, `lui.font`, `lui.key`, and `lui.retained`. Each module
+  `lui.backend`, `lui.font`, `lui.key`, `lui.retained`, and optional
+  `lui.grapheme`. Each module
   declares its exports in
   `package.lisp`. Implementation packages may use `:use`.
 - Define backend, font and renderer protocols with standard generic functions
@@ -255,6 +256,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 
 | Task | Command / notes |
 | --- | --- |
+| Optional SBCL grapheme editing | `make test-grapheme` (fresh-process isolation, editing, pointer boundaries, IME ranges) |
 | Core and native drawing | `make test-core test-native` |
 | Linux clipboard queues | `make test-native-clipboard` (X11 protocol mocks and Wayland pipes; no display server) |
 | X11 live large-copy transfer | Load `scripts/setup.lisp` then `tests/x11-incremental.lisp` in SBCL with `DISPLAY`; uses a private selection, not the desktop clipboard |
@@ -321,6 +323,15 @@ and embeds the WebAssembly runtime and app for offline use; `docs/index.html` is
   A real 400,000-byte private-selection round trip is covered by the live test.
   Full native complex-script shaping is deferred by user decision: keep the
   existing dependencies rather than add HarfBuzz/FriBidi or platform shapers.
+  Optional `lui/grapheme` uses SBCL's built-in `sb-unicode:graphemes`, with no
+  foreign library or separately maintained Unicode tables. Select a fresh
+  `lui.grapheme:make-segmenter` per window through `lui:run :text-segmenter`
+  or `lui:make-context :text-segmenter`. Loading it does not enable it globally.
+  The dependency-free boundary protocol lives in `lui.protocols`; the provider
+  lives in `modules/grapheme`. ECL/CLISP and browser builds omit this module.
+  Keyboard editing and native pointer selection respect grapheme boundaries;
+  IME replacement ranges remain exact character offsets. Unicode coverage
+  follows the installed SBCL. Keep this optional, per the user's decision.
   Terminal grapheme display/width limitations belong to uncursed; the user
   requested leaving that dependency's behavior unchanged. Do not infer support from a
   successful build. A browser long-press check can skip when the engine also

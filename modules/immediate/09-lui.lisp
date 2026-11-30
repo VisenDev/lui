@@ -5,6 +5,7 @@
      ((width (or null real)) nil) ((height (or null real)) nil)
      ((interactive boolean) t) ((context-menu-p boolean) t)
      ((on-close (or null function)) nil)
+     ((text-segmenter (or null text-segmenter)) nil)
      ((min-fps real) 1) ((max-fps (or null real)) 240))
   "Run the same immediate-mode DRAW function on any registered backend.
 Backend-specific window, DOM, input, frame, and lifetime management stay in LUI.
@@ -21,10 +22,14 @@ termination, terminal EOF and one-frame runs do not call the guard. Browsers
 may show only their generic tab-close prompt after user interaction; explicit
 REQUEST-CLOSE closes the mounted app. UNMOUNT remains unconditional cleanup.
 Double-click selects words; triple-click selects newline-delimited paragraphs.
+TEXT-SEGMENTER optionally supplies grapheme-aware editing for this window;
+NIL keeps character-based editing. Load LUI/GRAPHEME on SBCL and pass
+(LUI.GRAPHEME:MAKE-SEGMENTER) to use SBCL's Unicode boundaries.
 INTERACTIVE NIL renders one frame (useful for tests and terminal snapshots)."
   (backend-check-rates min-fps max-fps)
   (let ((*backend-options*
-          (list :min-fps min-fps :max-fps max-fps :on-close on-close))
+          (list :min-fps min-fps :max-fps max-fps :on-close on-close
+                :text-segmenter text-segmenter))
         (*backend-kind* :immediate)
         (*context-menu-p* context-menu-p))
     (backend-open draw :backend backend :title title

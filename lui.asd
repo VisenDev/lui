@@ -18,6 +18,23 @@
                              (:file "protocols/07-font")
                              (:file "protocols/08-renderer")))))
 
+#+sb-unicode
+(defsystem "lui/grapheme"
+  :description "Optional pure-Lisp grapheme segmentation using SBCL Unicode"
+  :depends-on ("lui/protocols")
+  :serial t
+  :components ((:file "modules/grapheme/package")
+               (:file "modules/grapheme/grapheme"))
+  :in-order-to ((test-op (test-op "lui/grapheme/tests"))))
+
+#+sb-unicode
+(defsystem "lui/grapheme/tests"
+  :depends-on ("lui/grapheme" "lui/graphics")
+  :components ((:file "tests/grapheme"))
+  :perform (test-op (operation component)
+             (declare (ignore operation component))
+             (uiop:symbol-call :%lui.tests.grapheme :run-tests)))
+
 (defsystem "lui/immediate"
   :description "Portable dependency-free immediate-mode UI core"
   :version "0.1.0"

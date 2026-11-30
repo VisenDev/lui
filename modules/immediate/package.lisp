@@ -24,7 +24,7 @@
    #:context-posted-events #:context-previous-root #:context-regions
    #:context-root #:context-scroll #:context-scroll-motion
    #:context-selection #:context-state #:context-statistics
-   #:context-text-mode-p #:context-time #:context-values #:context-width
+   #:context-text-mode-p #:context-text-segmenter #:context-time #:context-values #:context-width
    #:contour #:contours #:control #:current-toolkit #:cursor-at #:date-picker
    #:debugger #:debugger-enabled-p #:debugger-state
    #:debugger-state-collapsed #:debugger-state-details-grab

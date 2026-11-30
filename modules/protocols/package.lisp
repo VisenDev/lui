@@ -1,6 +1,8 @@
 (defpackage #:lui.protocols
   (:use #:cl)
   (:export #:backend-check-rates #:backend-begin-frame #:backend-run #:*backend-names* #:min-fps #:max-fps #:on-close
+   #:text-segmenter #:make-text-segmenter #:text-segmenter-boundaries
+   #:text-boundary
    #:backend-text-input #:backend-text-caret
    #:text-input #:text-input-make #:text-input-id #:text-input-token
    #:text-input-text #:text-input-cursor #:text-input-anchor #:text-input-caret

@@ -349,9 +349,32 @@ Fall back to its background role, or the current toolkit for an empty frame."
         (setf left right)
         #-lui-ecl-web (setf previous (char line i))))))
 
+(fn (selection-model-text string) ((node element))
+  "Use model character boundaries even when password painting uses asterisks."
+  (let ((widget (element-content node)))
+    (if (eq (widget-kind widget) :text-field)
+        (widget-value widget)
+        ;; else
+        (selection-text node))))
+
+(fn (selection-grapheme-index integer)
+    ((segmenter text-segmenter) (font font) (text string) (line string)
+     (start integer) (at real) (unit symbol))
+  "Choose the nearest whole-cluster caret using the displayed line's metrics."
+  (let* ((raw (+ start (line-selection-index font line at unit)))
+         (left (text-boundary segmenter text raw :floor))
+         (right (text-boundary segmenter text raw :ceiling)))
+    (if (or (= left right) (not (eq unit :character))) left
+        ;; else
+        (let ((x-left (font-text-width font
+                       (subseq line 0 (max 0 (- left start)))))
+              (x-right (font-text-width font
+                        (subseq line 0 (min (length line) (- right start))))))
+          (if (< at (/ (+ x-left x-right) 2)) left right)))))
+
 (fn (selection-index integer)
     ((renderer renderer) (node element) (x real) (y real) &optional
-     ((unit symbol) :character))
+     ((unit symbol) :character) ((segmenter (or null text-segmenter)) nil))
   "Map a pointer position to a character index using rendered glyph widths."
   (let* ((area (%selection-area renderer node))
          (font (widget-font renderer (element-content node)))
@@ -363,8 +386,12 @@ Fall back to its background role, or the current toolkit for an empty frame."
       ;; Only the line under the pointer needs per-character measurement.
       (when (< y (+ top (font-line-height font)))
         (return-from selection-index
-          (+ start (line-selection-index
-                    font line (- x (selection-left font node area line)) unit))))
+          (let ((at (- x (selection-left font node area line))))
+            (if segmenter
+                (selection-grapheme-index segmenter font
+                  (selection-model-text node) line start at unit)
+                ;; else
+                (+ start (line-selection-index font line at unit))))))
 
       (incf start (1+ (length line)))
       (incf top (font-line-height font)))
@@ -531,6 +558,19 @@ Fall back to its background role, or the current toolkit for an empty frame."
                              :key (gethash target keys)
                              :text (copy-seq (selection-text target)))))
 
+(fn (selection-cluster-range (values integer integer))
+    ((context context) (node element) (start integer) (end integer))
+  "Expand directional selection endpoints to complete model graphemes."
+  (let ((segmenter (context-text-segmenter context))
+        (text (selection-model-text node)))
+    (if (= start end)
+        (let ((at (text-boundary segmenter text start))) (values at at))
+        ;; else
+        (values (text-boundary segmenter text start
+                              (if (< start end) :floor :ceiling))
+                (text-boundary segmenter text end
+                              (if (< start end) :ceiling :floor))))))
+
 (fn (start-text-selection text-selection)
     ((renderer renderer) (context context) (nodes (vector element))
      (x real) (y real) (clicks integer))
@@ -544,8 +584,11 @@ Fall back to its background role, or the current toolkit for an empty frame."
       (multiple-value-bind (start end)
           (selection-unit-range (selection-text target)
                                 (selection-index renderer target x y
-                                                 (text-selection-unit selection))
+                                                 (text-selection-unit selection)
+                                                 (context-text-segmenter context))
                                 (text-selection-unit selection))
+        (multiple-value-setq (start end)
+          (selection-cluster-range context target start end))
         (setf (text-selection-dragging-p selection) t
               (text-selection-start selection) start
               (text-selection-end selection) end
@@ -579,7 +622,8 @@ Fall back to its background role, or the current toolkit for an empty frame."
     (when node
       (let* ((index (position node nodes))
              (at (selection-index renderer node x y
-                                  (text-selection-unit selection)))
+                                  (text-selection-unit selection)
+                                  (context-text-segmenter context)))
              (origin (if anchor
                         (car (selection-endpoint-position anchor))
                         ;; else
@@ -589,6 +633,13 @@ Fall back to its background role, or the current toolkit for an empty frame."
                                  (or (< index origin)
                                      (and (= index origin)
                                           (< at (text-selection-start selection)))))
+          ;; START belongs to the original anchor, potentially another label.
+          (setf end (text-boundary
+                     (context-text-segmenter context) (selection-model-text node)
+                     end (if (or (< index origin)
+                                 (and (= index origin)
+                                      (< at (text-selection-start selection))))
+                             :floor :ceiling)))
           (if id
               (let ((state (or (gethash id (context-state context))
                                (setf (gethash id (context-state context))

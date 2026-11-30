@@ -39,6 +39,7 @@ INPUT-HANDLER returns an unconsumed event or NIL. POSTED-EVENTS run after
 the current input event, or next frame when posted outside input routing."
   (root nil :type (or null element))
   (text-mode-p nil :type boolean)
+  (text-segmenter nil :type (or null text-segmenter))
   popups
   (modal nil :type (or null element))
   (modal-declared-p nil :type boolean)

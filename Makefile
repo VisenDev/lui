@@ -223,6 +223,11 @@ test benchmark: check-platform
 test-backend-modules:
 	$(SBCL) --script tests/backend-modules.lisp
 
+.PHONY: test-grapheme
+test-grapheme:
+	$(SBCL) --script tests/grapheme-modules.lisp
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --eval '(asdf:test-system "lui/grapheme")'
+
 test-modules:
 	$(SBCL) --script tests/modules.lisp
 
