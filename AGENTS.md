@@ -256,6 +256,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | --- | --- |
 | Core and native drawing | `make test-core test-native` |
 | Linux clipboard queues | `make test-native-clipboard` (X11 protocol mocks and Wayland pipes; no display server) |
+| Native input methods | `make test-native-ime` (XIM UTF-8/status/overflow mocks; real IME interaction still needs desktop validation) |
 | Font lookup | `make test-fonts` (fresh process, Linux saved executable and simulated Darwin exclusion) |
 | Portable source runner | `sbcl --script tests/run.lisp`, `clisp -q -q tests/run.lisp`, `ecl -shell tests/run.lisp` |
 | Browser build / serve | `make web-ecl-build` / `make web-ecl-demo`; `PORT` defaults to 8000 |
