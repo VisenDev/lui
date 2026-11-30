@@ -45,7 +45,7 @@
               (incf (aref (phases-bytes *current*) index) (- end-bytes bytes))
               (incf (aref (phases-counts *current*) index)))))))))
 (defun gpu-report (original)
-  (lambda (gpu)
+  (lambda (gpu &rest arguments)
     (unless *reported-gpu*
       (setf *reported-gpu* t)
       (format t "DEVICE cpu=~S pixels=~Dx~D logical=~Dx~D gl=~S~%"
@@ -53,7 +53,7 @@
               (lui.backend:gl-gpu-logical-width gpu) (lui.backend:gl-gpu-logical-height gpu)
               (cffi:foreign-string-to-lisp
                (cffi:foreign-funcall "glGetString" :uint #x1f01 :pointer))))
-    (funcall original gpu)))
+    (apply original gpu arguments)))
 (defun report ()
   (let ((total (make-phases)))
     (dolist (case *cases*)

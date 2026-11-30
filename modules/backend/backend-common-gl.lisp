@@ -43,8 +43,36 @@
   (sources (make-array 0 :element-type 'gl-ink) :type (vector gl-ink))
   (revision 0 :type integer))
 
+(defstruct gl-command
+  "An immutable renderer command, original clip, and conservative ink bounds."
+  (key nil :type list)
+  (clip (box-make) :type box)
+  (bounds (box-make) :type box))
+
+(defstruct gl-command-group
+  "Reusable output from a deterministic painter at one frame-local call slot."
+  (key nil :type list)
+  (commands #() :type (vector gl-command))
+  (input-clip (box-make) :type box)
+  (clip (box-make) :type box))
+
+(defvar *gl-groups* nil)
+(defvar *gl-previous-groups* #())
+
+(defvar *gl-commands* nil)
+(defvar *gl-command-clip* nil)
+(defvar *gl-previous-commands* #())
+
 (defstruct (gl-gpu (:constructor gl-make-gpu) (:copier gl-copy-gpu))
   "GL drawing resources and viewport dimensions for a current compatibility context."
+  (buffer-age 0 :type integer)
+  (age-support :unknown :type (member :unknown nil t))
+  (damage #() :type (vector box))
+  (frame-size nil :type list)
+  (commands (make-array 0 :element-type 'gl-command)
+            :type (vector gl-command))
+  (groups #() :type (vector gl-command-group))
+  (text-bounds (make-hash-table :test 'equal) :type hash-table)
   (swap-interval -1 :type integer)
   display surface context renderer
   (geometry (make-hash-table :test 'equalp) :type hash-table)
@@ -298,10 +326,10 @@ void main() {
   "Paint font glyph outlines at the requested font-baseline and color."
   (gl-record-ink gl-gpu (list :text font (font-size font)
                         (copy-seq text) x y (copy-seq color)))
-  (let* ((scale (float (/ (font-size font) (font-units-per-em font))
-                       1.0f0))
-         (advance 0)
-         (previous nil))
+  (let ((scale (float (/ (font-size font) (font-units-per-em font))
+                      1.0f0))
+        (advance 0)
+        (previous nil))
     (gl-color color 1)
     (call-gl "glPushMatrix" :void)
     (unwind-protect
@@ -527,18 +555,301 @@ void main() {
   result)
 
 (defstruct (gl-renderer (:include renderer) (:constructor gl-make-gl-renderer) (:copier gl-copy-gl-renderer)) (gpu nil :type (or null gl-gpu)))
+
+(fn (gl-box-key list) ((box box))
+  "Snapshot scalar rectangle coordinates for immutable command comparison."
+  (list (box-x box) (box-y box) (box-width box) (box-height box)))
+
+(fn (gl-record-command (values)) ((key list) (bounds (or box function)))
+  "Reuse matching command snapshots; compute bounds only for changed output."
+  (let* ((index (length *gl-commands*))
+         (old (when (< index (length *gl-previous-commands*))
+                (aref *gl-previous-commands* index)))
+         (command
+           (if (and old (equal key (gl-command-key old))
+                    (equalp *gl-command-clip* (gl-command-clip old)))
+               old
+               ;; else
+               (make-gl-command
+                :key (mapcar (lambda (item)
+                               (if (stringp item) (copy-seq item) item)) key)
+                :clip *gl-command-clip*
+                :bounds (intersect-boxes
+                         (if (functionp bounds) (funcall bounds) bounds)
+                         *gl-command-clip*)))))
+    (vector-push-extend command *gl-commands*))
+  (values))
+
+(fn (gl-contour-bounds box) ((paths contours))
+  "Bound every contour point, allowing a pixel of raster edge coverage."
+  (let ((left nil)
+        (right 0)
+        (top 0)
+        (bottom 0))
+    (loop :for path :across paths
+          :do (loop :for point :across path
+                    :do (if left
+                            (setf left (min left (car point))
+                                  right (max right (car point))
+                                  top (min top (cdr point))
+                                  bottom (max bottom (cdr point)))
+                            ;; else
+                            (setf left (car point) right left
+                                  top (cdr point) bottom top))))
+    (if left
+        (box-make :x (1- left) :y (1- top)
+                  :width (+ 2 (- right left)) :height (+ 2 (- bottom top)))
+        ;; else
+        (box-make))))
+
+(fn (gl-text-bounds box) ((gpu gl-gpu) (font font) (text string))
+  "Cache exact glyph-outline bounds relative to the run's baseline."
+  (let ((cache (gl-gpu-text-bounds gpu))
+        (key (list font (font-size font) text)))
+    (or (gethash key cache)
+        (let ((paths nil)
+              (cursor 0)
+              (previous nil)
+              (scale (/ (font-size font) (font-units-per-em font))))
+          (loop :for char :across text
+                :do (multiple-value-bind (advance kerning)
+                        (font-glyph-metrics font char previous)
+                      (incf cursor kerning)
+                      (loop :for path :across (font-glyph-polygons font char)
+                            :do (push (map 'contour
+                                           (lambda (point)
+                                             (cons (* scale
+                                                      (+ cursor (car point)))
+                                                   (- (* scale (cdr point)))))
+                                           path) paths))
+                      (incf cursor advance))
+                :do (setf previous char))
+          (when (>= (hash-table-count cache) 512) (clrhash cache))
+          (setf (gethash (list font (font-size font) (copy-seq text)) cache)
+                (gl-contour-bounds (coerce paths 'contours)))))))
+
 (defmethod renderer-surface ((renderer gl-renderer) box radius color alpha &optional thickness)
-  (gl-surface (gl-renderer-gpu renderer) box radius color alpha thickness))
+  (if *gl-commands*
+      (gl-record-command (list :surface (gl-box-key box) radius
+                               color alpha thickness) box)
+
+      ;; else
+      (gl-surface (gl-renderer-gpu renderer) box radius
+                  color alpha thickness)))
 (defmethod renderer-stipple ((renderer gl-renderer) box border color)
-  (gl-stipple (gl-renderer-gpu renderer) box border color) t)
+  (if *gl-commands*
+      (gl-record-command (list :stipple (gl-box-key box) border
+                               color) box)
+
+      ;; else
+      (gl-stipple (gl-renderer-gpu renderer) box border color)) t)
 (defmethod renderer-polygons ((renderer gl-renderer) paths color alpha)
-  (gl-shape (gl-renderer-gpu renderer) paths color alpha))
+  (if *gl-commands*
+      (gl-record-command
+       (list :polygons (map 'list
+                           (lambda (path) (map 'list #'copy-list path)) paths)
+             color alpha)
+       (gl-contour-bounds paths))
+
+      ;; else
+      (gl-shape (gl-renderer-gpu renderer) paths color alpha)))
 (defmethod renderer-text ((renderer gl-renderer) font text x y color)
-  (gl-text (gl-renderer-gpu renderer) font text x y color))
+  (if *gl-commands*
+      (gl-record-command
+       (list :text font (font-size font) text x y color)
+       (lambda ()
+         (let ((bounds (box-copy (gl-text-bounds
+                                  (gl-renderer-gpu renderer) font text))))
+           (incf (box-x bounds) x)
+           (incf (box-y bounds) y)
+           bounds)))
+
+      ;; else
+      (gl-text (gl-renderer-gpu renderer) font text x y color)))
 (defmethod renderer-clip ((renderer gl-renderer) box)
-  (gl-clip (gl-renderer-gpu renderer) box))
+  (if *gl-commands*
+      (setf *gl-command-clip* (box-copy box))
+      ;; else
+      (gl-clip (gl-renderer-gpu renderer) box)))
 (defmethod renderer-backdrop-effect ((renderer gl-renderer) box radius frost)
-  (gl-backdrop-effect (gl-renderer-gpu renderer) box radius frost))
+  (if *gl-commands*
+      (gl-record-command (list :backdrop (gl-box-key box) radius frost) box)
+      ;; else
+      (gl-backdrop-effect (gl-renderer-gpu renderer) box radius frost)))
+
+(fn (gl-command-box box) ((coordinates list))
+  "Restore a command rectangle from its immutable scalar coordinates."
+  (box-make :x (first coordinates) :y (second coordinates)
+            :width (third coordinates) :height (fourth coordinates)))
+
+(fn (gl-execute-command (values)) ((gpu gl-gpu) (key list))
+  "Replay an immutable drawing command against the current framebuffer."
+  (let ((args (rest key)))
+    (ecase (first key)
+      (:surface (apply #'gl-surface gpu
+                       (gl-command-box (first args)) (rest args)))
+      (:stipple (apply #'gl-stipple gpu
+                       (gl-command-box (first args)) (rest args)))
+      (:backdrop (apply #'gl-backdrop-effect gpu
+                        (gl-command-box (first args)) (rest args)))
+      (:polygons (gl-shape gpu
+                          (map 'contours (lambda (path) (coerce path 'contour))
+                               (first args))
+                          (second args) (third args)))
+      (:text
+       (let* ((font (first args))
+              (size (font-size font)))
+         (unwind-protect
+              (progn (setf (font-size font) (second args))
+                     (apply #'gl-text gpu font (cddr args)))
+           (setf (font-size font) size))))))
+  (values))
+
+(fn (gl-release-frame (values)) ((gpu gl-gpu))
+  "Discard frame history after resize, teardown, or an incomplete paint."
+  (setf (gl-gpu-commands gpu) #() (gl-gpu-groups gpu) #()
+        (gl-gpu-damage gpu) #())
+  (values))
+
+(fn (gl-command-damage box)
+    ((gpu gl-gpu) (commands (vector gl-command)) (surface box))
+  "Union old and new bounds for changed commands in the completed frame."
+  (let ((previous (gl-gpu-commands gpu))
+        (left (box-width surface))
+        (top (box-height surface))
+        (right 0)
+        (bottom 0))
+    (when (/= (length commands) (length previous))
+      (return-from gl-command-damage surface))
+    (loop :for command :across commands :for old :across previous
+          :unless (and (equal (gl-command-key command) (gl-command-key old))
+                       (equalp (gl-command-clip command)
+                               (gl-command-clip old)))
+            :do (dolist (bounds (list (gl-command-bounds command)
+                                     (gl-command-bounds old)))
+                  (setf left (min left (box-x bounds))
+                        top (min top (box-y bounds))
+                        right (max right (box-right bounds))
+                        bottom (max bottom (box-bottom bounds)))))
+    (intersect-boxes surface
+                    (box-make :x (floor left) :y (floor top)
+                              :width (max 0 (- (ceiling right) (floor left)))
+                              :height (max 0 (- (ceiling bottom)
+                                                (floor top)))))))
+
+(fn (gl-repaint-commands (values))
+    ((gpu gl-gpu) (commands (vector gl-command)) (damage box))
+  "Replay intersecting commands in their original order and clip."
+  (when (and (plusp (box-width damage)) (plusp (box-height damage)))
+    (gl-clip gpu damage)
+    (call-gl "glClear" :uint #x4000 :void)
+    (setf (fill-pointer (gl-gpu-ink gpu)) 0)
+    ;; Include neighbors touched by outward physical-pixel rounding.
+    (let ((coverage (inset-box damage
+                     (- (max (/ (gl-gpu-logical-width gpu) (gl-gpu-width gpu))
+                             (/ (gl-gpu-logical-height gpu)
+                                (gl-gpu-height gpu)))))))
+      (loop :for command :across commands
+            :for bounds = (intersect-boxes coverage
+                                           (gl-command-bounds command))
+            :when (and (plusp (box-width bounds)) (plusp (box-height bounds)))
+              :do (gl-clip gpu
+                           (intersect-boxes damage (gl-command-clip command)))
+                  (gl-execute-command gpu (gl-command-key command)))))
+  (values))
+
+(defmethod renderer-call-with-cache ((renderer gl-renderer) key draw)
+  (unless *gl-groups*
+    (funcall draw)
+    (return-from renderer-call-with-cache (values)))
+  (let* ((index (length *gl-groups*))
+         (old (when (< index (length *gl-previous-groups*))
+                (aref *gl-previous-groups* index))))
+    (cond ((and old (equal key (gl-command-group-key old))
+                (equalp *gl-command-clip* (gl-command-group-input-clip old)))
+           (loop :for command :across (gl-command-group-commands old)
+                 :do (vector-push-extend command *gl-commands*))
+           (setf *gl-command-clip* (gl-command-group-clip old))
+           (vector-push-extend old *gl-groups*))
+
+          (t (let ((start (length *gl-commands*))
+                   (clip *gl-command-clip*))
+               ;; A containing key owns nested calls as a single group.
+               (let ((*gl-groups* nil)) (funcall draw))
+               (vector-push-extend
+                (make-gl-command-group
+                 :key (mapcar (lambda (item)
+                                (if (stringp item) (copy-seq item) item)) key)
+                 :input-clip clip
+                 :commands (subseq *gl-commands* start)
+                 :clip *gl-command-clip*)
+                *gl-groups*)))))
+  (values))
+
+(fn (gl-union-damage box) ((a box) (b box))
+  "Union nonempty repair rectangles without enlarging an empty region."
+  (cond ((or (zerop (box-width a)) (zerop (box-height a))) b)
+        ((or (zerop (box-width b)) (zerop (box-height b))) a)
+        (t (let ((x (min (box-x a) (box-x b)))
+                 (y (min (box-y a) (box-y b))))
+             (box-make :x x :y y
+                       :width (- (max (box-right a) (box-right b)) x)
+                       :height (- (max (box-bottom a) (box-bottom b)) y))))))
+
+(fn (gl-buffer-damage box) ((gpu gl-gpu) (damage box) (surface box))
+  "Include changes since this host back buffer was last shown."
+  (let ((age (gl-gpu-buffer-age gpu))
+        (history (gl-gpu-damage gpu)))
+    (if (and (plusp age) (<= age (1+ (length history))))
+        (dotimes (i (1- age) damage)
+          (setf damage (gl-union-damage damage (aref history i))))
+        ;; else
+        surface)))
+
+(fn (gl-render-commands (values))
+    ((gpu gl-gpu) (commands (vector gl-command)) (surface box))
+  "Repair the host buffer using its age and the intervening frame damage."
+  (let ((size (list (gl-gpu-width gpu) (gl-gpu-height gpu)
+                    (gl-gpu-logical-width gpu) (gl-gpu-logical-height gpu))))
+    (unless (equal size (gl-gpu-frame-size gpu))
+      (gl-release-frame gpu)
+      (setf (gl-gpu-buffer-age gpu) 0 (gl-gpu-frame-size gpu) size)))
+  (let ((damage (gl-command-damage gpu commands surface))
+         (backdrop (find :backdrop commands
+                         :key (lambda (command)
+                                (first (gl-command-key command))))))
+    ;; Backdrop sampling depends on pixels outside the visible paint bounds.
+    (when backdrop (setf damage surface))
+    (gl-repaint-commands gpu commands (gl-buffer-damage gpu damage surface))
+    (setf (gl-gpu-damage gpu)
+          (concatenate '(vector box)
+                       (make-array 1 :element-type 'box
+                                     :initial-element damage)
+                       (subseq (gl-gpu-damage gpu) 0
+                               (min 7 (length (gl-gpu-damage gpu)))))
+          (gl-gpu-commands gpu) commands))
+  (values))
+
+(defmethod renderer-call-with-frame ((renderer gl-renderer) draw)
+  (let* ((gpu (gl-renderer-gpu renderer))
+         (surface (box-make :width (gl-gpu-logical-width gpu)
+                            :height (gl-gpu-logical-height gpu)))
+         (*gl-commands* (make-array 0 :element-type 'gl-command
+                                     :adjustable t :fill-pointer 0))
+         (*gl-command-clip* surface)
+         (*gl-previous-commands* (gl-gpu-commands gpu))
+         (*gl-groups* (make-array 0 :element-type 'gl-command-group
+                                   :adjustable t :fill-pointer 0))
+         (*gl-previous-groups* (gl-gpu-groups gpu))
+         (complete nil))
+    (unwind-protect
+         (progn
+           (funcall draw)
+           (gl-render-commands gpu *gl-commands* surface)
+           (setf (gl-gpu-groups gpu) *gl-groups* complete t))
+      (unless complete
+        (gl-release-frame gpu))))
+  (values))
 
 (fn (gl-initialize-gpu gl-gpu) ((gl-gpu gl-gpu) (font font))
   "Initialize GPU drawing state and its renderer."
@@ -652,8 +963,9 @@ void main() {
              gl-gpu)
         (unless complete (gl-close-gpu gl-gpu))))))
 
-(fn (gl-begin-gpu-frame (values)) ((gl-gpu gl-gpu))
-  "Clear the back buffer and set the viewport, projection, clipping, and blending."
+(fn (gl-begin-gpu-frame (values))
+    ((gl-gpu gl-gpu) &optional ((buffer-age integer) 0))
+  "Prepare drawing state, clearing buffers whose prior contents are unknown."
   (let ((size (list (gl-gpu-width gl-gpu) (gl-gpu-height gl-gpu)
                     (gl-gpu-logical-width gl-gpu) (gl-gpu-logical-height gl-gpu))))
     (unless (equal size (gl-gpu-backdrop-size gl-gpu))
@@ -665,7 +977,10 @@ void main() {
   (call-gl "glDisable" :uint #x0c11 :void)
   (call-gl "glClearColor" :float 0.12f0 :float 0.14f0
            :float 0.19f0 :float 1.0f0 :void)
-  (call-gl "glClear" :uint #x4000 :void)
+  (setf (gl-gpu-buffer-age gl-gpu)
+        (if (plusp (length (gl-gpu-commands gl-gpu))) buffer-age 0))
+  (when (zerop (gl-gpu-buffer-age gl-gpu))
+    (call-gl "glClear" :uint #x4000 :void))
   ;; Glyphs and rounded borders are polygons; use available sample coverage.
   (call-gl "glEnable" :uint #x809d :void)
   (call-gl "glEnable" :uint #x0be2 :void)
@@ -685,6 +1000,26 @@ void main() {
   (call-gl "glLoadIdentity" :void)
   (values))
 
+(fn (gl-egl-buffer-age integer) ((gpu gl-gpu))
+  "Query retained EGL back-buffer contents when buffer age is available."
+  (when (eq (gl-gpu-age-support gpu) :unknown)
+    (setf (gl-gpu-age-support gpu)
+          (not (null (search "EGL_EXT_buffer_age"
+                             (gl-call-egl "eglQueryString"
+                                          :pointer (gl-gpu-display gpu)
+                                          :int #x3055 :string))))))
+  (if (gl-gpu-age-support gpu)
+      (cffi:with-foreign-object (age :int)
+        (if (plusp (gl-call-egl "eglQuerySurface"
+                               :pointer (gl-gpu-display gpu)
+                               :pointer (gl-gpu-surface gpu)
+                               :int #x313d :pointer age :uint))
+            (cffi:mem-ref age :int)
+            ;; else
+            0))
+      ;; else
+      0))
+
 (fn (gl-present-gpu integer) ((gl-gpu gl-gpu) &optional ((vsync-p boolean) t))
   "Swap an EGL surface, requesting swap pacing only when VSYNC-P is true."
   (let ((interval (if vsync-p 1 0)))
@@ -699,6 +1034,7 @@ void main() {
 
 (fn (gl-close-gpu (or null integer)) ((gl-gpu gl-gpu))
   "Release cached geometry, shader, and texture; also release an owned EGL context."
+  (gl-release-frame gl-gpu)
   (gl-clear-geometry gl-gpu)
   (gl-clear-geometry gl-gpu (gl-gpu-glyphs gl-gpu))
   (gl-clear-backdrops gl-gpu)

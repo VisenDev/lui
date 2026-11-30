@@ -34,6 +34,7 @@
    #:object-id #:parse-typed-lambda-list #:parse-typed-parameter #:point
    #:readline-key  #:renderer #:renderer-backdrop-effect
    #:renderer-clip #:renderer-font #:renderer-outline #:renderer-p
+   #:renderer-call-with-cache #:renderer-call-with-frame
    #:renderer-paint-text #:renderer-patterns #:renderer-polygons #:renderer-shape
    #:renderer-stipple #:renderer-surface #:renderer-text #:rounded-polygon
    #:backend-open #:symbolicate #:wrap-lines))

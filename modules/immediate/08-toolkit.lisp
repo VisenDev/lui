@@ -145,10 +145,10 @@ For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
                    (palette-color palette :control-background))
                  (palette-color palette :background))
              :accent (palette-color palette :accent)
-             (%without-option
-              :panel-options
-              (%without-option :menu-bar-options
-                               (%without-option :palette defaults)))))
+             (loop :for (key value) :on defaults :by #'cddr
+                   :unless (member key
+                                   '(:panel-options :menu-bar-options :palette))
+                     :append (list key value))))
      palette)))
 
 (fn (%override (or null function)) ((kind symbol) (entry toolkit))

@@ -365,6 +365,16 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
   compositor/driver throttling may still apply. The gallery's Uncap FPS button
   also requests continuous redraws, so its FPS display shows maximum throughput
   without input. Restoring the cap restores ordinary idle scheduling.
+- Native GL immediate frames record renderer commands and repair back buffers
+  using EGL/GLX buffer age. Unknown ages, resized surfaces, and interrupted
+  frames repaint fully; backdrop effects also repaint fully. Raw backend loops
+  retain their ordinary clear/draw behavior. Standard deterministic painters
+  may reuse command groups, but custom painters and geometry still execute.
+  `renderer-call-with-frame` defines complete-frame replacement;
+  `renderer-call-with-cache` explicitly opts pure drawing callbacks into reuse.
+  Cache keys must include all drawing inputs. See `tests/gl-damage.lisp` for
+  pixel comparisons against full redraws with rotating buffers and mutations,
+  and `tests/supersonic-native.txt` for the measured performance and limits.
 - SBCL allocation counters are process-wide; GC CPU time is not a wall-clock
   pause. Unrelated threads can contribute. Foreign/GPU allocations are excluded;
   exact per-frame GC counts are unsupported. Unsupported implementations should
@@ -392,7 +402,8 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
 - `lui:run :max-fps nil` removes the active frame limit. During drawing,
   `lui:frame-rate-limit` reads it and `lui:set-frame-rate-limit` changes it.
   A numeric limit must be at least `:min-fps`; NIL leaves idle scheduling
-  unchanged. Wayland requests EGL swap interval zero when uncapped; browser
+  unchanged. Wayland requests EGL swap interval zero when uncapped; X11
+  requests zero through GLX EXT/MESA swap control when supported. Browser
   animation callbacks and platform presentation may still constrain throughput.
 - Application layout, controls, palettes, toolkits, graphical widget helpers,
   debugger and terminal UI helpers use `lui:`. Generic rendering and fonts use

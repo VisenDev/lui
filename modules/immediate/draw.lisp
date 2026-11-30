@@ -121,7 +121,7 @@ Fall back to its background role, or the current toolkit for an empty frame."
         (palette-color palette :background)
         "#ffffff")))
 
-(fn (%paint-frame t)
+(fn (%paint-frame-contents t)
     ((renderer renderer) (context context) &optional
      ((external-labels (or null hash-table)) nil)
      ((viewport (or null box)) nil))
@@ -160,6 +160,32 @@ Fall back to its background role, or the current toolkit for an empty frame."
         (renderer-clip renderer (element-clip node))
         (renderer-outline renderer (inset-box (element-box node) 1) 0
                  (element-focus-color node) 1 2)))))
+
+(defvar *paint-memo* nil)
+(defvar *previous-paint-memo* #())
+
+(fn (paint-memoized t) ((key list) (compute function))
+  "Reuse painting measurements only when this frame's call-slot inputs match."
+  (if *paint-memo*
+      (memoized-value key compute *previous-paint-memo* *paint-memo*)
+      ;; else
+      (funcall compute)))
+
+(fn (%paint-frame t)
+    ((renderer renderer) (context context) &optional
+     ((external-labels (or null hash-table)) nil)
+     ((viewport (or null box)) nil))
+  "Replace the renderer surface with this frame's visible contents."
+  (let ((*paint-memo* (make-array 0 :element-type 'memo-entry
+                                   :adjustable t :fill-pointer 0))
+        (*previous-paint-memo* (context-paint-memo context)))
+    (setf (context-paint-memo context) #())
+    (prog1
+        (renderer-call-with-frame
+         renderer (lambda ()
+                    (%paint-frame-contents renderer context
+                                           external-labels viewport)))
+      (setf (context-paint-memo context) *paint-memo*))))
 
 (defstruct selection-endpoint
   (position (cons 0 0) :type cons)
@@ -784,7 +810,9 @@ Fall back to its background role, or the current toolkit for an empty frame."
   "Paint wrapped text, optionally centered within the supplied dimensions."
   (let* ((font (renderer-font renderer))
          (font-line-height (font-line-height font))
-         (lines (font-wrap-text font text wrap-width))
+         (lines (paint-memoized
+                 (list :paragraph font (font-size font) text wrap-width)
+                 (lambda () (font-wrap-text font text wrap-width))))
          (top (+ y (if center-height
                        (max 0 (/ (- center-height (* (length lines)
                                                      font-line-height)) 2))
@@ -1238,20 +1266,60 @@ Fall back to its background role, or the current toolkit for an empty frame."
     (renderer-shape renderer thumb 0 (widget-background widget) 1)
     (funcall bevel renderer widget thumb nil (widget-disabled-p widget))))
 
+(fn (cached-paint-key list)
+    ((renderer renderer) (node element) (paint function))
+  "Snapshot the inputs used by standard non-editor painters."
+  (let ((w (element-content node))
+        (box (element-box node))
+        (clip (element-clip node)))
+    (append
+     (list paint (renderer-font renderer) (font-size (renderer-font renderer))
+           (widget-kind w) (widget-style w) (widget-text w) (widget-value w)
+           (widget-icon w) (widget-center-text-p w) (widget-disabled-p w)
+           (widget-foreground w) (widget-background w) (widget-accent w)
+           (widget-opacity w) (widget-radius w) (widget-frost w)
+           (widget-orientation w) (widget-minimum w) (widget-maximum w)
+           (element-clickable-p node) (element-interactive-p node)
+           (box-x box) (box-y box) (box-width box) (box-height box)
+           (box-x clip) (box-y clip) (box-width clip) (box-height clip)
+           (equal (element-id node) (context-hover *context*))
+           (equal (element-id node) (context-active *context*))
+           (equal (element-id node) (context-focus *context*))
+           (context-focus-visible-p *context*) (element-focus-color node))
+     (widget-palette w))))
+
+(fn (paint-cached-widget t)
+    ((renderer renderer) (node element) (paint function) (geometry function))
+  "Reuse standard painting only while its original geometry stays active."
+  (let ((widget (element-content node)))
+    (if (and (member (widget-kind widget)
+                     '(:label :button :tab :cell :hr :vr :panel :checkbox
+                       :radio :slider :gauge :spinner :splitter
+                       :highlight :list-item))
+             (eq (toolkit-geometry (widget-style widget)) geometry))
+        (renderer-call-with-cache
+         renderer (cached-paint-key renderer node paint)
+         (lambda () (funcall paint renderer node)))
+        ;; else
+        (funcall paint renderer node))))
+
 (fn (%register-standard-painter symbol)
     ((name symbol) (radius (or null real)) (scrollbar function)
      (bevel (or null function)) &key ((translucent boolean) nil)
      ((flat boolean) nil))
   "Register standard control painting with toolkit-specific surface callbacks."
-  (let ((body (lambda (renderer node)
-                (paint-standard-body renderer node translucent bevel flat))))
+  (let* ((body (lambda (renderer node)
+                 (paint-standard-body renderer node translucent bevel flat)))
+         (paint (lambda (renderer node)
+                  (%paint-shared-widget
+                   renderer node
+                   (or radius (widget-radius (element-content node)))
+                   0 scrollbar body))))
     (register-toolkit-rendering
      name :geometry #'%standard-geometry :native-labels t
      :paint (lambda (renderer node)
-              (%paint-shared-widget
-               renderer node
-               (or radius (widget-radius (element-content node)))
-               0 scrollbar body)))))
+              (paint-cached-widget renderer node paint
+                                   #'%standard-geometry)))))
 
 (defmethod backend-create :around ((kind (eql :immediate))
                                     (renderer renderer) &rest options)

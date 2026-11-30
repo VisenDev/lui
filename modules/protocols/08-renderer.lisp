@@ -17,6 +17,26 @@
   (font nil :type (or null font))
   (patterns (make-hash-table :test 'equal) :type hash-table))
 
+(defgeneric renderer-call-with-cache (renderer key draw)
+  (:documentation "Draw deterministic output for KEY, optionally reusing commands.
+KEY is a flat list of immutable values or strings, compared with EQUAL.
+Include every drawing input; DRAW may only issue operations on RENDERER.
+Implementations may skip DRAW when its key and incoming clip match. No values
+are returned; renderers without caching call DRAW every time."))
+(defmethod renderer-call-with-cache ((renderer renderer) key draw)
+  (declare (ignore key))
+  (funcall draw)
+  (values))
+
+(defgeneric renderer-call-with-frame (renderer draw)
+  (:documentation "Call DRAW once to replace the complete renderer surface.
+DRAW must redraw the entire surface and may only draw through RENDERER.
+Implementations may defer commands and reuse unchanged pixels. No values
+are returned. On failure, the next complete frame must repaint everything."))
+(defmethod renderer-call-with-frame ((renderer renderer) draw)
+  (funcall draw)
+  (values))
+
 (defgeneric renderer-polygons (renderer paths color alpha)
   (:documentation "Fill polygon contours with COLOR and ALPHA."))
 (defgeneric renderer-clip (renderer box)

@@ -1336,7 +1336,9 @@ Free all interface allocations on return or error; proxies must not outlive it."
                                          nil)))
           (backend-update context (wayland-wl-window-width *wayland-window*) (wayland-wl-window-height *wayland-window*) draw :events events)
           (wayland-update-cursor)
-          (gl-begin-gpu-frame gl-gpu)
+          (gl-begin-gpu-frame gl-gpu
+                              (if (eq *backend-kind* :immediate)
+                                  (gl-egl-buffer-age gl-gpu) 0))
           (backend-draw context renderer)
           (gl-present-gpu gl-gpu (not (null (backend-max-fps *active-backend*))))
           (unless interactive (return context))

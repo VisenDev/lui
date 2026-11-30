@@ -87,7 +87,6 @@ Use UNITS in dimensional options; RESOLVE-UNITS converts for arithmetic."
                  (resolve-units value))
                 (otherwise value)))))
 
-(declaim (inline box-right box-bottom))
 
 (defstruct element
   "One layout declaration with children, sizing, solved geometry, and clip state.

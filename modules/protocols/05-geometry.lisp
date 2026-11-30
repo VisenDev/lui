@@ -13,6 +13,8 @@
   (width 0 :type real)
   (height 0 :type real))
 
+(declaim (inline box-right box-bottom))
+
 (fn (box-right real) ((box box))
   "Return the exclusive right edge of BOX."
   (+ (box-x box) (box-width box)))

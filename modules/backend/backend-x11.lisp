@@ -653,6 +653,52 @@
   (backend-limit-rate context)
   (values))
 
+(fn (x11-set-swap-pacing (values))
+    ((window x11-x-window) (gpu gl-gpu) (paced-p boolean))
+  "Request GLX swap pacing when supported, including zero for uncapped frames."
+  (let ((interval (if paced-p 1 0))
+        (display (x11-x-window-display window)))
+    (unless (= interval (gl-gpu-swap-interval gpu))
+      (let* ((extensions
+               (cffi:foreign-funcall "glXQueryExtensionsString"
+                                    :pointer display
+                                    :int (default-screen display) :string))
+             (ext (search "GLX_EXT_swap_control" extensions))
+             (name (cond (ext "glXSwapIntervalEXT")
+                         ((search "GLX_MESA_swap_control" extensions)
+                          "glXSwapIntervalMESA")))
+             (entry (when name
+                      (cffi:foreign-funcall "glXGetProcAddress"
+                                           :string name :pointer))))
+        (when (and entry (not (cffi:null-pointer-p entry)))
+          (if ext
+              (cffi:foreign-funcall-pointer entry () :pointer display
+               :ulong (x11-x-window-window window) :int interval :void)
+              ;; else
+              (cffi:foreign-funcall-pointer entry () :uint interval :int))))
+      (setf (gl-gpu-swap-interval gpu) interval)))
+  (values))
+
+(fn (x11-buffer-age integer) ((window x11-x-window) (gpu gl-gpu))
+  "Query retained GLX back-buffer contents when the extension is supported."
+  (let ((display (x11-x-window-display window)))
+    (when (eq (gl-gpu-age-support gpu) :unknown)
+      (setf (gl-gpu-age-support gpu)
+            (not (null
+                  (search "GLX_EXT_buffer_age"
+                          (cffi:foreign-funcall "glXQueryExtensionsString"
+                                               :pointer display
+                                               :int (default-screen display)
+                                               :string))))))
+    (if (gl-gpu-age-support gpu)
+        (cffi:with-foreign-object (age :uint)
+          (cffi:foreign-funcall "glXQueryDrawable" :pointer display
+                               :ulong (x11-x-window-window window)
+                               :int #x20f4 :pointer age :void)
+          (cffi:mem-ref age :uint))
+        ;; else
+        0)))
+
 (fn (x11-draw-window backend) ((window x11-x-window) (gl-gpu gl-gpu) (context backend)
                            (draw function) interactive delete)
   "Draw and present one X11 frame using WINDOW's current dimensions."
@@ -664,8 +710,11 @@
              (gl-gpu-logical-width gl-gpu) w (gl-gpu-logical-height gl-gpu) h)
        (backend-update context w h draw :events events))
      (x11-update-cursor window)
-     (gl-begin-gpu-frame gl-gpu)
+     (gl-begin-gpu-frame gl-gpu
+                         (if (eq *backend-kind* :immediate)
+                             (x11-buffer-age window gl-gpu) 0))
      (backend-draw context (gl-gpu-renderer gl-gpu))
+     (x11-set-swap-pacing window gl-gpu (not (null (backend-max-fps context))))
      (swap-buffers (x11-x-window-display window) (x11-x-window-window window))
      (cffi:foreign-funcall "glFinish" :void)
      (unless interactive (return context))

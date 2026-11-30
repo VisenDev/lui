@@ -24,6 +24,9 @@
   (index 0 :type integer)
   (count 0 :type integer)
   (total-ms 0 :type real)
+  (label "" :type string)
+  (label-fps -1 :type integer)
+  (label-ms -1 :type integer)
   (fps 0 :type real)
   (frames 0 :type integer)
   (start nil :type (or null real)))
@@ -82,6 +85,7 @@ the current input event, or next frame when posted outside input routing."
   (container-scopes (make-hash-table :test 'eq) :type hash-table)
   (ids (make-hash-table :test 'equal) :type hash-table)
   (building-p nil :type boolean)
+  (paint-memo #() :type (vector memo-entry))
   (memo #() :type (vector memo-entry))
   (pending-memo #() :type (vector memo-entry))
   ;; Supplied by the output backend: (widget available-width) -> width, height.
@@ -246,24 +250,26 @@ use the third value returned by a widget instead. IDs are local to CONTEXT."
     (when missing (setf (context-floating-path context) (subseq path 0 missing))))
   (values))
 
+(fn (memoized-value t)
+    ((key list) (compute function) (previous (vector memo-entry))
+     (pending (vector memo-entry)))
+  "Reuse a call-slot value, snapshotting string keys when its inputs change."
+  (let* ((index (length pending))
+         (old (when (< index (length previous)) (aref previous index)))
+         (entry (if (and old (equal key (memo-entry-key old))) old
+                    ;; else
+                    (make-memo-entry
+                     :key (mapcar (lambda (v)
+                                    (if (stringp v) (copy-seq v) v)) key)
+                     :value (funcall compute)))))
+    (vector-push-extend entry pending)
+    (memo-entry-value entry)))
+
 (fn (memoized t) ((key list) (compute function))
   "Reuse a frame-local value for KEY, computing it with FUNCTION on a cache miss."
-  ;; Compare call slots, not hashes. Reordering only causes cache misses.
-  ;; Keys snapshot top-level strings; compound IDs follow the stable-ID contract.
   (if (and (boundp '*context*) (context-building-p *context*))
-      (let* ((pending (context-pending-memo *context*))
-             (previous (context-memo *context*))
-             (index (length pending))
-             (old (when (< index (length previous)) (aref previous index)))
-             (entry (if (and old (equal key (memo-entry-key old))) old
-                        ;; else
-                        (make-memo-entry
-                         :key (mapcar (lambda (v)
-                                        (if (stringp v) (copy-seq v) v)) key)
-                         :value (funcall compute)))))
-        (vector-push-extend entry pending)
-        (memo-entry-value entry))
-
+      (memoized-value key compute (context-memo *context*)
+                      (context-pending-memo *context*))
       ;; else
       (funcall compute)))
 
@@ -303,12 +309,19 @@ use the third value returned by a widget instead. IDs are local to CONTEXT."
   "Report actual FPS and mean layout processing time, excluding painting."
   (let* ((stats (context-statistics *context*))
          (count (frame-statistics-count stats)))
-    (if (zerop count)
-        "FPS: measuring… · Layout: measuring…"
-        ;; else
-        (format nil "~,1F FPS · ~,2F ms/frame (layout)"
-                (frame-statistics-fps stats)
-                (/ (frame-statistics-total-ms stats) count)))))
+    (when (zerop count)
+      (return-from frame-rate-label "FPS: measuring… · Layout: measuring…"))
+    (let ((fps (round (* 10 (frame-statistics-fps stats))))
+          (ms (round (* 100 (/ (frame-statistics-total-ms stats) count)))))
+      (unless (and (= fps (frame-statistics-label-fps stats))
+                   (= ms (frame-statistics-label-ms stats)))
+        (setf (frame-statistics-label-fps stats) fps
+              (frame-statistics-label-ms stats) ms
+              (frame-statistics-label stats)
+              (format nil "~D.~D FPS · ~D.~2,'0D ms/frame (layout)"
+                      (floor fps 10) (mod fps 10)
+                      (floor ms 100) (mod ms 100))))
+      (copy-seq (frame-statistics-label stats)))))
 
 (fn (frame-rate-limit (or null real)) ()
   "Return the current maximum active FPS, or NIL when uncapped."

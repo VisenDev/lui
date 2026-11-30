@@ -1,0 +1,255 @@
+Supersonic native performance evidence — 2026-11-30
+
+Branch: supersonic, based on master 6976504278673666a1207e468dd96d50167f13dc.
+Host: Linux, SBCL 2.6.10, Intel i5-11400F, NVIDIA GeForce GTX 1660 SUPER.
+Workload: Qt / Controls, 720 x 520 logical and physical pixels, continuous
+redraw, 2600 warmup frames and 13000 measured frames. Application declarations
+still execute once per frame. Results are completed window frames/second,
+including event processing and presentation, not idle ticks or offscreen FPS.
+The Wayland phase harness retains its original glFinish instrumentation.
+
+Original Wayland measurement: 1710.83 FPS; requested target: 3421.66 FPS.
+Final fixed five-run Wayland batch: 3373.82, 3496.21, 3457.45, 3510.18,
+3517.61 FPS. Median 3496.21 FPS = 2.04x original, exceeding the target.
+Four of five runs exceed the target; the range is 3373.82–3517.61 FPS.
+Earlier final-validation runs were 3540.93, 3498.81, 3541.34 and 3285.75 FPS.
+The slow fourth run prompted the fixed five-run batch, rather than selecting
+only the fastest result. Individual desktop runs are not a minimum-FPS promise.
+An untouched-master control measured 1582.17 FPS; the final batch median is
+2.21x that current control.
+
+Original uncapped X11 measurement: 1713.28 FPS.
+Final matching X11 runs: 3643.65, 3666.72, 3708.52 FPS.
+Median 3666.72 FPS = 2.14x baseline.
+These comparisons use the same explicit driver overrides on both revisions.
+X11 now also requests swap interval zero through GLX when uncapped: a run
+without driver overrides measured 3228.17 FPS. A separate short capped check
+(20 warmup / 120 measured frames) measured 144.01 FPS, confirming pacing.
+Do not compare that short capped check as a rendering-speed benchmark.
+
+Reproduce from the repository root (one benchmark at a time):
+  make benchmark-wayland-uncapped BENCH_CASE=qt/controls BENCH_FRAMES=13000 WARMUP=2600
+  make benchmark PLATFORM=x11 BENCH_UNCAPPED=1 BENCH_CASE=qt/controls BENCH_FRAMES=13000 WARMUP=2600 __GL_SYNC_TO_VBLANK=0 vblank_mode=0
+  make benchmark PLATFORM=x11 BENCH_UNCAPPED=1 BENCH_CASE=qt/controls BENCH_FRAMES=13000 WARMUP=2600
+
+Implementation:
+- Compare immutable renderer commands, accumulate old/new damage, and repair
+  the current host back buffer using its reported age and eight-frame history.
+- Unknown age, resize, recording failure, and backdrop dependencies repaint
+  fully. Rendering stays in the original framebuffer; no offscreen copy or
+  change to multisample coverage is required.
+- Reuse only explicitly deterministic command groups, built-in painter inputs,
+  wrapped-text measurements, and formatted statistics. Custom painters and
+  custom geometry callbacks remain live. Fonts and glyph rendering are unchanged.
+- No runtime dependencies were added. The implementation costs 490 additional
+  physical module lines (17318 -> 17808), above the repository's already
+  exceeded 10200-line guideline; this is an explicit size/throughput tradeoff.
+
+Validation:
+- make test PLATFORM=gl: PASS, including core/native/module checks and exact
+  pixel parity for rotating back buffers across all gallery cases, mutable
+  text/colors, removal, translucent overlap, custom painters/geometry,
+  unknown/old ages, aborted painting and 1.5x DPI.
+- Existing GL surface/stipple, opacity, backdrop, clipping and resize tests PASS.
+- Saved native executables: Wayland and X11 smoke tests PASS.
+- make docs-pages: generated docs/index.html.
+- make test-docs with build/validation-tools/bin/python and the existing
+  build/validation-browsers Chromium installation: all six browser tests PASS;
+  documentation extraction and Lisp example tests also PASS.
+- python3 tests/x11.py: input, clipboard, rounded-glass and divider tests PASS.
+  Odd-size blur comparison fails at differences 76/102/102; the identical test
+  on untouched master fails with exactly the same differences.
+- Wayland callback/clipboard/keyboard checks PASS, but the interaction harness
+  stalls after window creation. Untouched master stalls at the same point and
+  exits 124 under a 45-second timeout. Live benchmarks and saved smoke tests pass.
+- make lint (Mallet 0.9.2): no new findings. Five existing warnings remain:
+  four ignore-errors uses in modules/font/discovery.lisp and one needless let*
+  in modules/backend/backend-common-web.lisp. Master has these plus the GL let*
+  warning removed here. No lint rule was disabled to hide a finding.
+- No Windows/macOS runtime performance claim; no browser FPS claim.
+
+Selected raw log records follow. Full local logs remain under build/logs.
+
+build/logs/benchmark-wayland-20261129-205903-57017.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=7.598640 fps=1710.83 mean_ms=0.585 p50_ms=0.566 p95_ms=0.631 max_ms=12.655
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=3149701840 bytes_mean=242284.75 bytes_p95=262000 gc_count=unsupported gc_cpu_ms=78.782
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.529558 bytes_mean=240616.0
+PHASE FRAME count=13000 mean_ms=0.131985 bytes_mean=153260.0
+PHASE BUILD count=13000 mean_ms=0.076767 bytes_mean=119938.1
+PHASE LAYOUT count=13000 mean_ms=0.043216 bytes_mean=32191.2
+PHASE CLEAR count=13000 mean_ms=0.011533 bytes_mean=0.0
+PHASE PAINT-FINISH count=13000 mean_ms=0.386040 bytes_mean=87356.0
+PHASE PRESENT count=13000 mean_ms=0.046798 bytes_mean=1532.7
+PHASE GPU-FINISH count=13000 mean_ms=0.155837 bytes_mean=0.0
+
+/tmp/lui-supersonic-baseline/build/logs/benchmark-x11-20261129-214126-59226.log
+BENCH backend=x11 mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=7.587785 fps=1713.28 mean_ms=0.584 p50_ms=0.588 p95_ms=0.628 max_ms=2.576
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=3136626000 bytes_mean=241278.92 bytes_p95=262000 gc_count=unsupported gc_cpu_ms=71.619
+
+/tmp/lui-supersonic-baseline/build/logs/benchmark-wayland-20261130-075339-71135.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=8.216543 fps=1582.17 mean_ms=0.632 p50_ms=0.595 p95_ms=0.843 max_ms=13.496
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=3148623040 bytes_mean=242201.77 bytes_p95=262000 gc_count=unsupported gc_cpu_ms=80.301
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.574688 bytes_mean=240501.8
+PHASE FRAME count=13000 mean_ms=0.132242 bytes_mean=152961.2
+PHASE BUILD count=13000 mean_ms=0.076182 bytes_mean=119789.7
+PHASE LAYOUT count=13000 mean_ms=0.043468 bytes_mean=32065.9
+PHASE CLEAR count=13000 mean_ms=0.011882 bytes_mean=0.0
+PHASE PAINT-FINISH count=13000 mean_ms=0.430564 bytes_mean=87540.7
+PHASE PRESENT count=13000 mean_ms=0.048651 bytes_mean=1533.6
+PHASE GPU-FINISH count=13000 mean_ms=0.172940 bytes_mean=0.0
+
+build/logs/benchmark-wayland-20261130-075307-70900.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.671351 fps=3540.93 mean_ms=0.282 p50_ms=0.242 p95_ms=0.442 max_ms=13.748
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2297402112 bytes_mean=176723.23 bytes_p95=196512 gc_count=unsupported gc_cpu_ms=63.677
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.220420 bytes_mean=173608.7
+PHASE FRAME count=13000 mean_ms=0.123930 bytes_mean=143050.8
+PHASE BUILD count=13000 mean_ms=0.068675 bytes_mean=108662.9
+PHASE LAYOUT count=13000 mean_ms=0.043198 bytes_mean=33047.9
+PHASE CLEAR count=13000 mean_ms=0.003496 bytes_mean=287.0
+PHASE PAINT-FINISH count=13000 mean_ms=0.092993 bytes_mean=30270.8
+PHASE PRESENT count=13000 mean_ms=0.044674 bytes_mean=1250.0
+PHASE GPU-FINISH count=13000 mean_ms=0.042311 bytes_mean=0.0
+
+build/logs/benchmark-wayland-20261130-075313-70981.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.715546 fps=3498.81 mean_ms=0.286 p50_ms=0.243 p95_ms=0.460 max_ms=13.976
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2304414416 bytes_mean=177262.64 bytes_p95=196528 gc_count=unsupported gc_cpu_ms=64.550
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.222947 bytes_mean=174006.6
+PHASE FRAME count=13000 mean_ms=0.125381 bytes_mean=143150.9
+PHASE BUILD count=13000 mean_ms=0.070039 bytes_mean=108862.8
+PHASE LAYOUT count=13000 mean_ms=0.043032 bytes_mean=32936.7
+PHASE CLEAR count=13000 mean_ms=0.003504 bytes_mean=256.8
+PHASE PAINT-FINISH count=13000 mean_ms=0.094062 bytes_mean=30598.9
+PHASE PRESENT count=13000 mean_ms=0.045504 bytes_mean=1130.6
+PHASE GPU-FINISH count=13000 mean_ms=0.040922 bytes_mean=0.0
+
+build/logs/benchmark-wayland-20261130-075318-71032.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.670930 fps=3541.34 mean_ms=0.282 p50_ms=0.241 p95_ms=0.442 max_ms=14.876
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2299945984 bytes_mean=176918.92 bytes_p95=196512 gc_count=unsupported gc_cpu_ms=65.715
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.221674 bytes_mean=173885.9
+PHASE FRAME count=13000 mean_ms=0.122917 bytes_mean=143105.6
+PHASE BUILD count=13000 mean_ms=0.067985 bytes_mean=108766.4
+PHASE LAYOUT count=13000 mean_ms=0.042608 bytes_mean=32893.2
+PHASE CLEAR count=13000 mean_ms=0.003444 bytes_mean=324.8
+PHASE PAINT-FINISH count=13000 mean_ms=0.095313 bytes_mean=30455.5
+PHASE PRESENT count=13000 mean_ms=0.043672 bytes_mean=1234.9
+PHASE GPU-FINISH count=13000 mean_ms=0.042321 bytes_mean=0.0
+
+build/logs/benchmark-x11-20261130-075352-71149.log
+BENCH backend=x11 mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.567847 fps=3643.65 mean_ms=0.274 p50_ms=0.235 p95_ms=0.551 max_ms=12.912
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2287050912 bytes_mean=175927.00 bytes_p95=228704 gc_count=unsupported gc_cpu_ms=63.502
+
+build/logs/benchmark-x11-20261130-075400-71179.log
+BENCH backend=x11 mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.545400 fps=3666.72 mean_ms=0.273 p50_ms=0.231 p95_ms=0.554 max_ms=13.994
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2296790272 bytes_mean=176676.17 bytes_p95=228912 gc_count=unsupported gc_cpu_ms=66.649
+
+build/logs/benchmark-x11-20261130-075408-71208.log
+BENCH backend=x11 mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.505442 fps=3708.52 mean_ms=0.270 p50_ms=0.231 p95_ms=0.547 max_ms=13.371
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2293815360 bytes_mean=176447.33 bytes_p95=228832 gc_count=unsupported gc_cpu_ms=63.986
+
+build/logs/benchmark-x11-20261130-075234-70758.log
+BENCH backend=x11 mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=4.027048 fps=3228.17 mean_ms=0.310 p50_ms=0.230 p95_ms=0.722 max_ms=13.907
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2269618496 bytes_mean=174586.03 bytes_p95=196496 gc_count=unsupported gc_cpu_ms=66.278
+
+build/logs/benchmark-x11-20261130-075513-71450.log
+BENCH backend=x11 mode="paced window loop; not raw GPU speed" frames=120 warmup=20 requested_size=720x520 timer_hz=1000000000
+RESULT toolkit=qt page=controls frames=120 elapsed_s=0.833263 fps=144.01 mean_ms=6.944 p50_ms=6.968 p95_ms=7.499 max_ms=7.898
+ALLOC toolkit=qt page=controls frames=120 bytes_total=24485232 bytes_mean=204043.60 bytes_p95=294656 gc_count=unsupported gc_cpu_ms=0.000
+
+build/logs/benchmark-wayland-20261130-080158-74249.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.956482 fps=3285.75 mean_ms=0.304 p50_ms=0.256 p95_ms=0.528 max_ms=14.145
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2303496288 bytes_mean=177192.02 bytes_p95=196528 gc_count=unsupported gc_cpu_ms=66.535
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.233478 bytes_mean=173864.6
+PHASE FRAME count=13000 mean_ms=0.131010 bytes_mean=142850.6
+PHASE BUILD count=13000 mean_ms=0.072218 bytes_mean=109019.9
+PHASE LAYOUT count=13000 mean_ms=0.044300 bytes_mean=32918.0
+PHASE CLEAR count=13000 mean_ms=0.003689 bytes_mean=408.0
+PHASE PAINT-FINISH count=13000 mean_ms=0.098779 bytes_mean=30606.0
+PHASE PRESENT count=13000 mean_ms=0.051371 bytes_mean=1206.4
+PHASE GPU-FINISH count=13000 mean_ms=0.043696 bytes_mean=0.0
+
+build/logs/benchmark-wayland-20261130-080331-74423.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.853199 fps=3373.82 mean_ms=0.296 p50_ms=0.245 p95_ms=0.591 max_ms=17.688
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2301279648 bytes_mean=177021.52 bytes_p95=196544 gc_count=unsupported gc_cpu_ms=70.050
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.233497 bytes_mean=174263.4
+PHASE FRAME count=13000 mean_ms=0.129483 bytes_mean=142762.5
+PHASE BUILD count=13000 mean_ms=0.071972 bytes_mean=109216.2
+PHASE LAYOUT count=13000 mean_ms=0.043844 bytes_mean=32736.0
+PHASE CLEAR count=13000 mean_ms=0.003797 bytes_mean=309.7
+PHASE PAINT-FINISH count=13000 mean_ms=0.100217 bytes_mean=31191.2
+PHASE PRESENT count=13000 mean_ms=0.046637 bytes_mean=1012.3
+PHASE GPU-FINISH count=13000 mean_ms=0.045133 bytes_mean=0.0
+
+build/logs/benchmark-wayland-20261130-080337-74509.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.718317 fps=3496.21 mean_ms=0.286 p50_ms=0.242 p95_ms=0.491 max_ms=13.499
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2295364160 bytes_mean=176566.47 bytes_p95=196528 gc_count=unsupported gc_cpu_ms=65.889
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.224371 bytes_mean=173891.5
+PHASE FRAME count=13000 mean_ms=0.125938 bytes_mean=143125.1
+PHASE BUILD count=13000 mean_ms=0.069350 bytes_mean=109362.6
+PHASE LAYOUT count=13000 mean_ms=0.044014 bytes_mean=32939.6
+PHASE CLEAR count=13000 mean_ms=0.003693 bytes_mean=304.7
+PHASE PAINT-FINISH count=13000 mean_ms=0.094739 bytes_mean=30461.7
+PHASE PRESENT count=13000 mean_ms=0.046038 bytes_mean=1032.8
+PHASE GPU-FINISH count=13000 mean_ms=0.041744 bytes_mean=0.0
+
+build/logs/benchmark-wayland-20261130-080342-74560.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.759999 fps=3457.45 mean_ms=0.289 p50_ms=0.242 p95_ms=0.484 max_ms=13.636
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2295796368 bytes_mean=176599.72 bytes_p95=196512 gc_count=unsupported gc_cpu_ms=65.155
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.227862 bytes_mean=173870.8
+PHASE FRAME count=13000 mean_ms=0.127469 bytes_mean=142905.0
+PHASE BUILD count=13000 mean_ms=0.070708 bytes_mean=109227.7
+PHASE LAYOUT count=13000 mean_ms=0.044228 bytes_mean=32789.3
+PHASE CLEAR count=13000 mean_ms=0.003698 bytes_mean=337.4
+PHASE PAINT-FINISH count=13000 mean_ms=0.096695 bytes_mean=30628.4
+PHASE PRESENT count=13000 mean_ms=0.046045 bytes_mean=991.6
+PHASE GPU-FINISH count=13000 mean_ms=0.041496 bytes_mean=0.0
+
+build/logs/benchmark-wayland-20261130-080348-74612.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.703515 fps=3510.18 mean_ms=0.285 p50_ms=0.241 p95_ms=0.463 max_ms=15.237
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2299560400 bytes_mean=176889.27 bytes_p95=196528 gc_count=unsupported gc_cpu_ms=66.118
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.222390 bytes_mean=173748.1
+PHASE FRAME count=13000 mean_ms=0.124805 bytes_mean=143027.9
+PHASE BUILD count=13000 mean_ms=0.069067 bytes_mean=108984.1
+PHASE LAYOUT count=13000 mean_ms=0.043181 bytes_mean=32739.7
+PHASE CLEAR count=13000 mean_ms=0.003575 bytes_mean=332.4
+PHASE PAINT-FINISH count=13000 mean_ms=0.094010 bytes_mean=30387.8
+PHASE PRESENT count=13000 mean_ms=0.045410 bytes_mean=1073.1
+PHASE GPU-FINISH count=13000 mean_ms=0.040513 bytes_mean=0.0
+
+build/logs/benchmark-wayland-20261130-080353-74664.log
+BENCH backend=wayland mode="uncapped window loop; compositor may throttle" frames=13000 warmup=2600 requested_size=720x520 timer_hz=1000000000
+DEVICE cpu="11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz" pixels=720x520 logical=720x520 gl="NVIDIA GeForce GTX 1660 SUPER/PCIe/SSE2"
+RESULT toolkit=qt page=controls frames=13000 elapsed_s=3.695690 fps=3517.61 mean_ms=0.284 p50_ms=0.243 p95_ms=0.442 max_ms=14.266
+ALLOC toolkit=qt page=controls frames=13000 bytes_total=2297289200 bytes_mean=176714.55 bytes_p95=196496 gc_count=unsupported gc_cpu_ms=63.311
+ACTIVE (:QT :CONTROLS) frames=13000 mean_ms=0.220260 bytes_mean=173386.2
+PHASE FRAME count=13000 mean_ms=0.124501 bytes_mean=143033.1
+PHASE BUILD count=13000 mean_ms=0.069137 bytes_mean=108886.4
+PHASE LAYOUT count=13000 mean_ms=0.042759 bytes_mean=33079.3
+PHASE CLEAR count=13000 mean_ms=0.003623 bytes_mean=282.0
+PHASE PAINT-FINISH count=13000 mean_ms=0.092135 bytes_mean=30071.1
+PHASE PRESENT count=13000 mean_ms=0.045676 bytes_mean=1178.7
+PHASE GPU-FINISH count=13000 mean_ms=0.040451 bytes_mean=0.0

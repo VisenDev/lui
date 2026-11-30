@@ -370,6 +370,8 @@
             (gl-gpu-logical-height gl-gpu) 520)))
   (format t "Garnet stipples match polygon fallback at 1x and 1.5x.~%"))
 
+(load "tests/gl-damage.lisp")
+
 (let* ((font (font-open))
        #+sbcl (modes (sb-int:get-floating-point-modes))
        (gl-gpu (gl-open-gpu nil nil font 720 520))
@@ -392,6 +394,7 @@
          (test-gallery-backdrop-cache gl-gpu renderer context gallery)
          (test-gallery-stipple gl-gpu renderer context gallery)
          (test-translated-geometry-cache gl-gpu renderer)
+         (test-buffer-damage gl-gpu renderer context gallery)
          (with-frame (context 720 520) (%lui.example.demo:draw gallery))
          (gl-begin-gpu-frame gl-gpu)
          (%paint-frame renderer context)
