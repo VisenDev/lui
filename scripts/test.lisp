@@ -12,7 +12,7 @@
      (load "modules/04-backend/08-backend-host.lisp")
      (load "tests/host.lisp"))
     ((string= test "native")
-     (asdf:test-system "lui/native/tests")
+     (asdf:test-system "lui/native")
      (load "tests/win32-keys.lisp"))
     ((string= test "native-clipboard") (load "tests/native-clipboard.lisp"))
     ((string= test "terminal") (asdf:test-system "lui/terminal"))

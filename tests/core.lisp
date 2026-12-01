@@ -30,6 +30,35 @@
 (fn (typed-aux integer) ((value integer) &aux ((total integer) (1+ value)))
   total)
 
+(defun test-input-unwind ()
+  "An input failure must cancel capture before a later release is routed."
+  (dolist (exit '(:error :throw))
+    (let* ((context (make-test-context))
+           (clicked nil)
+           (draw (lambda () (setf clicked (button "Click")))))
+      (call-with-frame context 100 100 draw)
+      (setf (lui::context-input-handler context)
+            (lambda (context event)
+              (declare (ignore context))
+              (when (eq (event-kind event) :move)
+                (if (eq exit :error) (error "Input failed")
+                    (throw 'input-abort nil)))
+              event))
+      (catch 'input-abort
+        (handler-case
+            (call-with-frame context 100 100 draw
+              :events (vector (event-make :kind :press :x 1 :y 1)
+                              (event-make :kind :move :x 1 :y 1)))
+          (simple-error () nil)))
+      (assert (null (context-root context)))
+      (assert (null (context-active context)))
+      (assert (null (context-focus context)))
+      (assert (not (context-building-p context)))
+      (setf (lui::context-input-handler context) nil)
+      (call-with-frame context 100 100 draw
+        :events (vector (event-make :kind :release :x 1 :y 1)))
+      (assert (not clicked)))))
+
 (fn test-frame-memo ()
   (let ((context (make-test-context)) (other (make-test-context))
         (calls 0) (text (copy-seq "one")))
@@ -416,6 +445,7 @@
   (test-absolute-scroll-and-parent)
   (test-positioned-widget-events)
   (test-call-with-scopes)
+  (test-input-unwind)
   (test-frame-memo)
   (let ((checks 0))
     (flet ((check (value)

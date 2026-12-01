@@ -6,6 +6,20 @@
                 "LUI.RETAINED" "LUI.TOOLKIT" "LUI.FONT" "ZPB-TTF"))
   (assert (null (find-package name))))
 
+;; Wrapping must snapshot mutable strings just like measurement does.
+(let ((font (lui.protocols:font-open))
+      (text (copy-seq "one two")))
+  (unwind-protect
+       (let ((first (lui.protocols:font-wrap-text font text nil)))
+         (replace text "six ten")
+         (assert (equalp #("six ten")
+                         (lui.protocols:font-wrap-text font text nil)))
+         (assert (equalp #("one two") first))
+         (assert (eq first (lui.protocols:font-wrap-text font "one two" nil)))
+         (replace text "one two")
+         (assert (eq first (lui.protocols:font-wrap-text font text nil))))
+    (lui.protocols:font-close font)))
+
 (lui.protocols:backend-open
  (lambda ()
    (let* ((session lui.protocols:*active-backend*)

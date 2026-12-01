@@ -118,6 +118,22 @@ are returned. On failure, the next complete frame must repaint everything."))
                                     (cons (+ cx (* r (cos angle)))
                                           (+ cy (* r (sin angle)))))))))
 
+(fn (%edge-x real) ((edge cons) (y real))
+  "Interpolate the X coordinate of a nonhorizontal EDGE at Y."
+  (+ (caar edge)
+     (* (- y (cdar edge))
+        (/ (- (cadr edge) (caar edge)) (- (cddr edge) (cdar edge))))))
+
+(fn (%edge-crossing-y (or null real)) ((a cons) (b cons))
+  "Return an interior crossing height, excluding parallel and touching edges."
+  (let ((top (max (min (cdar a) (cddr a)) (min (cdar b) (cddr b))))
+        (bottom (min (max (cdar a) (cddr a)) (max (cdar b) (cddr b)))))
+    (when (< top bottom)
+      (let ((above (- (%edge-x a top) (%edge-x b top)))
+            (below (- (%edge-x a bottom) (%edge-x b bottom))))
+        (when (minusp (* above below))
+          (+ top (* (- bottom top) (/ above (- above below)))))))))
+
 (fn (%trapezoids (values)) ((contours contours) (emit function))
   "Convert contours into nonzero-winding trapezoids for native triangle APIs."
   (let ((edges nil)
@@ -131,40 +147,40 @@ are returned. On failure, the next complete frame must repaint everything."))
                 :unless (= (cdr a) (cdr b))
                 :do (push (cons a b) edges)
                 (push (cdr a) ys)))
+    ;; Edge order can change inside a vertex slab. Split at every crossing.
+    (loop :for tail :on edges
+          :do (dolist (edge (cdr tail))
+                (let ((crossing (%edge-crossing-y (car tail) edge)))
+                  (when crossing (push crossing ys)))))
     (setf ys (sort (remove-duplicates ys :test #'=) #'<))
-    (labels ((at-y (edge y)
-               (+ (caar edge)
-                  (* (- y (cdar edge))
-                     (/ (- (cadr edge) (caar edge))
-                        (- (cddr edge) (cdar edge)))))))
 
-      ;; Sort active crossings within each slab before applying the winding rule.
-      (loop :for (top bottom) :on ys
-            :for middle := (when bottom (/ (+ top bottom) 2))
-            :while bottom
-            :do (let ((active
-                       (sort
-                        ;; Each slab must retain the full original EDGES list.
-                        (loop :for edge :in edges
-                              :when (< (min (cdar edge) (cddr edge))
-                                       middle
-                                       (max (cdar edge) (cddr edge)))
-                              :collect edge)
-                        #'< :key (lambda (edge) (at-y edge middle))))
-                      (winding 0)
-                      (left nil))
+    ;; Sort active crossings within each slab before applying the winding rule.
+    (loop :for (top bottom) :on ys
+          :for middle := (when bottom (/ (+ top bottom) 2))
+          :while bottom
+          :do (let ((active
+                     (sort
+                      ;; Each slab must retain the full original EDGES list.
+                      (loop :for edge :in edges
+                            :when (< (min (cdar edge) (cddr edge))
+                                     middle
+                                     (max (cdar edge) (cddr edge)))
+                            :collect edge)
+                      #'< :key (lambda (edge) (%edge-x edge middle))))
+                    (winding 0)
+                    (left nil))
 
-                  ;; A return to zero winding closes one filled trapezoid.
-                  (dolist (edge active)
-                    (when (zerop winding) (setf left edge))
-                    (incf winding (if (< (cdar edge) (cddr edge)) 1 -1))
-                    (when (and left (zerop winding))
-                      (funcall emit
-                               (%typed-vector point (cons (at-y left top) top)
-                                             (cons (at-y edge top) top)
-                                             (cons (at-y edge bottom) bottom)
-                                             (cons (at-y left bottom)
-                                                   bottom)))))))))
+                ;; A return to zero winding closes one filled trapezoid.
+                (dolist (edge active)
+                  (when (zerop winding) (setf left edge))
+                  (incf winding (if (< (cdar edge) (cddr edge)) 1 -1))
+                  (when (and left (zerop winding))
+                    (funcall emit
+                             (%typed-vector point (cons (%edge-x left top) top)
+                                           (cons (%edge-x edge top) top)
+                                           (cons (%edge-x edge bottom) bottom)
+                                           (cons (%edge-x left bottom)
+                                                 bottom))))))))
   (values))
 
 (fn (inset-box box) ((box box) (inset real))

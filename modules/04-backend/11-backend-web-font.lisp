@@ -108,7 +108,7 @@
     (cond ((gethash key cache))
           (t
            (when (>= (hash-table-count cache) 512) (clrhash cache))
-           (setf (gethash key cache)
+           (setf (gethash (list (font-size font) (copy-seq text) width) cache)
                  (web-uncached-wrap-text font text width))))))
 
 (defmethod font-face ((font web-font) family weight)

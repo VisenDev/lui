@@ -971,16 +971,18 @@ Clear focus/hover for removed controls and return the completed root element."
     ((context context) (width real) (height real) (draw function)
      &key ((events sequence) nil))
   "Dispatch EVENTS, call DRAW once, solve CONTEXT, and return its root.
-An aborted drawing or layout invalidates geometry and clears frame state."
+Aborted input routing, drawing or layout invalidates geometry and frame state."
   (let ((*context* context)
         (*key-scope* nil))
-    (begin-frame context width height events)
-    (let ((*parent* (context-root context))
-          (complete nil))
+    ;; Reject reentry before cleanup can invalidate the enclosing frame.
+    (assert (not (context-building-p context)))
+    (let ((complete nil))
       (unwind-protect
            (progn
-             (funcall draw)
-             (end-frame context)
+             (begin-frame context width height events)
+             (let ((*parent* (context-root context)))
+               (funcall draw)
+               (end-frame context))
              (setf complete t)
              (context-root context))
         (unless complete

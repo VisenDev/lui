@@ -175,7 +175,8 @@
 
 (defsystem "lui/native"
   :description "Shared dependencies for native graphical backends"
-  :depends-on ("lui/backend-base" "lui/font" "cffi"))
+  :depends-on ("lui/backend-base" "lui/font" "cffi")
+  :in-order-to ((test-op (test-op "lui/native/tests"))))
 
 (defsystem "lui/pdf"
   :description "Render a layout to a single vector PDF page"
