@@ -553,8 +553,8 @@ Use explicit DEFSTRUCT :CONSTRUCTOR lambda lists for required arguments.
 Placement and appearance slots are shared through structure
 inclusion; concrete widgets also expose their inherited accessors. NODE is a
 common identity/placement base type with no constructor. There is no KIND slot
-or generic NODE constructor. CHILDREN accepts a single node or a vector of
-nodes; use `cl:vector` for multiple children or an empty collection. DRAW also
+or generic NODE constructor. CHILDREN accepts a single node, a vector of
+nodes or a list of nodes; use #() or NIL for no children. DRAW also
 accepts a single root or a vector of roots. List nodes and :options constructor
 plists are retired. Node mutation does not mutate completed frame layouts.
 Use `luir:children` and its SETF form for any container; leaves have no

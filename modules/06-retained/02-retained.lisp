@@ -56,7 +56,7 @@ ID keys allow rebuilding."
   (keyboard-focus-p nil :type boolean)
   (pointer-focus-p nil :type boolean)
   (children (make-array 0 :element-type 'node)
-            :type (or node (vector node))))
+            :type (or node (vector node) list)))
 
 (lui.protocols:fn (visible-p boolean) ((node node))
   "Read NODE's local visibility flag, initially T.
@@ -68,16 +68,16 @@ An ancestor's NIL flag also hides this node without changing its own flag."
   "Set NODE's visibility for the next declaration; hidden nodes are not drawn."
   (setf (node-visible-p node) visible))
 
-(lui.protocols:fn (children (or node (vector node))) ((node container-node))
-  "Read any retained container's single child node or child vector.
+(lui.protocols:fn (children (or node (vector node) list)) ((node container-node))
+  "Read any retained container's single child node, child vector or child list.
 Leaf controls have no children; passing one signals a TYPE-ERROR."
   (check-type node container-node)
   (container-node-children node))
 
-(lui.protocols:fn ((setf children) (or node (vector node)))
-    ((children (or node (vector node))) (node container-node))
+(lui.protocols:fn ((setf children) (or node (vector node) list))
+    ((children (or node (vector node) list)) (node container-node))
   "Replace a retained container's children for the next declaration.
-Use a node for one child, CL:VECTOR for multiple children, or #() to clear."
+Use a node, a vector or a list of nodes; #() and NIL clear the children."
   (check-type node container-node)
   (setf (container-node-children node) children))
 
@@ -466,7 +466,7 @@ Edit children with (SETF TABLE-CELL-CHILDREN); see DRAW for identity rules."
           (lui:call-with-key node (lambda () (funcall renderer node))))))
   (values))
 
-(lui.protocols:fn (draw-children (values)) ((children (or node (vector node))))
+(lui.protocols:fn (draw-children (values)) ((children (or node (vector node) list)))
   "Reuse a sibling identity table at each depth within the current DRAW."
   (when (or (node-p children) (plusp (length children)))
     (let ((*sibling-scope*
@@ -474,10 +474,10 @@ Edit children with (SETF TABLE-CELL-CHILDREN); see DRAW for identity rules."
                 (setf (sibling-scope-children *sibling-scope*)
                       (make-sibling-scope)))))
       (clrhash (sibling-scope-seen *sibling-scope*))
-      (if (node-p children)
-          (draw-node children)
-          ;; else
-          (loop :for node :across children :do (draw-node node)))))
+      (etypecase children
+        (node (draw-node children))
+        (vector (loop :for node :across children :do (draw-node node)))
+        (list (loop :for node :in children :do (draw-node node))))))
   (values))
 
 (define-leaf label (text) nil (placement appearance) disabled-p)
@@ -517,7 +517,7 @@ Edit children with (SETF TABLE-CELL-CHILDREN); see DRAW for identity rules."
   "Declare a retained node or typed node vector inside the current LUI frame.
 Create data with MAKE-LABEL, MAKE-BUTTON, MAKE-COLUMN and other constructors.
 Required arguments match the immediate control order; other slots are keywords.
-CHILDREN accepts one node or a vector; use CL:VECTOR for multiple children.
+CHILDREN accepts one node, a vector or a list of nodes; NIL means no children.
 All layout containers accept CLICKABLE-P, DISABLED-P and ON-ACTIVATE.
 ON-ACTIVATE implies clickability. Interactive descendants take precedence;
 activation never bubbles. Disabling a container leaves its children enabled.
