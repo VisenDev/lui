@@ -1,6 +1,7 @@
 """Exercise the standalone browser DAW with canvas input and real Web Audio."""
 from pathlib import Path
 import io
+import math
 import re
 import shutil
 import unittest
@@ -65,8 +66,19 @@ class DawWebTests(unittest.TestCase):
     def test_default_playback_pause_and_resume(self):
         expect(self.page.get_by_role('button', name='Record MIDI', exact=True)).to_be_disabled()
         expect(self.page.get_by_role('button', name='Export MP3…', exact=True)).to_have_count(0)
+        self.page.evaluate("""() => {
+            window.firstAudioDelay = null;
+            document.addEventListener('pointerup', () => window.playReleased = performance.now(),
+                                      {capture: true});
+            const queue = DawWeb.queue;
+            DawWeb.queue = (id, samples) => {
+                if (firstAudioDelay === null) firstAudioDelay = performance.now() - playReleased;
+                return queue(id, samples);
+            };
+        }""")
         self.click('Play')
-        self.page.wait_for_function('DawWeb.snapshot().blocks > 12', timeout=60000)
+        self.page.wait_for_function('DawWeb.snapshot().blocks > 12' , timeout=60000)
+        self.assertLess(self.page.evaluate('firstAudioDelay'), 750)
         before = self.page.evaluate('DawWeb.snapshot()')
         self.assertEqual(before['state'], 'running')
         self.assertGreater(before['peak'], 0.01)
@@ -81,6 +93,40 @@ class DawWebTests(unittest.TestCase):
         with wave.open(io.BytesIO(self.download('Export WAV…'))) as wav:
             self.assertEqual(wav.getnframes(), 1568000)
             self.assertEqual(wav.getframerate(), 44100)
+
+    def test_piano_roll_auditions(self):
+        self.upload(PROJECT)
+        expect(self.page.get_by_role('button', name='Browser tone', exact=True)).to_be_visible()
+        self.page.evaluate("""() => {
+            window.auditions = {};
+            const queue = DawWeb.queue;
+            DawWeb.queue = (id, samples) => {
+                (auditions[id] ??= []).push(...samples);
+                return queue(id, samples);
+            };
+        }""")
+        # Fixed viewport: the roll spans y=264..594, with 24 pitch rows below its ruler.
+        # Place C4 at beat 2, then move its body up two rows to D4.
+        self.page.mouse.click(410, 435)
+        self.page.wait_for_function('Object.keys(auditions).length === 1')
+        self.page.wait_for_function('DawWeb.snapshot().players === 0')
+        self.page.mouse.move(410, 435)
+        self.page.mouse.down()
+        self.page.mouse.move(410, 410)
+        self.page.wait_for_function('Object.keys(auditions).length === 2')
+        self.page.mouse.move(420, 410)
+        self.page.mouse.up()
+        self.page.wait_for_function('DawWeb.snapshot().players === 0')
+        sounds = self.page.evaluate('Object.values(auditions)')
+        self.assertEqual(len(sounds), 2)  # Same-pitch motion/release must not retrigger.
+        for samples, pitch in zip(sounds, [60, 62]):
+            crossings = [i - samples[i] / (samples[i + 1] - samples[i])
+                         for i in range(len(samples) - 1)
+                         if samples[i] < 0 <= samples[i + 1]]
+            frequency = (len(crossings) - 1) * 22050 / (crossings[-1] - crossings[0])
+            self.assertAlmostEqual(frequency, 440 * math.pow(2, (pitch - 69) / 12), delta=1)
+        expect(self.page.get_by_role('button', name='Play', exact=True)).to_be_visible()
+        expect(self.page.get_by_text('Bar 1 / Beat 1.00', exact=True)).to_be_visible()
 
     def test_project_roundtrip_wav_and_invalid_upload(self):
         self.upload(PROJECT)

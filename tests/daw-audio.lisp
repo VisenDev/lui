@@ -18,6 +18,63 @@
   "Mean-square energy, independent of PCM normalization or peak phase."
   (/ (loop :for sample :across samples :sum (* sample sample)) (length samples)))
 
+(defun test-streamed-synthesis ()
+  "Block boundaries and note snapshots preserve the full-render waveform."
+  (let* ((song (make-song :beats 4 :tempo 137))
+         (track (make-track :wave :organ :volume 1))
+         (rate 22050)
+         (count 12000))
+    (add-note track 60 0 2 100)
+    (add-note track 67 1/3 1/2 90)
+    (vector-push-extend track (song-tracks song))
+    (let* ((expected (%lui.example.daw-model:render-dry-track
+                      track 137 count rate 0))
+           (player (prepare-player song 0 4 nil nil :rate rate))
+           (actual (make-array count :element-type 'single-float)))
+      ;; Editing after Play must not mutate the captured note data.
+      (setf (%lui.example.daw-model:note-pitch (aref (track-notes track) 0)) 90)
+      (loop :for offset :from 0 :below count :by 1024
+            :for block := (mix-block player song (min 1024 (- count offset)))
+            :do (replace actual block :start1 offset))
+      (assert (every (lambda (a b) (< (abs (- a b)) 0.000001))
+                     expected actual)))))
+
+(defun test-streamed-seek-rounding ()
+  "Seeking to an odd frame preserves half-frame note rounding exactly."
+  (let* ((song (make-song :beats 4 :tempo 120))
+         (track (make-track :volume 1))
+         (rate 22050)
+         (count 9000)
+         (offset 11025))
+    (add-note track 69 3/2 1 100)
+    (vector-push-extend track (song-tracks song))
+    (let ((full (%lui.example.daw-model:render-dry-track
+                 track 120 (+ offset count) rate 0))
+          (block (mix-block (prepare-player song 1 4 nil nil :rate rate)
+                            song count)))
+      (assert (equalp block (subseq full offset))))))
+
+(defun test-note-preview ()
+  "Auditions have their own short device and leave transport state untouched."
+  (let* ((song (tone-song))
+         (session (%lui.example.daw-state:make-session :song song))
+         (note (aref (track-notes (aref (song-tracks song) 0)) 0)))
+    (unwind-protect
+         (progn
+           (%lui.example.daw-state:preview-note session note)
+           (let ((first (%lui.example.daw-state:session-preview session)))
+             (assert (and first (active-p first)))
+             (assert (null (%lui.example.daw-state:session-player session)))
+             (assert (zerop (%lui.example.daw-state:session-playhead session)))
+             (%lui.example.daw-state:preview-note session note)
+             (assert (not (active-p first))))
+           (loop :repeat 100
+                 :while (%lui.example.daw-state:session-preview session)
+                 :do (sleep 0.02)
+                     (%lui.example.daw-state:update-preview session))
+           (assert (null (%lui.example.daw-state:session-preview session))))
+      (%lui.example.daw-demo:close-session session))))
+
 (defun test-live-gains ()
   "Track and master changes affect later blocks without replacing the player."
   (let* ((song (tone-song))
@@ -384,6 +441,9 @@
 
 (defun run-tests ()
   "Exercise live mixer controls, DSP, persistence and drum sequencing."
+  (test-streamed-synthesis)
+  (test-streamed-seek-rounding)
+  (test-note-preview)
   (test-live-gains)
   (test-live-metronome)
   (test-effects)

@@ -14,8 +14,7 @@
 
 (defstruct stem
   (track nil :type (or null track))
-  (samples (make-array 0 :element-type 'single-float)
-           :type (simple-array single-float (*)))
+  (source nil :type (or null track))
   (effects (make-effect-state) :type %lui.example.daw-model:effect-state)
   (gain 0.0f0 :type single-float))
 
@@ -39,7 +38,7 @@
          :type (simple-array single-float (*))))
 
 (defun prepare-player (song start end loop-p metronome &key (rate 44100))
-  "Snapshot note synthesis; keep source track references for live mix controls."
+  "Snapshot notes cheaply; synthesize only the blocks about to be queued."
   (let* ((frames (ceiling (* rate (%lui.example.daw-model:song-beats song)
                              (/ 60 (song-tempo song)))))
          (player (make-player :rate rate :frames frames :start start :tempo (song-tempo song)
@@ -57,8 +56,7 @@
                                :gain (coerce (if (audible-p song track)
                                                  (track-volume track) 0)
                                              'single-float)
-                               :samples (render-dry-track track (song-tempo song)
-                                                          frames rate 0))))
+                               :source (%lui.example.daw-model:clone-track track))))
     (when metronome
       (setf (player-click player)
             (make-array frames :element-type 'single-float :initial-element 0.0f0))
@@ -75,11 +73,14 @@
           :for track := (stem-track stem)
           :for gain := (if (and (find track (song-tracks song))
                                 (audible-p song track)) (track-volume track) 0)
+          :for samples := (render-dry-track
+                           (stem-source stem) (player-tempo player) count
+                           (player-rate player) 0 :frame-offset offset)
           :do (configure-effects (stem-effects stem) track)
           (dotimes (i count)
             (let ((value (effect-sample
                           (stem-effects stem)
-                          (aref (stem-samples stem) (+ offset i))))
+                          (aref samples i)))
                   (level (+ (stem-gain stem)
                             (* (/ (1+ i) count) (- gain (stem-gain stem))))))
               (incf (aref result i) (coerce (* value level) 'single-float))))

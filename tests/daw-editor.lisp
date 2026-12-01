@@ -45,6 +45,7 @@
       (pointer :press 2.02 61)
       (pointer :release 2.02 61 :primary 0)
       (assert (at 61 2))
+      (assert (%lui.example.daw-state:session-preview session))
       (assert (= 1 (length (session-undo session))))
       (assert (= 1/2 (note-duration (at 61 2))))
       ;; Secondary release must neither recreate nor activate the deleted note.
@@ -60,7 +61,10 @@
       (let ((depth (length (session-undo session))))
         (pointer :press 0.2 60)
         (pointer :move 1.2 62)
-        (pointer :move 2.2 62)
+        (let ((preview (%lui.example.daw-state:session-preview session)))
+          (assert preview)
+          (pointer :move 2.2 62)
+          (assert (eq preview (%lui.example.daw-state:session-preview session))))
         (pointer :release 2.2 62 :primary 0)
         (assert (null (at 60 0)))
         (assert (= 2 (note-start (at 62 2))))
@@ -104,7 +108,8 @@
         (%lui.example.daw-demo:draw session))
       (assert (null (session-gesture session)))
       (assert (at 62 2))
-      (assert (null (at 63 3))))))
+      (assert (null (at 63 3)))
+      (%lui.example.daw-demo:close-session session))))
 
 (defun test-resize-at-song-end ()
   "A coarse grid cannot stretch a selected note beyond the saved song range."

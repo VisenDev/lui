@@ -4,7 +4,9 @@
   (:export #:session #:make-session #:session-song #:session-track
     #:session-selected #:session-selection #:session-page #:session-octave
     #:session-duration #:session-velocity #:session-path #:session-port
-    #:session-status #:session-player #:session-midi #:session-recorder
+    #:session-status #:session-preview #:session-preview-song
+    #:preview-note #:stop-preview #:update-preview
+    #:session-player #:session-midi #:session-recorder
     #:session-started #:session-last-time #:session-scratch #:session-playhead
     #:session-play-start #:session-play-end #:session-play-loop-p
     #:session-cycle-p #:session-cycle-start #:session-cycle-end
@@ -58,6 +60,8 @@
            :type (vector string))
   (device-index 0 :type fixnum)
   (status "Draw notes; drag to move; drag the right edge to resize." :type string)
+  (preview nil :type (or null %lui.example.daw-audio:player))
+  (preview-song nil :type (or null song))
   (player nil :type (or null %lui.example.daw-audio:player))
   (midi nil :type (or null %lui.example.daw-midi:input))
   (recorder nil :type (or null %lui.example.daw-model:recorder))
@@ -263,7 +267,8 @@
           (checkpoint session)
           (loop :for note :across notes
                 :do (incf (note-start note) delta)
-                    (incf (note-pitch note) pitch))))))
+                    (incf (note-pitch note) pitch))
+          (unless (zerop pitch) (preview-note session (aref notes 0)))))))
   (values))
 
 (defun set-note-property (session property value)
@@ -310,6 +315,7 @@
 (defun reset-session-song (session song)
   "Install a newly created or loaded song and discard history and old identities."
   (declare (values))
+  (stop-preview session)
   (setf (session-song session) song (session-track session) 0
         (session-page session) 0 (session-playhead session) 0
         (session-cycle-start session) 0 (session-cycle-end session)
@@ -327,6 +333,7 @@
                              (- (song-beats (session-song session)) beat))
                         (session-velocity session))))
     (select-notes session (make-array 1 :element-type 'note :initial-element note))
+    (preview-note session note)
     note))
 
 (defun commit-gesture (session)
@@ -349,4 +356,53 @@
             (gesture-snapshot (session-gesture session)))
       (clear-selection session))
     (setf (session-gesture session) nil))
+  (values))
+
+(defun stop-preview (session)
+  "Release the previous audition without changing transport state."
+  (declare (values))
+  (when (session-preview session)
+    (%lui.example.daw-audio:close-player (session-preview session))
+    (setf (session-preview session) nil
+          (session-preview-song session) nil))
+  (values))
+
+(defun preview-note (session note)
+  "Audition the edited pitch briefly with this track's sound and effects."
+  (declare (values))
+  (stop-preview session)
+  (handler-case
+      (let* ((source (current-track session))
+             (track (%lui.example.daw-model:clone-track source))
+             (tone (%lui.example.daw-model:clone-note note))
+             (song (%lui.example.daw-model:make-song
+                    :tempo 120 :beats 4
+                    :master-volume
+                    (%lui.example.daw-model:song-master-volume
+                     (session-song session)))))
+        (setf (%lui.example.daw-model:note-start tone) 0
+              (%lui.example.daw-model:note-duration tone) 1/2
+              (%lui.example.daw-model:track-muted-p track) nil
+              (%lui.example.daw-model:track-notes track)
+              (make-array 1 :element-type 'note :initial-element tone))
+        (vector-push-extend track (%lui.example.daw-model:song-tracks song))
+        (setf (session-preview-song session) song
+              (session-preview session)
+              (%lui.example.daw-audio:open-player song 0 1/2 nil nil)))
+    (error (condition)
+      (stop-preview session)
+      (setf (session-status session) (format nil "Note preview: ~A" condition))))
+  (values))
+
+(defun update-preview (session)
+  "Keep an audition queued and release its device after the sound drains."
+  (declare (values))
+  (when (session-preview session)
+    (handler-case
+        (unless (%lui.example.daw-audio:pump
+                 (session-preview session) (session-preview-song session))
+          (stop-preview session))
+      (error (condition)
+        (stop-preview session)
+        (setf (session-status session) (format nil "Note preview: ~A" condition)))))
   (values))

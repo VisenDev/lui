@@ -12,6 +12,9 @@
            #:clone-note))
 (in-package #:%lui.example.daw-model)
 
+(defconstant +audio-pi+ (coerce pi 'double-float)
+  "Keep audio arithmetic out of software-emulated extended precision.")
+
 (defstruct note
   (pitch 60 :type (integer 0 127))
   (start 0 :type real)
@@ -235,10 +238,11 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
          (noise (- (/ (logxor mixed (ash mixed -16)) 2147483648d0) 1d0)))
     (case pitch
       (36 (* (exp (* -12 seconds))
-             (sin (* 2 pi (+ (* 48 seconds)
-                            (* 5 (- 1 (exp (* -35 seconds)))))))))
+             (sin (* 2 +audio-pi+
+                     (+ (* 48 seconds)
+                        (* 5 (- 1 (exp (* -35 seconds)))))))))
       (38 (* (exp (* -22 seconds))
-             (+ (* 0.8 noise) (* 0.2 (sin (* 2 pi 180 seconds))))))
+             (+ (* 0.8 noise) (* 0.2 (sin (* 2 +audio-pi+ 180 seconds))))))
       (46 (* 0.5 noise (exp (* -9 seconds))))
       (otherwise (* 0.5 noise (exp (* -65 seconds)))))))
 
@@ -268,8 +272,9 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
 (defun configure-effects (state track)
   "Compute stable low-pass coefficients once per block from live parameters."
   (declare (values))
-  (let* ((omega (/ (* 2 pi (min (track-cutoff track)
-                               (* 0.45 (effect-state-rate state))))
+  (let* ((omega (/ (* 2 +audio-pi+
+                       (min (track-cutoff track)
+                            (* 0.45 (effect-state-rate state))))
                     (effect-state-rate state)))
          (cosine (cos omega))
          (alpha (/ (sin omega) (* 2 (+ 0.707 (* 9 (track-resonance track))))))
@@ -320,29 +325,32 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
                        (* (/ echo 3) 0.4 (effect-state-wet state))))))
     (coerce value 'single-float)))
 
-(defun render-dry-track (track tempo count rate start)
+(defun render-dry-track (track tempo count rate start &key (frame-offset 0))
   "Render a unity-gain snapshot; mixing and effects are applied separately."
   (let ((samples (make-array count :element-type 'single-float :initial-element 0.0))
         (source (copy-track track)))
     (setf (track-volume source) 1.0)
     (loop :for note :across (track-notes source)
-          :do (mix-note samples note source tempo rate start))
+          :do (mix-note samples note source tempo rate start frame-offset))
     samples))
 
 (defun tone (phase wave)
   "Evaluate a bounded periodic oscillator; the organ adds two harmonics."
   (ecase wave
     (:sine (sin phase))
-    (:triangle (* (/ 2 pi) (asin (sin phase))))
+    (:triangle (* (/ 2 +audio-pi+) (asin (sin phase))))
     (:organ (/ (+ (sin phase) (* 0.4 (sin (* 2 phase)))
                    (* 0.2 (sin (* 3 phase)))) 1.6))))
 
-(defun mix-note (samples note track tempo rate origin)
+(defun mix-note (samples note track tempo rate origin &optional (frame-offset 0))
   "Mix one voice with attack/release ramps to avoid note-edge clicks."
   (declare (values))
-  (let* ((start (round (* rate (- (note-start note) origin) (/ 60 tempo))))
+  (let* ((start (- (round (* rate (- (note-start note) origin) (/ 60 tempo)))
+                   frame-offset))
          (count (max 1 (round (* rate (note-duration note) (/ 60 tempo)))))
-         (step (/ (* 2 pi 440 (expt 2 (/ (- (note-pitch note) 69) 12))) rate))
+         (step (/ (* 2 +audio-pi+ 440
+                     (expt 2d0 (/ (- (note-pitch note) 69) 12d0)))
+                  rate))
          (gain (* 0.22 (track-volume track) (/ (note-velocity note) 127))))
     (loop :for index :from (max 0 (- start))
           :below (min count (- (length samples) start))
@@ -366,7 +374,7 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
                                  (- (length samples) offset)))
               (incf (aref samples (+ offset index))
                     (coerce (* 0.28 (exp (/ (- index) (* rate 0.004)))
-                               (sin (* 2 pi frequency (/ index rate))))
+                               (sin (* 2 +audio-pi+ frequency (/ index rate))))
                             'single-float))))
   (values))
 

@@ -276,7 +276,8 @@
                               (min (session-duration session)
                                    (- (song-beats (session-song session)) start))
                               (session-velocity session)))
-         (single-selection session note))))
+         (single-selection session note)
+         (%lui.example.daw-state:preview-note session note))))
     (setf (session-gesture session)
           (make-gesture :kind kind :beat beat :pitch pitch
                         :frame-width (lui:frame-width)
@@ -296,6 +297,8 @@
       (setf (gesture-end-beat gesture) beat (gesture-end-pitch gesture) pitch)
       (let* ((notes (gesture-notes gesture))
              (originals (gesture-originals gesture))
+             (previous-pitch (when (plusp (length notes))
+                               (note-pitch (aref notes 0))))
              (delta (snap-beat session (- beat (gesture-beat gesture))))
              (transpose (- pitch (gesture-pitch gesture)))
              (end (song-beats (session-song session))))
@@ -320,6 +323,8 @@
            (loop :for note :across notes :for original :across originals
                  :do (setf (note-start note) (+ (note-start original) delta)
                            (note-pitch note) (+ (note-pitch original) transpose)))
+           (when (/= previous-pitch (note-pitch (aref notes 0)))
+             (%lui.example.daw-state:preview-note session (aref notes 0)))
            (setf (gesture-changed-p gesture) (or (/= delta 0) (/= transpose 0))))
           ((:resize :draw)
            (when (or (eq (gesture-kind gesture) :resize) (/= delta 0))

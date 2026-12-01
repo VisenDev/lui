@@ -153,6 +153,7 @@
   (declare (values))
   (unwind-protect (stop-recording session)
     (stop-player session)
+    (%lui.example.daw-state:stop-preview session)
     (when (session-scratch session)
       (when (probe-file (session-scratch session))
         (delete-file (session-scratch session)))))
@@ -875,6 +876,7 @@
     (lambda ()
       (when (%lui.example.daw-files:poll-files) (lui:request-frame 0.1))))
   (let ((save-p (save-shortcut-p session)))
+    (%lui.example.daw-state:update-preview session)
     (run-action session (lambda () (update-transport session)))
     (lui:with-toolkit (:qt)
       (lui:with-palette (:dark)
@@ -909,7 +911,9 @@
   (when (eq (session-pending session) :remove-track)
     (track-removal-confirmation session))
   (when (plusp (length (lui:activated-ids))) (lui:request-frame))
-  (when (or (playing-p session) (recording-p session)) (lui:request-frame 0.03))
+  (when (or (playing-p session) (recording-p session)
+            (%lui.example.daw-state:session-preview session))
+    (lui:request-frame 0.03))
   (values))
 
 (defun main (&key (interactive t))
@@ -918,7 +922,7 @@ Native MIDI uses RtMidi and native playback uses SDL2 audio.
 The browser uses Web Audio and project/WAV downloads, without MIDI or MP3.
 The editor supports drag/marquee/resize, right-click deletion, undo/redo,
 quantization, track duplication, variable song lengths and cycle playback.
-Notes are synthesized on Play; gains and effects update during playback.
+Play snapshots notes and streams synthesis; gains and effects stay live.
 The playhead is approximate, not sample synchronized.
 Recording plays the backing mix and optional click, without live monitoring."
   (let ((session (make-session)))
