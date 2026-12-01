@@ -107,19 +107,23 @@ class DawWebTests(unittest.TestCase):
         }""")
         # Fixed viewport: the roll spans y=264..594, with 24 pitch rows below its ruler.
         # Place C4 at beat 2, then move its body up two rows to D4.
-        self.page.mouse.click(410, 435)
+        self.page.mouse.click(25, 435)  # Left-hand C4 key: audition only.
         self.page.wait_for_function('Object.keys(auditions).length === 1')
+        self.page.wait_for_function('DawWeb.snapshot().players === 0')
+        expect(self.page.get_by_role('button', name='Undo', exact=True)).to_be_disabled()
+        self.page.mouse.click(410, 435)
+        self.page.wait_for_function('Object.keys(auditions).length === 2')
         self.page.wait_for_function('DawWeb.snapshot().players === 0')
         self.page.mouse.move(410, 435)
         self.page.mouse.down()
         self.page.mouse.move(410, 410)
-        self.page.wait_for_function('Object.keys(auditions).length === 2')
+        self.page.wait_for_function('Object.keys(auditions).length === 3')
         self.page.mouse.move(420, 410)
         self.page.mouse.up()
         self.page.wait_for_function('DawWeb.snapshot().players === 0')
         sounds = self.page.evaluate('Object.values(auditions)')
-        self.assertEqual(len(sounds), 2)  # Same-pitch motion/release must not retrigger.
-        for samples, pitch in zip(sounds, [60, 62]):
+        self.assertEqual(len(sounds), 3)  # Same-pitch motion/release must not retrigger.
+        for samples, pitch in zip(sounds, [60, 60, 62]):
             crossings = [i - samples[i] / (samples[i + 1] - samples[i])
                          for i in range(len(samples) - 1)
                          if samples[i] < 0 <= samples[i + 1]]

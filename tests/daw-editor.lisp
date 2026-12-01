@@ -111,6 +111,31 @@
       (assert (null (at 63 3)))
       (%lui.example.daw-demo:close-session session))))
 
+(defun test-piano-key-preview ()
+  "A piano key auditions its pitch without inserting notes or editing history."
+  (let ((session (make-editor-session))
+        (context (%lui.tests.support:make-test-context)))
+    (setf (lui:context-text-mode-p context) nil)
+    (unwind-protect
+         (progn
+           (lui:with-frame (context 1200 1200)
+             (%lui.example.daw-demo:draw session))
+           (let* ((box (widget-box context :piano-roll))
+                  (row (/ (- (lui:box-height box) 26) 24))
+                  (notes (copy-seq (track-notes (current-track session))))
+                  (depth (length (session-undo session)))
+                  (event (lui.protocols:event-make
+                          :kind :press :button :primary :buttons 1
+                          :x (+ (lui:box-x box) 20)
+                          :y (+ (lui:box-y box) 26 (* 10.5 row)))))
+             (lui:with-frame (context 1200 1200 :events (list event))
+               (%lui.example.daw-demo:draw session))
+             (assert (%lui.example.daw-state:session-preview session))
+             (assert (equalp notes (track-notes (current-track session))))
+             (assert (= depth (length (session-undo session))))
+             (assert (null (session-gesture session)))))
+      (%lui.example.daw-demo:close-session session))))
+
 (defun test-resize-at-song-end ()
   "A coarse grid cannot stretch a selected note beyond the saved song range."
   (let* ((session (make-editor-session))
@@ -550,6 +575,7 @@
 (defun run-tests ()
   "Run direct-manipulation, history, project and transport-range regressions."
   (test-pointer-editing)
+  (test-piano-key-preview)
   (test-track-context-menu)
   (test-arrangement)
   (test-track-layout)

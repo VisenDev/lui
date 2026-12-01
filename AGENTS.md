@@ -880,8 +880,10 @@ Web Audio plays mono 22,050 Hz blocks, with a roughly 370 ms queue. Play
 snapshots notes, then synthesizes only upcoming blocks; edits take effect on
 the next Play while gain/effects remain live. Oscillators use double-float PI
 to avoid ECL/WebAssembly software-emulated extended precision. Piano-roll
-insertion and pitch moves audition a short note on a separate player without
-moving the transport; repeated motion within one pitch does not retrigger. Project Open uploads validated Lisp data into the virtual
+insertion, pitch moves, and primary clicks on the left-hand piano keys audition
+a short note on a separate player without moving the transport. Key clicks keep
+their pitch-selection behavior and do not insert notes or edit history; repeated
+motion within one pitch does not retrigger. Project Open uploads validated Lisp data into the virtual
 filesystem. Save and WAV export download files; these must be saved by the
 user before leaving the page, since the virtual filesystem is not persistent.
 File selection uses callback delivery on both hosts; browser completions are

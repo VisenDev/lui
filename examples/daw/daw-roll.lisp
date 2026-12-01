@@ -380,7 +380,11 @@
                 (< (lui:event-x event) (+ (lui:box-x box) +keyboard-width+)))
            (select-notes session
              (remove-if-not (lambda (note) (= pitch (note-pitch note)))
-                            (track-notes (current-track session)))))
+                            (track-notes (current-track session))))
+           (when (eq (lui:event-button event) :primary)
+             (%lui.example.daw-state:preview-note
+              session (%lui.example.daw-model:make-note
+                       :pitch pitch :velocity (session-velocity session)))))
           ((and (eq kind :press)
                 (< (lui:event-y event) (+ (lui:box-y box) +ruler-height+)))
            (unless (playing-p session)
