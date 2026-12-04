@@ -80,6 +80,11 @@ the change and report material limitations instead of claiming untested support.
 
 ## Source organization
 
+- The optional `lui/coalton` system in `modules/07-coalton` supplies typed
+  immediate-mode bindings in `lui.coalton`. Only that system depends on
+  Coalton. Its implementation uses Coalton declarations and public LUI macros;
+  Coalton functions use `Unit` for effects rather than Lisp `(values)`.
+  Run `make test-coalton` for compiled interop and frame/input tests.
 - Sources live in `modules/01-protocols`, `modules/02-key`,
   `modules/03-immediate`, `modules/04-backend`, `modules/05-font`, and
   `modules/06-retained`.

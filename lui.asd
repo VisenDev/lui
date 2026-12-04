@@ -77,6 +77,21 @@
   :depends-on ("lui/graphics" "lui/backend" "lui/terminal-ui")
   :in-order-to ((test-op (test-op "lui/tests"))))
 
+(defsystem "lui/coalton"
+  :description "Optional typed Coalton bindings for the immediate-mode UI"
+  :depends-on ("lui/core" "coalton")
+  :serial t
+  :components ((:file "modules/07-coalton/01-package")
+               (:file "modules/07-coalton/02-coalton"))
+  :in-order-to ((test-op (test-op "lui/coalton/tests"))))
+
+(defsystem "lui/coalton/tests"
+  :depends-on ("lui/coalton")
+  :components ((:file "tests/coalton"))
+  :perform (test-op (operation component)
+             (declare (ignore operation component))
+             (uiop:symbol-call :%lui.tests.coalton :run-tests)))
+
 (defsystem "lui/retained"
   :description "Data-driven retained trees over the immediate-mode core"
   :depends-on ("lui/core")

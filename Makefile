@@ -366,3 +366,8 @@ build/daw.html: $(DOC_SOURCES) scripts/build-web-ecl.sh scripts/build-web-ecl.li
 
 test-daw-web: build/daw.html
 	$(PYTHON) tests/daw-web.py
+
+.PHONY: test-coalton
+test-coalton:
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp \
+		--eval '(asdf:test-system "lui/coalton")'

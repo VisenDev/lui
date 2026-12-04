@@ -29,6 +29,25 @@
       "The default :context-menu :default searches for the closest explicitly configured widget or ancestor menu, then uses the widget's standard menu when available. :context-menu nil suppresses both the widget menu and ancestor fallback. Disabled targets do not open menus. Menus respect clipping and modal boundaries and close when their owner disappears, is disabled, or suppresses its menu. Right-click opens at the pointer; Menu or Shift+F10 opens at the focused widget. Escape, outside click, scrolling and resizing dismiss pointer menus."
       "Native text Copy/Paste menus are default providers in this same system. Call lui:default-context-menu from a custom text menu to include those standard actions before adding your own. Text selection, password masking and asynchronous paste destination checks remain intact. Browser widgets with custom providers use LUI menus; unconfigured browser widgets retain the normal browser menu and native text-selection actions."
       "Retained constructors accept the same :context-menu callback. For example: (lui.retained:make-button \"Track\" :context-menu (lambda () (when (lui:menu-item \"Duplicate\") (duplicate-track track)))). Change or suppress it with (setf (lui.retained:node-context-menu node) callback). Menu callbacks run after the application has declared its tree.")
+    (:coalton "Coalton bindings"
+      "Load lui/coalton for the optional lui.coalton package. Coalton is required only by this system; lui/core remains dependency-free. Load lui (or a backend plus its UI adapter) separately to open a window. The bindings call the existing immediate UI and use the same layout, input and lifecycle behavior."
+      "(asdf:load-system \"lui\")
+(asdf:load-system \"lui/coalton\")
+
+(coalton:coalton
+  (lui.coalton:run \"Coalton UI\"
+    (coalton:fn (coalton:_)
+      (lui.coalton:column \"main\" lui.coalton:options
+        (coalton:fn (coalton:_)
+          (lui.coalton:label \"greeting\" \"Hello from Coalton\"
+                             lui.coalton:options)
+          (coalton:when
+              (lui.coalton:button \"close\" \"Close\" lui.coalton:options)
+            (lui.coalton:request-close coalton:Unit)))))))"
+      "Each declaration takes a stable String key. Repeated calls to the same binding share one Lisp call site, so keys must be unique among siblings of that kind. Containers and with-key establish child identity scopes. Keys remain attached when declarations reorder; duplicate keys signal the normal LUI configuration error."
+      "Supported declarations are label, button, checkbox, text-field, slider, gauge, spinner, hr, vr, spacer, row, column and panel. Checkbox, text-field and slider take application-owned values and return Change value changed id; use change-value, change-p and change-id to inspect them. Buttons return Boolean. Other declarations return Unit. Row, column and panel take a Unit -> Unit drawing callback."
+      "Options are immutable. Start with options, then nest width, height, padding, gap, disabled, foreground or background builders; the outermost value wins. Width and height take Sizing from fixed, percent, fit or grow; numeric inputs are Double-Float backend coordinates (percent takes a fraction). Fit and grow take Unit. For example: (lui.coalton:width (lui.coalton:fixed 160.0d0) lui.coalton:options). Colors are strings. Pass only options supported by the corresponding LUI control."
+      "For an application-owned loop, make-context takes a Widget -> Optional Double-Float -> Size measurer (None means intrinsic width); return Size width height using actual backend metrics. Widget-text reads the widget text. Frame takes Context, Double-Float width and height, and a Unit -> Unit callback, returning the solved Element. Input can be supplied through the Lisp context-posted-events queue or by using a Coalton callback inside lui:call-with-frame. With-key preserves its callback result. Run selects the default loaded backend; use lui:run from Lisp for additional window options. More advanced controls, retained trees and rendering protocols remain available through ordinary Coalton Lisp interop. The standard browser build does not load the Coalton compiler or this module.")
     (:retained "Retained UI"
       "Load lui/retained alongside your backend to describe an interface as mutable structures. Call lui.retained:draw inside the callback passed to lui:run. A tree can be declared once with DEFPARAMETER and edited through typed slot accessors. LUI still solves layout and routes input each frame."
       "(asdf:load-system \"lui\")
