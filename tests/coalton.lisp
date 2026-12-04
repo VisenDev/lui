@@ -48,6 +48,53 @@
             coalton:Unit))
         (controls coalton:Unit)))))
 
+(coalton:coalton-toplevel
+  (coalton:declare expanded-controls (coalton:Unit coalton:-> coalton:Unit))
+  (coalton:define (expanded-controls coalton:_)
+    (lui.coalton:table "table" lui.coalton:options
+      (coalton:fn (coalton:_)
+        (lui.coalton:table-row "row" lui.coalton:options
+          (coalton:fn (coalton:_)
+            (lui.coalton:table-cell "cell" lui.coalton:options
+              (coalton:fn (coalton:_)
+                (lui.coalton:label 42 "numeric identity"
+                                   lui.coalton:options)))))))
+    (coalton:let ((radio (lui.coalton:radio "radio" "choice" "Radio" "choice"
+                                           lui.coalton:options))
+                  (date (lui.coalton:date-picker "date"
+                         (coalton:Some "2026-12-04") lui.coalton:options))
+                  (combo (lui.coalton:searchable-combobox "combo"
+                          (coalton:Cons "choice" coalton:Nil) "custom"
+                          lui.coalton:options))
+                  (owned (lui.coalton:owned-checkbox "owned" "Owned"
+                          (lui.coalton:option "default-value" coalton:True
+                                              lui.coalton:options))))
+      (coalton:lisp coalton:Unit (radio date combo owned)
+        (assert (string= "choice" (change-value radio)))
+        (assert (string= "custom" (change-value combo)))
+        (assert (change-value owned))
+        (assert (equal "2026-12-04" (change-value date)))
+        coalton:Unit))
+    (lui.coalton:menu-bar "menus" lui.coalton:options
+      (coalton:fn (coalton:_)
+        (coalton:let ((state
+                       (lui.coalton:menu "file" "File" lui.coalton:options
+                         (coalton:fn (coalton:_)
+                           (lui.coalton:label "item" "Item"
+                                              lui.coalton:options)))))
+          (coalton:lisp coalton:Unit (state)
+            (assert (not (change-value state))) coalton:Unit))))
+    (lui.coalton:canvas "canvas" coalton:Nil lui.coalton:options)))
+
+(defun test-expanded-controls ()
+  (let ((context (lui:make-context
+                  :measure (lambda (widget width)
+                             (declare (ignore widget width))
+                             (values 20 10)))))
+    (coalton:coalton
+     (lui.coalton:frame (coalton:lisp lui.coalton:Context () context)
+                       1000.0d0 1000.0d0 expanded-controls))))
+
 (defun frame (context)
   (coalton:coalton
    (lui.coalton:frame (coalton:lisp lui.coalton:Context () context)
@@ -74,6 +121,7 @@
     ids))
 
 (defun run-tests ()
+  (test-expanded-controls)
   (let ((context (coalton:coalton (lui.coalton:make-context
                     (coalton:fn (coalton:_ coalton:_)
                       (lui.coalton:Size 20.0d0 10.0d0))))))

@@ -80,11 +80,18 @@ the change and report material limitations instead of claiming untested support.
 
 ## Source organization
 
-- The optional `lui/coalton` system in `modules/07-coalton` supplies typed
-  immediate-mode bindings in `lui.coalton`. Only that system depends on
-  Coalton. Its implementation uses Coalton declarations and public LUI macros;
-  Coalton functions use `Unit` for effects rather than Lisp `(values)`.
-  Run `make test-coalton` for compiled interop and frame/input tests.
+- Optional Coalton bindings live in `modules/07-coalton`, in `lui.coalton`.
+  `lui/coalton/protocols` stays independent of both UI layers; `lui/coalton`
+  adds typed immediate controls and the complete native-value interface.
+  Other binding systems load only their corresponding optional provider.
+  Coalton functions use declarations and `Unit` rather than Lisp FN/VALUES.
+  Generated native bindings and exports come from the documented public API;
+  run `make coalton-api` after API changes and `make test-coalton-api` to audit
+  coverage, setters and cross-module behavior. `make test-coalton` tests typed
+  controls and dependency isolation. Keep `scripts/export-coalton.lisp` output
+  in its isolated cache: portable compilation omits host type annotations.
+  `make web-coalton-build` compiles Coalton on SBCL, then builds generated Lisp
+  with ECL/Emscripten. Never add Coalton to ordinary LUI dependencies.
 - Sources live in `modules/01-protocols`, `modules/02-key`,
   `modules/03-immediate`, `modules/04-backend`, `modules/05-font`, and
   `modules/06-retained`.

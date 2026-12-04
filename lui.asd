@@ -77,13 +77,89 @@
   :depends-on ("lui/graphics" "lui/backend" "lui/terminal-ui")
   :in-order-to ((test-op (test-op "lui/tests"))))
 
-(defsystem "lui/coalton"
-  :description "Optional typed Coalton bindings for the immediate-mode UI"
-  :depends-on ("lui/core" "coalton")
+(defsystem "lui/coalton/base"
+  :description "Coalton native-value interop without UI or host dependencies"
+  :depends-on ("coalton")
   :serial t
   :components ((:file "modules/07-coalton/01-package")
-               (:file "modules/07-coalton/02-coalton"))
+               (:file "modules/07-coalton/02-native")))
+
+(defsystem "lui/coalton/protocols"
+  :description "Backend-neutral Coalton protocols and keyboard constants"
+  :depends-on ("lui/coalton/base" "lui/protocols")
+  :components ((:file "modules/07-coalton/03-api-protocols")))
+
+(defsystem "lui/coalton"
+  :description "Optional typed Coalton bindings for the immediate-mode UI"
+  :depends-on ("lui/core" "lui/coalton/protocols")
+  :serial t
+  :components ((:file "modules/07-coalton/04-coalton")
+               (:file "modules/07-coalton/05-controls")
+               (:file "modules/07-coalton/06-api-core"))
   :in-order-to ((test-op (test-op "lui/coalton/tests"))))
+
+(defsystem "lui/coalton/graphics"
+  :description "Coalton bindings for graphics APIs"
+  :depends-on ("lui/coalton" "lui/graphics")
+  :components ((:file "modules/07-coalton/07-api-graphics")))
+
+(defsystem "lui/coalton/retained"
+  :description "Coalton bindings for retained APIs"
+  :depends-on ("lui/coalton" "lui/retained")
+  :components ((:file "modules/07-coalton/08-api-retained")))
+
+(defsystem "lui/coalton/debug"
+  :description "Coalton bindings for debug APIs"
+  :depends-on ("lui/coalton" "lui/debug")
+  :components ((:file "modules/07-coalton/09-api-debug")))
+
+(defsystem "lui/coalton/terminal"
+  :description "Coalton bindings for terminal APIs"
+  :depends-on ("lui/coalton" "lui/terminal-ui")
+  :components ((:file "modules/07-coalton/10-api-terminal")))
+
+(defsystem "lui/coalton/font"
+  :description "Coalton bindings for font APIs"
+  :depends-on ("lui/coalton/protocols" "lui/font")
+  :components ((:file "modules/07-coalton/11-api-font")))
+
+(defsystem "lui/coalton/pdf"
+  :description "Coalton bindings for pdf APIs"
+  :depends-on ("lui/coalton/protocols" "lui/pdf")
+  :components ((:file "modules/07-coalton/12-api-pdf")))
+
+(defsystem "lui/coalton/web"
+  :description "Coalton bindings for web APIs"
+  :depends-on ("lui/coalton/protocols" "lui/backend-base")
+  :components ((:file "modules/07-coalton/13-api-web")))
+
+(defsystem "lui/coalton/backend"
+  :description "Coalton access to the backend backend"
+  :depends-on ("lui/coalton/protocols" "lui/backend"))
+
+(defsystem "lui/coalton/native"
+  :description "Coalton access to the native backend"
+  :depends-on ("lui/coalton/protocols" "lui/native"))
+
+(defsystem "lui/coalton/gl"
+  :description "Coalton access to the gl backend"
+  :depends-on ("lui/coalton/protocols" "lui/gl"))
+
+(defsystem "lui/coalton/x11"
+  :description "Coalton access to the x11 backend"
+  :depends-on ("lui/coalton/protocols" "lui/x11"))
+
+(defsystem "lui/coalton/wayland"
+  :description "Coalton access to the wayland backend"
+  :depends-on ("lui/coalton/protocols" "lui/wayland"))
+
+(defsystem "lui/coalton/win32"
+  :description "Coalton access to the win32 backend"
+  :depends-on ("lui/coalton/protocols" "lui/win32"))
+
+(defsystem "lui/coalton/cocoa"
+  :description "Coalton access to the cocoa backend"
+  :depends-on ("lui/coalton/protocols" "lui/cocoa"))
 
 (defsystem "lui/coalton/tests"
   :depends-on ("lui/coalton")
@@ -91,6 +167,15 @@
   :perform (test-op (operation component)
              (declare (ignore operation component))
              (uiop:symbol-call :%lui.tests.coalton :run-tests)))
+
+(defsystem "lui/coalton/integration-tests"
+  :depends-on ("lui/coalton/graphics" "lui/coalton/retained"
+               "lui/coalton/debug" "lui/coalton/terminal" "lui/coalton/font"
+               "lui/coalton/pdf" "lui/coalton/web")
+  :components ((:file "tests/coalton-api"))
+  :perform (test-op (operation component)
+             (declare (ignore operation component))
+             (uiop:symbol-call :%lui.tests.coalton-api :run-tests)))
 
 (defsystem "lui/retained"
   :description "Data-driven retained trees over the immediate-mode core"

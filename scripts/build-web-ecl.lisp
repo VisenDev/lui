@@ -16,14 +16,18 @@
 (defparameter *docs-p* (equal (uiop:getenv "ECL_WEB_KIND") "docs"))
 (defparameter *daw-p* (equal (uiop:getenv "ECL_WEB_KIND") "daw"))
 (when *daw-p* (pushnew :lui-web *features*))
+(defparameter *coalton-p* (equal (uiop:getenv "ECL_WEB_KIND") "coalton"))
 (defparameter *raw-p* (equal (uiop:getenv "ECL_WEB_KIND") "backend"))
 (defparameter *output*
-  (cond (*daw-p* #p"build/daw-ecl/")
+  (cond (*coalton-p* #p"build/coalton-web-ecl/")
+        (*daw-p* #p"build/daw-ecl/")
         (*docs-p* #p"build/docs-ecl/")
         (*raw-p* #p"build/backend-web-ecl/")
         (t #p"build/web-ecl/")))
 (defparameter *entry*
-  (cond (*daw-p* "scripts/start-daw-web.lisp")
+  (cond (*coalton-p* (or (uiop:getenv "ECL_WEB_APP")
+                              "tests/coalton-web-start.lisp"))
+        (*daw-p* "scripts/start-daw-web.lisp")
         (*docs-p* "scripts/start-docs-web.lisp")
         (*raw-p* "tests/backend-web-app.lisp")
         (t (or (uiop:getenv "ECL_WEB_APP") "scripts/start-demo.lisp"))))
@@ -68,6 +72,10 @@
     "modules/03-immediate/24-web-ui.lisp"))
 (setf *sources*
       (append *sources*
+              (when *coalton-p*
+                (append '("modules/06-retained/01-package.lisp"
+                          "modules/06-retained/02-retained.lisp")
+                        (uiop:read-file-form "build/coalton/sources.lisp")))
               (if *daw-p*
                   '("examples/daw/daw-model.lisp" "examples/daw/daw-web.lisp"
                     "examples/daw/daw-audio.lisp" "examples/daw/daw-audio-web.lisp"

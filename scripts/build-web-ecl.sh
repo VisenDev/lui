@@ -3,10 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 case ${1:-gallery} in
     gallery) build_directory=build/web-ecl; html=build/web-ecl/index.html; title='LUI — ECL / WebAssembly' ;;
+    coalton) build_directory=build/coalton-web-ecl; html=build/coalton-web-ecl/index.html; title='Coalton bindings' ;;
     backend) build_directory=build/backend-web-ecl; html=build/backend-web-ecl/index.html; title='Raw backend test' ;;
     daw) build_directory=build/daw-ecl; html=build/daw.html; title='Pocket Studio — LUI demo' ;;
     docs) build_directory=build/docs-ecl; html=build/docs.html; title='LUI documentation' ;;
-    *) echo 'Usage: build-web-ecl.sh [gallery|docs|backend|daw]' >&2; exit 2 ;;
+    *) echo 'Usage: build-web-ecl.sh [gallery|docs|backend|daw|coalton]' >&2; exit 2 ;;
 esac
 export ECL_WEB_KIND=${1:-gallery}
 : "${ECL:=ecl}"

@@ -1,0 +1,13 @@
+(load "scripts/setup.lisp")
+(asdf:load-system "lui/coalton/protocols")
+(assert (not (find-package :lui)))
+(assert (not (find-package :lui.backend)))
+(assert (not (find-package :lui.font)))
+(assert (equal '(:key)
+               (lui.coalton:native-protocol-event-kind
+                (list (lui.protocols:event-make :kind :key)))))
+(asdf:load-system "lui/coalton")
+(assert (not (find-package :lui.backend)))
+(assert (not (find-package :lui.font)))
+(assert (not (find-package :lui.retained)))
+(format t "Coalton protocol/core dependency isolation passed.~%")

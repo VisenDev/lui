@@ -369,5 +369,29 @@ test-daw-web: build/daw.html
 
 .PHONY: test-coalton
 test-coalton:
+	$(SBCL) $(SBCL_FLAGS) --load tests/coalton-isolation.lisp
 	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp \
 		--eval '(asdf:test-system "lui/coalton")'
+
+.PHONY: coalton-api test-coalton-api
+coalton-api: $(DOC_DATA)
+	$(SBCL) $(SBCL_FLAGS) --load scripts/coalton-metadata.lisp
+	$(PYTHON) scripts/coalton-api.py
+
+test-coalton-api: $(DOC_DATA)
+	$(PYTHON) scripts/coalton-api.py --check
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp \
+		--eval '(asdf:test-system "lui/coalton/integration-tests")'
+
+.PHONY: coalton-export
+coalton-export:
+	$(SBCL) $(SBCL_FLAGS) --load scripts/export-coalton.lisp
+
+.PHONY: web-coalton-build
+web-coalton-build:
+	LUI_COALTON_APP="$${LUI_COALTON_APP:-tests/coalton-web-source.lisp}" $(MAKE) coalton-export
+	ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" bash scripts/build-web-ecl.sh coalton
+
+.PHONY: test-coalton-web
+test-coalton-web: web-coalton-build
+	$(PYTHON) tests/coalton-web.py
