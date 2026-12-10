@@ -31,7 +31,8 @@
    #:checkbox-opacity #:checkbox-p #:checkbox-padding #:checkbox-painter
    #:checkbox-palette #:checkbox-position #:checkbox-radius
    #:checkbox-terminal-border #:checkbox-terminal-label #:checkbox-text
-   #:checkbox-value #:checkbox-visible-p #:checkbox-width #:children #:column
+   #:checkbox-value #:checkbox-visible-p #:checkbox-width #:children
+   #:use-owned-value #:column
    #:column-accessible-name #:column-align #:column-children
    #:column-clickable-p #:column-clip-p #:column-cross-align
    #:column-disabled-p #:column-gap #:column-height #:column-id
@@ -41,7 +42,8 @@
    #:column-scrollbar-p #:column-scrollbar-width #:column-visible-p
    #:column-width #:date-picker #:date-picker-accent
    #:date-picker-accessible-name #:date-picker-background
-   #:date-picker-default-value #:date-picker-font-family
+   #:date-picker-disabled-p #:date-picker-default-value
+   #:date-picker-font-family
    #:date-picker-font-size #:date-picker-font-weight #:date-picker-foreground
    #:date-picker-frost #:date-picker-height #:date-picker-id
    #:date-picker-offset-x #:date-picker-offset-y #:date-picker-on-change

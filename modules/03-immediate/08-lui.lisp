@@ -1646,15 +1646,19 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
 
 (fn (calendar-trigger (values))
     ((id object-id) (state picker-state) (parts (or null date-parts))
-     (trigger object-id) (terminal boolean))
+     (trigger object-id) (terminal boolean) (disabled boolean))
   "Toggle the calendar from its icon or field and establish its initial date and focus."
   (let* ((input (list id :input))
          (field-click (or (activated-p input) (activated-p (list id
                                                                  :field))))
          (icon-click (calendar-item trigger "▦" :icon :calendar
+                                    :disabled-p disabled
                                     :accessible-name "Choose date"
                                     :height (grow) :width
                                     (fixed (if terminal 3 26)))))
+    (when disabled
+      (setf (picker-state-open-p state) nil)
+      (return-from calendar-trigger (values)))
     (cond ((and icon-click (picker-state-open-p state))
            (setf (picker-state-open-p state) nil (context-focus *context*)
                  trigger))
@@ -1675,7 +1679,8 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
   (values))
 
 (fn (calendar-popup (values (or null date-parts) boolean))
-    ((id object-id) (state picker-state) (parts (or null date-parts)))
+    ((id object-id) (state picker-state) (parts (or null date-parts))
+     (disabled boolean))
   "Declare the date-picker overlay and return a selected date and change flag."
   (let ((trigger (list id :calendar))
         (popup (list id :popup))
@@ -1683,7 +1688,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
         (terminal (context-text-mode-p *context*)))
 
     ;; Resolve the field or icon action before considering dismissal.
-    (calendar-trigger id state parts trigger terminal)
+    (calendar-trigger id state parts trigger terminal disabled)
     (when (picker-state-open-p state)
       (let ((press (context-pointer-press *context*))
             (bounds (previous-box popup)))
@@ -1733,7 +1738,8 @@ or NIL when cleared. An incomplete or invalid draft preserves the model value."
         (state (or (gethash id (context-state *context*))
                    (setf (gethash id (context-state *context*))
                          (make-picker-state))))
-        (result value))
+        (result value)
+        (disabled (not (null (getf options :disabled-p)))))
 
     ;; An external model change replaces the editable draft.
     (unless (equal value (picker-state-value state))
@@ -1750,6 +1756,7 @@ or NIL when cleared. An incomplete or invalid draft preserves the model value."
              (let* ((old (picker-state-draft state))
                (draft (%text-field (list id :input) old
                                        (list :width (grow)
+                                            :disabled-p disabled
                                             :accessible-name "Date"
                                             :placeholder "mm/dd/yyyy"))))
                (unless (equal old draft)
@@ -1762,8 +1769,8 @@ or NIL when cleared. An incomplete or invalid draft preserves the model value."
                            (picker-state-month state) (aref parsed 1))))))
 
              ;; Calendar choices replace both the model date and displayed draft.
-             (multiple-value-bind (chosen action) (calendar-popup id state
-                                                                  date)
+             (multiple-value-bind (chosen action)
+                 (calendar-popup id state date disabled)
                (when action
                  (setf date chosen result (picker-value chosen)
                        (picker-state-draft state) (picker-display chosen))
@@ -1783,9 +1790,10 @@ or NIL when cleared. An incomplete or invalid draft preserves the model value."
   "Return editable text, a change flag, and ID. :default-value initializes text.
 Use :value for application-owned text. CHOICES supplies autocomplete suggestions.")
 
-(define-widget date-picker (id value) ()
+(define-widget date-picker (id value) (disabled-p)
   "Return a date, a change flag, and ID. :default-value initializes the date.
-Use :value for an application-owned YYYY-MM-DD date or NIL.")
+Use :value for an application-owned YYYY-MM-DD date or NIL.
+:disabled-p disables editing and calendar actions and closes an open popup.")
 
 (fn (measure-label (values real real))
     ((text string) &key ((width (or null real)) nil)

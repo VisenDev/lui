@@ -324,6 +324,42 @@
                        (getf (toolkit-palette) :foreground)))))
     (assert (equal before (toolkit-palette)))))
 
+(defun test-disabled-date-picker ()
+  "Disabling an open picker closes its overlay and rejects queued edits."
+  (let ((context (make-test-context))
+        (value "2026-11-06")
+        (disabled nil))
+    (labels ((frame (&rest events)
+               (with-frame (context 60 32 :events events)
+                 (setf value (date-picker :id :date :value value
+                                         :disabled-p disabled))))
+             (node (part)
+               (gethash (widget-id (list :date part) context)
+                        (context-ids context))))
+      (frame)
+      (frame (lui.protocols:event-make :kind :activate
+               :id (widget-id '(:date :calendar) context)))
+      (assert (node :popup))
+      (setf disabled t)
+      (frame (lui.protocols:event-make :kind :change
+               :id (widget-id '(:date :input) context) :value "12/25/2026"))
+      (assert (equal value "2026-11-06"))
+      (assert (not (node :popup)))
+      (assert (lui::element-disabled-p (node :field)))
+      (dolist (part '(:input :calendar))
+        (assert (widget-disabled-p (element-content (node part)))))
+      (frame (lui.protocols:event-make :kind :activate
+               :id (widget-id '(:date :calendar) context)))
+      (assert (not (node :popup)))
+      (frame (lui.protocols:event-make :kind :activate
+               :id (widget-id '(:date :field) context)))
+      (assert (not (node :popup)))
+      (setf disabled nil)
+      (frame)
+      (frame (lui.protocols:event-make :kind :activate
+               :id (widget-id '(:date :calendar) context)))
+      (assert (node :popup)))))
+
 (defun test-date-picker ()
   (assert (equalp #(2024 2 29) (parse-picker-date "02/29/2024")))
   (assert (equalp #(2024 2 29) (parse-picker-date "2024-02-29")))
@@ -893,6 +929,7 @@
   (test-palettes)
   (test-frame-limits)
   (test-date-picker)
+  (test-disabled-date-picker)
   (test-toolkit-definitions)
   (test-shared-helpers)
   (test-wheel-momentum)

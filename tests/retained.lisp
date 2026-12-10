@@ -413,12 +413,12 @@
          (tree (cl:vector field check)))
     (frame context tree)
     (let ((widget (lui:element-content (element-with-value context "Check"))))
-      ;; NIL VALUE is omitted, so DEFAULT-VALUE initializes owned state.
-      (assert (lui:widget-value widget)))
+      ;; Explicit NIL wins over DEFAULT-VALUE.
+      (assert (null (lui:widget-value widget))))
     (setf (lui.retained:text-field-value field) "controlled")
     (frame context tree)
     (assert (%lui.tests.support:has-text-p context "controlled"))
-    (setf (lui.retained:text-field-value field) nil)
+    (luir:use-owned-value field)
     (frame context tree
            (list (lui.protocols:event-make :kind :key :key lui.key:end
                                        :id (retained-id :edit context))
@@ -487,8 +487,8 @@
             (setf node
                   (apply constructor
                          (append args
+                                 (when controlled (list :value initial))
                                  (list :id :value
-                                       :value (when controlled initial)
                                        :on-change
                                        (when callback-p
                                          (lambda (value)
@@ -841,7 +841,89 @@
       (open-menu)
       (assert (null (lui:context-popup-draw context))))))
 
+(defun test-explicit-nil-values ()
+  "False and empty application values survive construction and SETF."
+  (dolist (spec '((luir:make-checkbox ("Check") luir:checkbox-value t)
+                 (luir:make-radio (:choice "Radio") luir:radio-value :choice)
+                 (luir:make-date-picker () luir:date-picker-value "2026-11-06")))
+    (destructuring-bind (constructor args reader initial) spec
+      (let* ((context (%lui.tests.support:make-test-context))
+             (node (apply constructor (append args (list :value initial))))
+             (setter (fdefinition (list 'setf reader))))
+        (frame context node)
+        (funcall setter nil node)
+        (frame context node)
+        (frame context node)
+        (assert (null (funcall reader node))))
+      ;; Explicit NIL, and a SETF equal to the initial mirror, both override
+      ;; DEFAULT-VALUE. The latter cannot be detected by comparing values.
+      (dolist (assignment '(nil t))
+        (let* ((context (%lui.tests.support:make-test-context))
+               (node (apply constructor
+                            (append args (list :default-value initial)
+                                    (unless assignment (list :value nil))))))
+          (when assignment (funcall (fdefinition (list 'setf reader)) nil node))
+          (frame context node)
+          (assert (null (funcall reader node))))))))
+
+(defun test-false-options ()
+  "Retained false options override defaults and can return to inheritance."
+  (let* ((context (%lui.tests.support:make-test-context))
+         (panel (luir:make-panel :id :panel :scroll-p t :scrollbar-p nil
+                  :width (lui:fixed 10) :height (lui:fixed 4)
+                  :children (luir:make-label "Tall" :height (lui:fixed 20)))))
+    (flet ((scrollbar-p ()
+             (lui::element-scrollbar-p
+              (gethash (retained-id :panel context) (lui:context-ids context)))))
+      (frame context panel)
+      (assert (not (scrollbar-p)))
+      (setf (luir:panel-scrollbar-p panel) :default)
+      (frame context panel)
+      (assert (scrollbar-p))
+      (setf (luir:panel-scrollbar-p panel) nil)
+      (frame context panel)
+      (assert (not (scrollbar-p)))))
+  (lui:register-toolkit :retained-disabled-default :parent lui.toolkit:qt
+    :defaults '(:disabled-p t))
+  (let* ((context (%lui.tests.support:make-test-context))
+         (button (luir:make-button "Action" :disabled-p nil)))
+    (lui:with-toolkit (:retained-disabled-default)
+      (frame context button)
+      (assert (not (lui:widget-disabled-p
+                    (lui:element-content (element-with-value context "Action")))))
+      (setf (luir:button-disabled-p button) :default)
+      (frame context button)
+      (assert (lui:widget-disabled-p
+               (lui:element-content (element-with-value context "Action")))))))
+
+(defun test-root-lists ()
+  "Lists and vectors share root identity and removal rules."
+  (let* ((context (%lui.tests.support:make-test-context))
+         (first (luir:make-label "First"))
+         (second (luir:make-label "Second"))
+         (roots (list first second)))
+    (frame context roots)
+    (let ((id (lui:element-id (element-with-value context "First"))))
+      (frame context (cl:vector second first))
+      (assert (equal id (lui:element-id (element-with-value context "First")))))
+    (assert (invalid-p (list first first)))
+    (frame context nil)
+    (assert (zerop (length (lui:element-children (lui:context-root context)))))))
+
+(defun test-disabled-date-picker ()
+  "Retained date-picker forwards disabled state to both interactive children."
+  (let* ((context (%lui.tests.support:make-test-context))
+         (node (luir:make-date-picker :value "2026-11-06" :disabled-p t)))
+    (frame context node)
+    (dolist (text '("11/06/2026" "▦"))
+      (assert (lui:widget-disabled-p
+               (lui:element-content (element-with-value context text)))))))
+
 (defun run-tests ()
+  (test-explicit-nil-values)
+  (test-false-options)
+  (test-root-lists)
+  (test-disabled-date-picker)
   (test-container-activation)
   (test-retained-context-menu)
   (test-node-slots)

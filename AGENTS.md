@@ -563,7 +563,7 @@ inclusion; concrete widgets also expose their inherited accessors. NODE is a
 common identity/placement base type with no constructor. There is no KIND slot
 or generic NODE constructor. CHILDREN accepts a single node, a vector of
 nodes or a list of nodes; use #() or NIL for no children. DRAW also
-accepts a single root or a vector of roots. List nodes and :options constructor
+accepts a single root, a vector or a list of roots; NIL draws no roots. List nodes and :options constructor
 plists are retired. Node mutation does not mutate completed frame layouts.
 Use `luir:children` and its SETF form for any container; leaves have no
 children and are rejected. Existing per-container accessors remain available.
@@ -592,11 +592,13 @@ domain default. Constructor defaults must not count as explicit :VALUE inputs
 or override :DEFAULT-VALUE initialization.
 
 Omitting :VALUE uses scoped LUI-owned state initialized by
-DEFAULT-VALUE; an explicit non-NIL :VALUE or a subsequent slot edit supplies an
-application value. Assigning NIL returns to owned state. Track automatic
-write-back separately from application edits, including NIL control results.
-A node shared across scopes exposes its last drawn value. Other option slots
-default to NIL; assigning NIL restores defaults, including boolean options.
+DEFAULT-VALUE; any explicit :VALUE or SETF of a value accessor supplies an
+application value, including NIL and assignments equal to the current value.
+Use `luir:use-owned-value` to return to scoped owned state without resetting it.
+Track automatic write-back separately from application assignments.
+A node shared across scopes exposes its last drawn value. Boolean option slots
+use :DEFAULT for inheritance; NIL explicitly disables them. Visibility remains
+a boolean defaulting to T. Other optional slots use NIL to restore defaults.
 
 Retained explicit IDs use core parent scoping directly; do not repeat them in
 per-node WITH-KEY scopes. Unkeyed objects keep their own key scope. Sibling
