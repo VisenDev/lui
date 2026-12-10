@@ -81,7 +81,8 @@
 
 (defun cycle-toolkit ()
   "Select the next toolkit for the next frame."
-  (let ((names '(:glass :motif :garnet :macos :qt)))
+  (let ((names '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+    lui.toolkit:macos lui.toolkit:qt)))
     (setf *toolkit* (or (second (member *toolkit* names))
                       (first names))))
   (values))
@@ -178,7 +179,7 @@
 
 (defun reset-demo ()
   "Reset model values and dynamic rows without rebuilding the UI tree."
-  (setf *toolkit* :qt
+  (setf *toolkit* lui.toolkit:qt
         *palette* :default
         *clicks* 0
         *serial* 2
@@ -192,7 +193,7 @@
 (defun draw ()
   "Render the global tree each frame; callbacks edit it after traversal."
   (setf (lui.retained:button-text *toolkit-button*)
-        (format nil "Toolkit: ~A" (if (eq *toolkit* :macos) "macOS"
+        (format nil "Toolkit: ~A" (if (eq *toolkit* lui.toolkit:macos) "macOS"
                                      (string-capitalize *toolkit*)))
         (lui.retained:button-text *palette-button*)
         (format nil "Palette: ~A" (string-capitalize *palette*))

@@ -11,17 +11,17 @@
                (column (:id :app :width (grow) :height (grow)
                             :scroll-p t)
                  (when show
-                   (when (with-toolkit (:glass)
+                   (when (with-toolkit (lui.toolkit:glass)
                            (%lui.tests.support::draw-button "Action" (list
                       :id :action :width (grow)
                       :height (fixed 1))))
                      (incf count)))
                  (row (:width (grow))
-                   (when (with-toolkit (:glass)
+                   (when (with-toolkit (lui.toolkit:glass)
                            (%lui.tests.support::draw-tab "A" (list :id
                       :tab-a :selected-p (eq page :a))))
                      (setf page :a))
-                   (when (with-toolkit (:glass)
+                   (when (with-toolkit (lui.toolkit:glass)
                            (%lui.tests.support::draw-tab "B" (list :id
                       :tab-b :selected-p (eq page :b))))
                      (setf page :b)))
@@ -191,10 +191,10 @@
   (let ((state (make-debugger-state))
         (context (make-test-context)) (*unit* 1))
     (set-debugger-enabled t :context context :state state :toolkit
-      :garnet)
+      lui.toolkit:garnet)
     (labels ((frame (&rest events)
                (with-frame (context 100 48 :events events)
-                 (with-toolkit (:garnet)
+                 (with-toolkit (lui.toolkit:garnet)
                    (%lui.tests.support::draw-text-field (list :id :field
                                                          :value "Actual editor value"
                                             :background "#d0e0f0"
@@ -362,7 +362,7 @@
 
 (fn test-header-clipping ()
   (dolist (compact '(nil t))
-    (dolist (style '(:glass :motif :garnet))
+    (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet))
       (let* ((*unit* (if compact 1 8))
              (width (if compact 100 800))
              (height (if compact 48 520))
@@ -379,7 +379,8 @@
                                                        (+ font-text-width extra))
                                                    extra)))
                              (lines (max 1 (ceiling font-text-width line-width)))
-                             (font-line-height (if (eq style :garnet) 26 20)))
+                             (font-line-height (if (eq style
+                               lui.toolkit:garnet) 26 20)))
                         (values (+ font-text-width extra)
                                 (+ (* lines font-line-height)
                                    (if label 0 16))))))))

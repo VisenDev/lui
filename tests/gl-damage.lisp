@@ -112,7 +112,7 @@
                 (assert (= calls 12)))
               ;; An inherited standard painter must respect dynamic geometry.
               (let ((offset 0))
-                (register-toolkit :test-damage-geometry :parent :qt
+                (register-toolkit :test-damage-geometry :parent lui.toolkit:qt
                   :geometry (lambda (widget)
                               (declare (ignore widget))
                               (make-geometry :left offset)))

@@ -29,7 +29,7 @@
 (defun test-readline ()
   (let ((context (make-test-context))
         (text "alpha beta gamma"))
-    (labels ((draw () (setf text (with-toolkit (:glass)
+    (labels ((draw () (setf text (with-toolkit (lui.toolkit:glass)
                                    (%lui.tests.support::draw-text-field
                                      (list :id :edit :value text)))))
              (key (&rest keys)
@@ -170,14 +170,14 @@
         (selected :one))
     (labels ((draw ()
                (row ()
-                 (when (with-toolkit (:glass)
+                 (when (with-toolkit (lui.toolkit:glass)
                          (%lui.tests.support::draw-tab "One" (list :id :one
                     :selected-p (eq selected :one))))
                    (setf selected :one))
-                 (with-toolkit (:glass)
+                 (with-toolkit (lui.toolkit:glass)
                    (%lui.tests.support::draw-tab
                     "Disabled" (list :id :disabled :disabled-p t)))
-                 (when (with-toolkit (:glass)
+                 (when (with-toolkit (lui.toolkit:glass)
                          (%lui.tests.support::draw-tab "Two" (list :id :two
                     :selected-p (eq selected :two))))
                    (setf selected :two))))
@@ -225,20 +225,20 @@
   (let ((context (make-test-context))
         (buttons 0) (tabs 0) (checked nil) (text "x"))
     (labels ((draw ()
-               (when (with-toolkit (:glass)
+               (when (with-toolkit (lui.toolkit:glass)
                        (%lui.tests.support::draw-button "Button" (list :id
                   :button))) (incf buttons))
-               (setf checked (with-toolkit (:glass)
+               (setf checked (with-toolkit (lui.toolkit:glass)
                                (%lui.tests.support::draw-checkbox "Check"
                                  (list :id :check :value checked))))
-               (when (with-toolkit (:glass)
+               (when (with-toolkit (lui.toolkit:glass)
                        (%lui.tests.support::draw-tab
                         "Tab" (list :id :tab :selected-p t)))
                  (incf tabs))
-               (setf text (with-toolkit (:glass)
+               (setf text (with-toolkit (lui.toolkit:glass)
                             (%lui.tests.support::draw-text-field (list :id
                   :text :value text))))
-               (with-toolkit (:glass)
+               (with-toolkit (lui.toolkit:glass)
                  (%lui.tests.support::draw-button
                   "Disabled" (list :id :disabled :disabled-p t))))
              (frame (&rest events)
@@ -299,7 +299,7 @@
                  (column (:id :inner :width (grow) :scroll-p t
                               :height (if bounded (fixed 2) (fit)))
                    (dotimes (i 5)
-                     (with-toolkit (:glass)
+                     (with-toolkit (lui.toolkit:glass)
                        (%lui.tests.support::draw-button (format nil "Row ~D" i)
                          (list :id (list :row i) :width (grow) :height
                            (fixed 1))))))
@@ -534,7 +534,7 @@
                               (context-ids context)))))
 
       ;; Motif uses a panel with an inset that protects its bevel.
-      (with-toolkit (:motif) (frame))
+      (with-toolkit (lui.toolkit:motif) (frame))
       (let ((bar (gethash (widget-id :test-menu-bar context)
                           (context-ids context))))
         (assert (eq :panel (widget-kind
@@ -1057,7 +1057,7 @@
   (test-keyboard-activation)
   (let ((context (make-test-context)))
     (with-frame (context 10 4)
-      (declare-widget :splitter :glass :divider ""
+      (declare-widget :splitter lui.toolkit:glass :divider ""
                                  :width (fixed 2) :height (fixed 4)))
     (assert (eq :resize-horizontal
                 (cursor-at context 1 1)))
@@ -1069,12 +1069,13 @@
         (text "abc"))
     (flet ((draw ()
              (setf slider
-               (with-toolkit (:glass) (%lui.tests.support::draw-slider
+               (with-toolkit (lui.toolkit:glass)
+                 (%lui.tests.support::draw-slider
                 (list :id :slider :value slider :width (fixed 20)))))
-             (setf checked (with-toolkit (:glass)
+             (setf checked (with-toolkit (lui.toolkit:glass)
                              (%lui.tests.support::draw-checkbox "Check"
                                (list :id :check :value checked))))
-             (setf text (with-toolkit (:motif)
+             (setf text (with-toolkit (lui.toolkit:motif)
                           (%lui.tests.support::draw-text-field (list :id
                   :text :value text))))))
       (with-frame (context 30 10) (draw))
@@ -1147,9 +1148,11 @@
   (let ((context (make-test-context)) (received nil))
     (flet ((draw ()
              (setf received (events-for :canvas))
-             (with-toolkit (:glass) (%lui.tests.support::draw-canvas nil
+             (with-toolkit (lui.toolkit:glass)
+               (%lui.tests.support::draw-canvas nil
               (list :id :canvas :width (fixed 10) :height (fixed 5))))
-             (with-toolkit (:glass) (%lui.tests.support::draw-gauge 0.5
+             (with-toolkit (lui.toolkit:glass) (%lui.tests.support::draw-gauge
+               0.5
                                           (list :id :gauge)))))
       (with-frame (context 20 10) (draw))
       (assert (typep received '(vector lui.protocols:event)))

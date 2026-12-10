@@ -20,5 +20,5 @@
     (renderer-outline renderer face radius foreground 0.4f0
              (min 1 (/ (box-width face) 2)))))
 
-(%register-standard-painter :glass nil #'paint-glass-scrollbar nil
+(%register-standard-painter lui.toolkit:glass nil #'paint-glass-scrollbar nil
                            :translucent t)

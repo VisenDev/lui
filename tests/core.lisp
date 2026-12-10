@@ -132,6 +132,18 @@
     (assert (string= "Cannot open display test." (princ-to-string failure))))
   (values))
 
+(defun test-toolkit-identities ()
+  (dolist (identity '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+                     lui.toolkit:macos lui.toolkit:qt))
+    (assert (constantp identity))
+    (assert (eq identity (symbol-value identity)))
+    (assert (eq (symbol-package identity) (find-package :lui.toolkit)))
+    (assert (with-toolkit (identity) (eq identity (current-toolkit)))))
+  (dolist (name '(:glass :motif :garnet :macos :qt))
+    (assert (handler-case (with-toolkit (name) nil)
+              (configuration-error () t))))
+  (values))
+
 (defun test-call-with-scopes ()
   (let ((toolkit (current-toolkit))
         (palette (toolkit-palette))
@@ -139,9 +151,9 @@
     (assert
      (equal '(1 2)
             (multiple-value-list
-             (call-with-toolkit :motif
+             (call-with-toolkit lui.toolkit:motif
                (lambda ()
-                 (assert (eq :motif (current-toolkit)))
+                 (assert (eq lui.toolkit:motif (current-toolkit)))
                  (call-with-palette :dark
                    (lambda ()
                      (call-with-key 42
@@ -151,7 +163,7 @@
     (assert
      (eq :escaped
          (catch 'scope-exit
-           (with-toolkit (:qt)
+           (with-toolkit (lui.toolkit:qt)
              (with-palette (:light)
                (with-key :nested (throw 'scope-exit :escaped)))))))
     (assert (eq toolkit (current-toolkit)))
@@ -390,7 +402,7 @@
   (let ((context (make-test-context))
         (defaults (list :palette (list :foreground "#112233")))
         (calls 0))
-    (register-toolkit :test-defaults-cache :parent :qt
+    (register-toolkit :test-defaults-cache :parent lui.toolkit:qt
       :defaults (lambda () (incf calls) defaults))
     (with-frame (context 80 30)
       (with-toolkit (:test-defaults-cache)
@@ -431,6 +443,7 @@
   (values))
 
 (defun run-tests ()
+  (test-toolkit-identities)
   (test-default-scroll-panel-id)
   (test-container-identities)
   (test-space-distribution-bounds)
@@ -597,7 +610,7 @@
                      (fixed 10)
                                 :padding 2 :scroll-p t)
                      (setf clicked
-                       (with-toolkit (:motif)
+                       (with-toolkit (lui.toolkit:motif)
                          (%lui.tests.support::draw-button "Row" (list
                         :id :row :height (fixed 16))))))))
           (with-frame (context 20 10) (draw))
@@ -630,19 +643,19 @@
       ;; Previous-frame hit testing; release requires capture of the same ID.
       (let ((context (make-test-context))
             (clicked nil))
-        (with-frame (context 20 5) (with-toolkit (:glass)
+        (with-frame (context 20 5) (with-toolkit (lui.toolkit:glass)
                                      (%lui.tests.support::draw-button "OK"
                                        (list :id :button))))
         (with-frame
             (context 20 5 :events
                      (list (event-make :kind :press :x 1 :y 0)
                            (event-make :kind :release :x 1 :y 0)))
-          (setf clicked (with-toolkit (:glass)
+          (setf clicked (with-toolkit (lui.toolkit:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check clicked)
         (with-frame (context 20 5)
-          (setf clicked (with-toolkit (:glass)
+          (setf clicked (with-toolkit (lui.toolkit:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check (not clicked))
@@ -650,7 +663,7 @@
             (context 20 5 :events
                      (list (event-make :kind :press :x 1 :y 0)
                            (event-make :kind :release :x 19 :y 4)))
-          (setf clicked (with-toolkit (:glass)
+          (setf clicked (with-toolkit (lui.toolkit:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check (not clicked))
@@ -658,7 +671,7 @@
             (context 21 5 :events
                      (list (event-make :kind :press :x 1 :y 0)
                            (event-make :kind :release :x 1 :y 0)))
-          (setf clicked (with-toolkit (:glass)
+          (setf clicked (with-toolkit (lui.toolkit:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check (not clicked))
@@ -666,7 +679,7 @@
             (context 21 5 :events
                      (list (event-make :kind :tab)
                            (event-make :kind :activate)))
-          (setf clicked (with-toolkit (:glass)
+          (setf clicked (with-toolkit (lui.toolkit:glass)
                           (%lui.tests.support::draw-button "OK" (list :id
                                                                  :button)))))
         (check clicked)
@@ -676,17 +689,17 @@
         (check (handler-case
                    (progn
                      (with-frame (context 20 5)
-                     (with-toolkit (:glass)
+                     (with-toolkit (lui.toolkit:glass)
                        (%lui.tests.support::draw-button "A" (list :id
                                                              :same)))
-                     (with-toolkit (:motif)
+                     (with-toolkit (lui.toolkit:motif)
                        (%lui.tests.support::draw-button "B" (list :id
                                                              :same))))
                      nil)
                  (error () t)))
         ;; Aborted frame must not leave stale geometry or prevent the next frame.
         (check (null (context-root context)))
-        (with-frame (context 20 5) (with-toolkit (:motif)
+        (with-frame (context 20 5) (with-toolkit (lui.toolkit:motif)
                                      (%lui.tests.support::draw-button "New"
                                        (list :id :new))))
         (check (visible-text-p context "[ New ]")))

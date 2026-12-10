@@ -31,7 +31,7 @@
   "Backend-neutral control content, values, appearance, and extension callbacks."
   (palette (copy-list *base-palette*) :type list)
   (kind :label :type symbol)
-  (style :glass :type symbol)
+  (style lui.toolkit:glass :type symbol)
   icon
   (center-text-p nil :type boolean)
   (orientation :vertical :type (member :vertical :horizontal))

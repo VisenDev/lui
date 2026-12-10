@@ -8,7 +8,8 @@
    #:*garnet-defaults* #:*glass-defaults* #:*key-scope* #:*macos-defaults*
    #:*motif-defaults* #:*parent* #:*qt-defaults* #:*toolkits* #:*unit*
    #:*widget-option-groups* #:+palette-dark+ #:+palette-default+
-   #:+palette-forest+ #:+palette-light+ #:+palette-ocean+ #:activated-ids #:activated-p #:activation-focused-p #:advance-scroll
+   #:+palette-forest+ #:+palette-light+ #:+palette-ocean+
+   #:activated-ids #:activated-p #:activation-focused-p #:advance-scroll
    #:append-child #:available-palettes #:backend-error #:backend-names
    #:begin-frame #:box #:box-bottom #:box-height #:box-make #:box-right
    #:box-width #:box-x #:box-y #:button #:calendar-start #:call-with-frame

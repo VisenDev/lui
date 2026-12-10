@@ -878,7 +878,7 @@
   (let ((save-p (save-shortcut-p session)))
     (%lui.example.daw-state:update-preview session)
     (run-action session (lambda () (update-transport session)))
-    (lui:with-toolkit (:qt)
+    (lui:with-toolkit (lui.toolkit:qt)
       (lui:with-palette (:dark)
         (lui:panel (:id :daw-page :width (lui:grow) :height (lui:grow) :scroll-p t
                     :padding (lui:units 1) :gap (lui:units 0.5))

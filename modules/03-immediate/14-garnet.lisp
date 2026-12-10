@@ -9,6 +9,6 @@
   "Garnet uses black outlines, offset shadows, and bold monospace labels.
 Bind this plist to change its colors or typography for a group of controls.")
 
-(define-toolkit :garnet *garnet-defaults* garnet-panel
+(define-toolkit lui.toolkit:garnet *garnet-defaults* garnet-panel
                 garnet-label garnet-button garnet-tab garnet-checkbox garnet-radio garnet-slider garnet-text-field garnet-cell
                 garnet-list-item garnet-gauge garnet-canvas)

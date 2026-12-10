@@ -20,8 +20,8 @@ in `AGENTS.md` and application documentation in docstrings and
   shims for obsolete APIs.
 - Annotate FN parameters explicitly; use OR unions for nullable or multi-type
   inputs. Use `object-id` for widget identities; it intentionally expands to T.
-- Use structures with typed slots and `%lui.fn:fn` with explicit return types for
-  implementation functions. Do not reintroduce `destruct*` or an alternate
+- Use structures with typed slots and `lui.protocols:fn` with explicit
+  return types for implementation functions. Do not reintroduce `destruct*` or an alternate
   structure API; use standard `defstruct`.
 - Use precise vector element types in declarations and constructors. Keep T
   only for genuinely heterogeneous contents, such as unrestricted widget IDs.
@@ -29,9 +29,8 @@ in `AGENTS.md` and application documentation in docstrings and
   events, layout children, contours, and colors. Configuration plists, control
   alists, Lisp forms, and internal pending-event queues can remain lists.
 - Use one package per module: `lui.protocols`, `lui` (immediate UI),
-  `lui.backend`, `lui.font`, `lui.key`, and `lui.retained`. Each module
-  declares its exports in
-  `01-package.lisp`. Implementation packages may use `:use`.
+  `lui.backend`, `lui.font`, `lui.key`, `lui.toolkit`, and `lui.retained`.
+  Each module declares its exports in `01-package.lisp`. Implementation packages may use `:use`.
 - Define backend, font and renderer protocols with standard generic functions
   and methods on typed structures. Prefix protocol operations with `backend-`,
   `font-`, or `renderer-`. Keep implementation data in provider structures;
@@ -81,7 +80,7 @@ the change and report material limitations instead of claiming untested support.
 ## Source organization
 
 - Sources live in `modules/01-protocols`, `modules/02-key`,
-  `modules/03-immediate`, `modules/04-backend`, `modules/05-font`, and
+  `modules/02-toolkit`, `modules/03-immediate`, `modules/04-backend`, `modules/05-font`, and
   `modules/06-retained`.
   `lui/font` owns native font configuration, discovery, parsing and caches; it
   depends on protocols, never UI or host backends. Font contracts remain in
@@ -96,9 +95,9 @@ the change and report material limitations instead of claiming untested support.
   `lui.protocols:backend-run` generic invokes a platform method without
   constructing UI state; `lui:run` supplies immediate-mode scheduling policy.
 
-- Number module directories by architectural layer: protocols, key, immediate,
-  backend, font, then retained. ASDF defines exact dependencies: native graphical
-  backends need fonts, but terminal and browser backends do not. Directory numbers
+- Number module directories by architectural layer: protocols, identities,
+  immediate, backend, font, then retained. ASDF defines exact dependencies:
+  native graphical backends need fonts, but terminal and browser backends do not. Directory numbers
   do not require loading optional modules.
 - Number source files consecutively within each module in dependency order,
   starting with `01-package.lisp`. Optional components retain their position in
@@ -413,7 +412,7 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
 - Load `lui` for host backends, `lui/core` for dependency-free use, and
   `lui/demo` for the gallery. Optional systems include `lui/debug`, `lui/native`,
   `lui/terminal`, `lui/pdf`, `lui/gl`, `lui/x11`, `lui/wayland`, `lui/win32`, and
-  `lui/cocoa`. `lui:available-backends` lists loaded backends; `lui:run :backend`
+  `lui/cocoa`. `lui:backend-names` lists loaded backends; `lui:run :backend`
   chooses one. Width/height use backend coordinates; omission uses defaults.
 - `lui:run :max-fps nil` removes the active frame limit. During drawing,
   `lui:frame-rate-limit` reads it and `lui:set-frame-rate-limit` changes it.
@@ -426,6 +425,15 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
   `lui.protocols:`; PDF and browser hosting use `lui.backend:`. Load
   `lui/graphics`, `lui/debug`, `lui/terminal-ui`, or the platform backend as
   needed. Control macros cannot be passed to FUNCALL/APPLY.
+- Built-in toolkit identities are self-valued constants without earmuffs:
+  `lui.toolkit:glass`, `lui.toolkit:motif`, `lui.toolkit:garnet`,
+  `lui.toolkit:macos`, and `lui.toolkit:qt`. Retired keyword identities are
+  not registered. `modules/02-toolkit` owns the identity-only `lui.toolkit`
+  package, loaded by immediate UI, not protocols or backends. Always qualify
+  toolkit identities; do not use or import the package. Palette objects and
+  toolkit registration remain in `lui`.
+  Palette constants retain `+palette-...+` names because they hold immutable
+  palette objects; palette keyword lookup remains supported.
 - Palette and toolkit APIs live together in `lui`, including built-in defaults
   such as `lui:*qt-defaults*`. Widgets retain their own captured palettes and
   toolkit rendering policies remain independently definable.

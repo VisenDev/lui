@@ -7,6 +7,6 @@
   "Qt Fusion-inspired neutral controls with fine raised edges and blue focus.
 Bind this plist to customize the surface, ink, and selection colors.")
 
-(define-toolkit :qt *qt-defaults* qt-panel
+(define-toolkit lui.toolkit:qt *qt-defaults* qt-panel
                 qt-label qt-button qt-tab qt-checkbox qt-radio qt-slider qt-text-field qt-cell
                 qt-list-item qt-gauge qt-canvas)

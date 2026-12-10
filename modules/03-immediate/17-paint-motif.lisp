@@ -41,4 +41,5 @@
     (renderer-shape renderer (element-box node) 0 foreground 0.15f0)
     (renderer-shape renderer (scrollbar-thumb node) 0 (widget-accent widget) 1)))
 
-(%register-standard-painter :motif 0 #'paint-motif-scrollbar #'motif-bevel)
+(%register-standard-painter lui.toolkit:motif 0 #'paint-motif-scrollbar
+  #'motif-bevel)

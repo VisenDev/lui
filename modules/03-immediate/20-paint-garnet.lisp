@@ -263,5 +263,5 @@
       (otherwise nil))
     g))
 
-(register-toolkit-rendering :garnet :paint #'paint-garnet-widget
+(register-toolkit-rendering lui.toolkit:garnet :paint #'paint-garnet-widget
                                 :geometry #'garnet-geometry :native-labels t)

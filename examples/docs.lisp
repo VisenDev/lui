@@ -150,13 +150,13 @@
      "Scrolling panels show a scrollbar by default. :scrollbar-p NIL hides it; :scrollbar-width customizes the reserved track width in backend coordinates. The default is 12 graphical pixels or one terminal cell. Drag the thumb to move continuously, or click the track above/below it to page by a viewport. Wheel scrolling supports momentum; nested scrollers pass unused motion to an ancestor."
      "A scrolling viewport needs a bounded size. A panel can scroll with its default call-site ID. Nested scrollers pass wheel input to an ancestor when they cannot scroll further. lui:previous-box exposes completed geometry; lui:scroll-position and scroll-to support application-controlled navigation. Virtualize very large lists instead of declaring every row.")
     (:toolkits "Toolkits"
-      "The six module packages are lui.protocols, lui.key, lui.font, lui, lui.backend and lui.retained. Application controls, layout, palettes, toolkit registration, widget drawing, debugger and terminal UI helpers live in lui. Generic font, renderer and backend operations live in lui.protocols, with all protocol operations named by their protocol prefix. Platform implementations, browser hosting and PDF output live in lui.backend. Load optional graphical, terminal, debugger or platform systems before calling their APIs. Built-in defaults such as lui:*qt-defaults* remain independent of palette selection. Choose a toolkit below the heading to try its widgets independently of the page style."
-     "(lui:with-toolkit (:motif)
+      "The module packages are lui.protocols, lui.key, lui.toolkit, lui.font, lui, lui.backend and lui.retained. Application controls, layout, palettes, toolkit registration, widget drawing, debugger and terminal UI helpers live in lui. Generic font, renderer and backend operations live in lui.protocols, with all protocol operations named by their protocol prefix. Platform implementations, browser hosting and PDF output live in lui.backend. Load optional graphical, terminal, debugger or platform systems before calling their APIs. Built-in defaults such as lui:*qt-defaults* remain independent of palette selection. Choose a toolkit below the heading to try its widgets independently of the page style."
+     "(lui:with-toolkit (lui.toolkit:motif)
   (lui:button \"OK\" :id :ok))
-(lui:with-toolkit (:garnet)
+(lui:with-toolkit (lui.toolkit:garnet)
   (lui:label \"A different toolkit\"))"
-      "lui:with-toolkit chooses defaults and control implementations for a lexical drawing scope. Nested scopes restore the previous toolkit. Use lui:with-palette with :ocean to apply a built-in color theme without changing geometry. lui:available-palettes lists the presets. lui:current-toolkit returns the current name; lui:toolkit-defaults exposes its inherited options."
-      "Custom toolkits register defaults, a parent, control overrides, and shared geometry and painting callbacks. Use lui:define-toolkit or lui:register-toolkit; the API reference shows their exact signatures. Backend implementations may approximate optical effects differently: X11 and Wayland share the OpenGL renderer through GLX/EGL, while Cocoa uses whole-window material.")
+      "lui:with-toolkit chooses defaults and control implementations for a lexical drawing scope. Nested scopes restore the previous toolkit. Built-in toolkit identities are self-valued constants: lui.toolkit:glass, lui.toolkit:motif, lui.toolkit:garnet, lui.toolkit:macos and lui.toolkit:qt. Use lui:with-palette with lui:+palette-ocean+ to apply a built-in color theme without changing geometry. lui:available-palettes lists the presets. lui:current-toolkit returns the current identity; lui:toolkit-defaults exposes its inherited options."
+      "The lui.toolkit package isolates self-valued toolkit identities, just as lui.key isolates keyboard identities. Toolkit registration and palette objects remain in lui. Palette constants hold immutable palette objects, and keyword palette names remain supported. Custom toolkits register defaults, a parent, control overrides, and shared geometry and painting callbacks. Use lui:define-toolkit or lui:register-toolkit; the API reference shows their exact signatures. Backend implementations may approximate optical effects differently: X11 and Wayland share the OpenGL renderer through GLX/EGL, while Cocoa uses whole-window material.")
     (:input "Input and inspection"
      "Tab and Shift-Tab move keyboard focus. Enter and Space activate a focused button, checkbox, or tab; Space inserts a space in an editor. Pointer clicks do not display a keyboard focus ring. Arrow keys navigate tabs."
      "When implementing a draggable control, handle :cancel by clearing its drag state. event-buttons reports the physical buttons on pointer motion when the backend knows them. Zero means all buttons are up, bit 0 means primary, bit 1 means secondary, and NIL means unknown."
@@ -207,8 +207,8 @@
   (text "Edit this example" :type string) (value 0.4 :type real)
   (tab :one :type symbol) (item :one :type symbol)
   (circles '((4 4)) :type list)
-  (sample :qt :type symbol)
-  (toolkit :qt :type symbol)
+  (sample lui.toolkit:qt :type symbol)
+  (toolkit lui.toolkit:qt :type symbol)
   (palette :default :type symbol)
   (entries #() :type vector)
   (packages nil :type list)
@@ -601,17 +601,19 @@
           (lui:label "Second child")
           (lui:label "Third child")))))
 
-(defparameter *toolkit-packages*
-  '(("lui.glass" . :glass) ("lui.motif" . :motif) ("lui.garnet" . :garnet)
-    ("lui.macos" . :macos) ("lui.qt" . :qt)))
+(defparameter *toolkits*
+  '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+    lui.toolkit:macos lui.toolkit:qt))
 
 (defun toolkit-sample (state toolkit)
   (lui:with-toolkit (toolkit)
     (lui:panel (:width (lui:grow) :padding (lui:units 1) :gap
           (lui:units 1)
                 :opacity 1)
-      (lui:label (case toolkit (:macos "macOS") (:qt "Qt")
-                   (otherwise (string-capitalize (symbol-name toolkit)))))
+      (lui:label (case toolkit
+                   (lui.toolkit:macos "macOS")
+                   (lui.toolkit:qt "Qt")
+                   (otherwise (string-capitalize toolkit))))
       (when (lui:button "Try this button" :id
                                             :docs-sample-button)
         (incf (browser-clicks state)))
@@ -622,10 +624,7 @@
       (lui:label (format nil "Button clicks: ~D" (browser-clicks state))))))
 
 (defun entry-preview-kind (entry)
-  (when (member (getf entry :package)
-                '("lui" "lui.glass" "lui.motif" "lui.garnet"
-                  "lui.macos" "lui.qt")
-                :test #'string=)
+  (when (string= (getf entry :package) "lui")
     (cdr (assoc (getf entry :name) *preview-kinds* :test #'string-equal))))
 
 (defun detail (state)
@@ -646,15 +645,15 @@
            :width (lui:grow) :font-weight :bold)
          (when (eq (browser-guide state) :toolkits)
            (lui:row (:width (lui:grow) :gap (lui:units 0.5))
-             (dolist (pair *toolkit-packages*)
-               (let ((name (cdr pair)))
-                 (when
-                    (lui:tab
-                                (case name (:macos "macOS") (:qt "Qt")
-                        (otherwise (string-capitalize (symbol-name name))))
-                      :id (list :docs-sample name)
-                      :selected-p (eq name (browser-sample state)))
-                   (setf (browser-sample state) name)))))
+             (dolist (name *toolkits*)
+               (when (lui:tab
+                         (case name
+                           (lui.toolkit:macos "macOS")
+                           (lui.toolkit:qt "Qt")
+                           (otherwise (string-capitalize name)))
+                       :id (list :docs-sample name)
+                       :selected-p (eq name (browser-sample state)))
+                 (setf (browser-sample state) name))))
            (toolkit-sample state (browser-sample state)))
          (when (eq (browser-guide state) :debug)
            (when
@@ -683,16 +682,8 @@
                (lui:label (or (getf entry :documentation)
                               "No docstring is available for this entry.")
                  :width (lui:grow))
-               (let ((kind (entry-preview-kind entry))
-                     (toolkit (cdr (assoc (getf entry :package)
-                                          *toolkit-packages* :test #'equal))))
-                 (cond (kind (lui:with-toolkit ((or toolkit
-                            (lui:current-toolkit)))
-                               (preview state kind)))
-                       ((and toolkit (string= "*DEFAULTS*" (getf entry
-                            :name)))
-                        ;; (toolkit-sample state toolkit)
-                        ))))
+               (let ((kind (entry-preview-kind entry)))
+                 (when kind (preview state kind))))
              (lui:label "Choose an API entry from the list.")))))))
 
 (defun search-reference (state)
@@ -737,14 +728,19 @@
                 :cross-align :center)
         (lui:row (:gap (lui:units 1) :cross-align :center)
           (lui:label (ecase (browser-toolkit state)
-                      (:glass "Toolkit: Glass") (:motif "Toolkit: Motif")
-                      (:garnet "Toolkit: Garnet") (:macos "Toolkit: macOS")
-                      (:qt "Toolkit: Qt")))
+                      (lui.toolkit:glass "Toolkit: Glass")
+                      (lui.toolkit:motif "Toolkit: Motif")
+                      (lui.toolkit:garnet "Toolkit: Garnet")
+                      (lui.toolkit:macos "Toolkit: macOS")
+                      (lui.toolkit:qt "Toolkit: Qt")))
           (when (lui:button "Cycle Toolkit" :id :docs-toolkit)
             (setf (browser-toolkit state)
                   (case (browser-toolkit state)
-                    (:glass :motif) (:motif :garnet) (:garnet :macos)
-                    (:macos :qt) (otherwise :glass)))
+                    (lui.toolkit:glass lui.toolkit:motif)
+                    (lui.toolkit:motif lui.toolkit:garnet)
+                    (lui.toolkit:garnet lui.toolkit:macos)
+                    (lui.toolkit:macos lui.toolkit:qt)
+                    (otherwise lui.toolkit:glass)))
             (lui:request-frame)))
         (lui:row (:gap (lui:units 1) :cross-align :center)
           (lui:label (format nil "Palette: ~A"
@@ -791,7 +787,7 @@
       ;; else
       (draw-reference state)))
 
-(defun make-docs (&key (toolkit :qt) (entries *entries*))
+(defun make-docs (&key (toolkit lui.toolkit:qt) (entries *entries*))
   "Return a fresh documentation browser drawing function for ENTRIES."
   (let* ((entries (append (remove-if-not
                            (lambda (entry)

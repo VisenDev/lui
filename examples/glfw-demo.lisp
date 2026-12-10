@@ -330,7 +330,7 @@ The demo owns a deliberately small uppercase bitmap font and OpenGL painter."
         (enabled t))
     (lui:run
      (lambda ()
-       (lui:with-toolkit (:qt)
+       (lui:with-toolkit (lui.toolkit:qt)
          (lui:column (:padding 24 :gap 14 :width (lui:grow))
            (lui:label "CUSTOM GLFW BACKEND" :font-size 24)
            (lui:label "WINDOW, INPUT, FONT AND RENDERER ARE OWNED BY THIS DEMO")

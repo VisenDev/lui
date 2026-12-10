@@ -89,7 +89,8 @@
       (activate :docs-preview-panel)
       (assert (has-label context "Panel actions: 1"))
       ;; The same live declarations follow every selected toolkit.
-      (dolist (style '(:glass :motif :garnet :macos :qt))
+      (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+        lui.toolkit:macos lui.toolkit:qt))
         (activate :docs-toolkit)
         (frame context draw)
         (assert (eq style (widget-style (widget :docs-preview-checkbox)))))

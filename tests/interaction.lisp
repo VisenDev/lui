@@ -252,7 +252,7 @@
             (error () t)))
   ;; Resolve a provider once per control, while observing changes within a frame.
   (let ((reads 0) (color "#112233") (context (make-test-context)))
-    (register-toolkit :palette-provider :parent :glass
+    (register-toolkit :palette-provider :parent lui.toolkit:glass
       :defaults (lambda () (incf reads) (list :palette (list :cell-background
               color))))
     (with-frame (context 80 30)
@@ -267,7 +267,7 @@
                   (element-content (gethash (widget-id (car entry)
                   context) (context-ids context)))
                       :background)))))
-  (register-toolkit :palette-parent :parent :glass
+  (register-toolkit :palette-parent :parent lui.toolkit:glass
                        :defaults '(:palette (:accent "#123456" :outline "#654321")))
   (register-toolkit :palette-child :parent :palette-parent
                        :defaults '(:palette (:background "#abcdef")))
@@ -278,16 +278,20 @@
   (let ((context (make-test-context)))
     (with-frame (context 80 30)
       (with-palette ((make-palette :accent "#112233" :outline "#445566"))
-        (with-toolkit (:glass) (%lui.tests.support::draw-button "Glass"
+        (with-toolkit (lui.toolkit:glass) (%lui.tests.support::draw-button
+          "Glass"
                                      (list :id :glass)))
-        (with-toolkit (:motif)
+        (with-toolkit (lui.toolkit:motif)
           (with-palette ((make-palette :background "#778899"))
-            (%lui.tests.support::draw-button "Motif" (list :id :motif
+            (%lui.tests.support::draw-button "Motif" (list :id
+              :motif
                                                       :accent "#aabbcc"))
             (panel (:id :palette-panel) (label "Panel"))))
-        (with-toolkit (:garnet) (%lui.tests.support::draw-button "Garnet"
+        (with-toolkit (lui.toolkit:garnet) (%lui.tests.support::draw-button
+          "Garnet"
                                       (list :id :garnet))))
-      (with-toolkit (:glass) (%lui.tests.support::draw-button "Default"
+      (with-toolkit (lui.toolkit:glass) (%lui.tests.support::draw-button
+        "Default"
                                    (list :id :unscoped))))
     ;; Check after the scopes have unwound: widgets retain resolved colors.
     (flet ((color (id role)
@@ -334,7 +338,7 @@
     (dolist (text '("11/06/2026" "▦"))
       (assert (has-text-p context text))))
   (let ((context (make-test-context)))
-    (dolist (style '(:glass :motif :garnet))
+    (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet))
       (with-toolkit (style)
         (with-frame (context 80 40)
           (%lui.tests.support::draw-date-picker
@@ -893,7 +897,7 @@
   (test-shared-helpers)
   (test-wheel-momentum)
   (let ((outer (current-toolkit)))
-    (dolist (style '(:glass :motif :garnet))
+    (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet))
       (let ((context (make-test-context)) (evaluations 0)
             (checked nil) (number 3) (text "raw"))
         (labels ((node (id)
@@ -931,7 +935,7 @@
                                  :padding 1)
                        (%lui.tests.support::draw-button "Inside"
                          (list :id :inside))
-                       (with-toolkit (:garnet)
+                       (with-toolkit (lui.toolkit:garnet)
                          (%lui.tests.support::draw-button "Nested"
                            (list :id :nested))))
                      (%lui.tests.support::draw-button "After" (list :id
@@ -944,7 +948,7 @@
           (dolist (id '(:plain :sized :tab :check :slider :field :cell :item
                         :gauge :canvas :panel :inside :after))
             (assert (eq style (widget-style (appearance id)))))
-          (assert (eq :garnet
+          (assert (eq lui.toolkit:garnet
                       (widget-style (appearance :nested))))
           (assert (equal (getf (toolkit-defaults style)
                                :background)
@@ -967,7 +971,7 @@
             (append '(:disabled-p t) *glass-defaults*))
           (context (make-test-context)))
       (with-frame (context 20 5)
-        (with-toolkit (:glass)
+        (with-toolkit (lui.toolkit:glass)
           (%lui.tests.support::draw-button "Inherited" (list :id
                                                         :inherited))
           (%lui.tests.support::draw-button "Enabled" (list :id :enabled
@@ -985,7 +989,7 @@
         (options (list :width (fixed 12)))
         (context (make-test-context)))
     (register-toolkit
-     :test :parent :motif :defaults '(:accent "#123456")
+     :test :parent lui.toolkit:motif :defaults '(:accent "#123456")
      :controls
      (list (cons :button
                  (lambda (id text opts)

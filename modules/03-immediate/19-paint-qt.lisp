@@ -27,4 +27,4 @@
   "Paint the Qt scrollbar track and thumb."
   (%paint-desktop-scrollbar renderer node #'qt-bevel))
 
-(%register-standard-painter :qt 2 #'paint-qt-scrollbar #'qt-bevel)
+(%register-standard-painter lui.toolkit:qt 2 #'paint-qt-scrollbar #'qt-bevel)

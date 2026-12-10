@@ -6,14 +6,14 @@
 (defvar *payload* nil)
 
 (defun measured (frame)
-  (let ((%lui.benchmark::*cases* '((:glass :controls)))
+  (let ((%lui.benchmark::*cases* '((lui.toolkit:glass :controls)))
         (%lui.benchmark::*frames* 3) (%lui.benchmark::*warmup* 1)
         (%lui.benchmark::*samples* (make-hash-table :test 'equal))
         (%lui.benchmark::*allocations* (make-hash-table :test 'equal)))
     (%lui.benchmark::benchmark-loop frame)
-    (assert (= 3 (length (gethash '(:glass :controls)
+    (assert (= 3 (length (gethash '(lui.toolkit:glass :controls)
                                  %lui.benchmark::*samples*))))
-    (gethash '(:glass :controls) %lui.benchmark::*allocations*)))
+    (gethash '(lui.toolkit:glass :controls) %lui.benchmark::*allocations*)))
 
 (defun run-tests ()
   ;; Compare known escaping allocations against an empty frame, not host speed.

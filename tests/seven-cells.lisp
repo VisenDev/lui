@@ -6,7 +6,7 @@
 (fn cell-id ((index integer)) (list :seven-cell index))
 
 (fn run-tests ()
-  (dolist (style '(:glass :motif :garnet))
+  (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet))
     (let ((state (make-state)) (*unit* 1)
           (context (make-test-context)))
       (labels ((frame (&rest events)
@@ -191,7 +191,8 @@
                   (context-ids context)))
         ;; A different toolkit invalidates the cached viewport key.
         (with-frame (context 100 60))
-        (with-toolkit ((if (eq style :glass) :motif :glass))
+        (with-toolkit ((if (eq style lui.toolkit:glass) lui.toolkit:motif
+          lui.toolkit:glass))
           (with-frame (context 100 60) (draw-content state))
           (assert (null (gethash (widget-id (cell-id 27) context)
                                  (context-ids context)))))

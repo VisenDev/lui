@@ -7,7 +7,7 @@
   "Return a manually positioned UI; widgets measure their own text and height."
   (let ((x 4) (y 17) (clicks 0) (enabled t))
     (lambda ()
-      (lui:with-toolkit (:qt)
+      (lui:with-toolkit (lui.toolkit:qt)
         (lui:label "Manual placement only"
           :position :fixed :offset-x (lui:units 2)
           :offset-y (lui:units 1))

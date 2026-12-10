@@ -6,7 +6,7 @@
 (defstruct gallery
   (seven (%lui.example.seven:make-state))
   (page :controls)
-  (toolkit :qt)
+  (toolkit lui.toolkit:qt)
   (palette :default)
   (name "Common Lisp")
   (volume 0.4)
@@ -31,7 +31,8 @@
   (filtered-items nil)
   (last-filter nil))
 
-(defparameter *toolkits* '(:glass :motif :garnet :macos :qt))
+(defparameter *toolkits* '(lui.toolkit:glass lui.toolkit:motif
+  lui.toolkit:garnet lui.toolkit:macos lui.toolkit:qt))
 (defparameter *pages*
   '((:controls "Controls") (:editing "Editing") (:layout "Layout")
     (:scroll "Scroll") (:styles "Styles") (:menus "Menus")
@@ -280,7 +281,7 @@
 
 (defun styles-content (g)
   (lui:label "Customize the active toolkit.")
-  (when (and (eq (gallery-toolkit g) :glass)
+  (when (and (eq (gallery-toolkit g) lui.toolkit:glass)
              (not (lui:text-mode-p)))
     (lui:label (format nil "Opacity: ~D%"
                        (round (* 100 (gallery-opacity g)))))
@@ -322,7 +323,7 @@
               :for title :in '("Ocean" "Orchid" "Forest")
               :for id := (list :sample title)
               :when
-              (if (eq (gallery-toolkit g) :glass)
+              (if (eq (gallery-toolkit g) lui.toolkit:glass)
                   (sample id title color)
                   (let ((activated nil))
                     (lui:panel (:id (list :sample-panel title)
@@ -346,7 +347,7 @@
                    (lui:label (format nil "Activated ~D times"
                                       (gallery-preview-count g))
                      :foreground "#ffffff")))))
-        (if (or terminal (not (eq (gallery-toolkit g) :glass)))
+        (if (or terminal (not (eq (gallery-toolkit g) lui.toolkit:glass)))
             (preview)
             (progn
               (lui:label
@@ -388,8 +389,11 @@
       (lui:label "LUI feature gallery"
         :width (lui:grow))
       (lui:label (ecase (gallery-toolkit g)
-                   (:glass "Toolkit: Glass") (:motif "Toolkit: Motif")
-                   (:garnet "Toolkit: Garnet") (:macos "Toolkit: macOS") (:qt "Toolkit: Qt")))
+                   (lui.toolkit:glass "Toolkit: Glass")
+                   (lui.toolkit:motif "Toolkit: Motif")
+                   (lui.toolkit:garnet "Toolkit: Garnet")
+                   (lui.toolkit:macos "Toolkit: macOS")
+                   (lui.toolkit:qt "Toolkit: Qt")))
       (lui:button
         "Cycle toolkit"
         :id :toolkit :disabled-p (modal-p g))

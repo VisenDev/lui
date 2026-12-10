@@ -14,5 +14,6 @@
   (renderer-shape renderer (inset-box (scrollbar-thumb node) 2) 4
          (widget-color (element-content node) :track) 0.8f0))
 
-(%register-standard-painter :macos 6 #'paint-macos-scrollbar #'macos-bevel
+(%register-standard-painter lui.toolkit:macos 6 #'paint-macos-scrollbar
+  #'macos-bevel
                            :flat t)

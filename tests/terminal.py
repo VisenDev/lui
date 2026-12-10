@@ -34,7 +34,7 @@ def script(error=False, debug=False):
                  (when (> (incf frames) 1) (error "test draw failure")))
                :backend :terminal)
     (error () (format t "~&@@DRAW-ERROR~%"))))""" if error else """
-(let* ((gallery (%lui.example.demo:make-gallery :toolkit :glass))
+(let* ((gallery (%lui.example.demo:make-gallery :toolkit lui.toolkit:glass))
        (context (lui:run (lambda () (%lui.example.demo:draw gallery))
                          :backend :terminal)))
   (format t "~&@@RESULT name=~S volume=~,2F enabled=~S count=~D size=~Dx~D~%"
@@ -45,7 +45,7 @@ def script(error=False, debug=False):
           (lui:context-height context)))"""
     if debug:
         draw = """
-(let* ((gallery (%lui.example.demo:make-gallery :toolkit :glass))
+(let* ((gallery (%lui.example.demo:make-gallery :toolkit lui.toolkit:glass))
        (state (lui:make-debugger-state :open-p t :width 30))
        (first t)
        (context (lui:run (lambda ()
@@ -108,19 +108,19 @@ def script(error=False, debug=False):
                              (char border 1) (char border 5) (char border 5)
                              (char border 2) (make-string 3 :initial-element (char border 4))
                              (char border 3))))))
-(test-panel-border :glass 0 "╭╮╰╯─│")
-(test-panel-border :motif 12 "++++-|")
-(test-panel-border :garnet 12 "++++-|")
-(lui:register-toolkit :terminal-border-test :parent :glass
+(test-panel-border lui.toolkit:glass 0 "╭╮╰╯─│")
+(test-panel-border lui.toolkit:motif 12 "++++-|")
+(test-panel-border lui.toolkit:garnet 12 "++++-|")
+(lui:register-toolkit :terminal-border-test :parent lui.toolkit:glass
                      :defaults '(:terminal-border "┌┐└┘═║"))
 (dolist (radius '(0 14))
   (test-panel-border :terminal-border-test radius "┌┐└┘═║"))
-(test-panel-border :glass 0 "++++-|" :terminal-border "++++-|")
+(test-panel-border lui.toolkit:glass 0 "++++-|" :terminal-border "++++-|")
 ;; Explicit NIL restores radius-based fallback instead of inheriting defaults.
 (test-panel-border :terminal-border-test 0 "++++-|" :terminal-border nil)
 (test-panel-border :terminal-border-test 14 "╭╮╰╯─│" :terminal-border nil)
 (let ((context (lui:make-terminal-context))
-      (gallery (%lui.example.demo:make-gallery :toolkit :glass)))
+      (gallery (%lui.example.demo:make-gallery :toolkit lui.toolkit:glass)))
   (lui:with-frame (context 90 35) (%lui.example.demo:draw gallery))
   (let ((lines (lui.backend:terminal-text-lines (lui:render-terminal context) nil)))
     (assert (string= (aref lines 0) (format nil "╭~A╮" (make-string 88 :initial-element #\\─))))
@@ -251,14 +251,14 @@ def script(error=False, debug=False):
 ;; Shared gauge/canvas values have useful plain and colored representations.
 (let ((context (lui:make-terminal-context)))
   (lui:with-frame (context 20 1)
-    (lui:declare-widget :gauge :motif :progress "" :value 0.5))
+    (lui:declare-widget :gauge lui.toolkit:motif :progress "" :value 0.5))
   (assert (search "[#####.....] 50%"
                   (lui:render-terminal context))))
 (let ((context (lui:make-terminal-context)))
   (lui:with-frame (context 5 5)
     (lui:motif-panel (:width (lui:grow) :height (lui:grow))
       (lui:declare-widget
-       :canvas :motif :circles "" :width (lui:fixed 5)
+       :canvas lui.toolkit:motif :circles "" :width (lui:fixed 5)
        :height (lui:fixed 5)
        :value '((:circle 2.5 2.5 2 "#ff0000" "#00ff00")))))
   (let ((plain (lui:render-terminal context))

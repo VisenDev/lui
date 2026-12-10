@@ -12,7 +12,7 @@
     model))
 
 (defstruct state
-  (task :counter :type symbol) (toolkit :qt :type symbol)
+  (task :counter :type symbol) (toolkit lui.toolkit:qt :type symbol)
   (count 0 :type integer)
   (celsius "0" :type string) (fahrenheit "32" :type string)
   (return-p nil :type boolean)
@@ -345,13 +345,19 @@
         (when
           (lui:button
                           (ecase (state-toolkit state)
-                            (:glass "Glass") (:motif "Motif")
-                            (:garnet "Garnet") (:macos "macOS") (:qt "Qt"))
+                            (lui.toolkit:glass "Glass")
+                            (lui.toolkit:motif "Motif")
+                            (lui.toolkit:garnet "Garnet")
+                            (lui.toolkit:macos "macOS")
+                            (lui.toolkit:qt "Qt"))
             :id :seven-toolkit :disabled-p (modal-p state))
           (setf (state-toolkit state)
                 (case (state-toolkit state)
-                  (:glass :motif) (:motif :garnet) (:garnet :macos)
-                  (:macos :qt) (otherwise :glass)))
+                  (lui.toolkit:glass lui.toolkit:motif)
+                  (lui.toolkit:motif lui.toolkit:garnet)
+                  (lui.toolkit:garnet lui.toolkit:macos)
+                  (lui.toolkit:macos lui.toolkit:qt)
+                  (otherwise lui.toolkit:glass)))
           (lui:request-frame)))
       (draw-content state))))
 

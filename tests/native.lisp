@@ -209,7 +209,7 @@
          (wraps 0) (geometries 0) (inset 0) (value-p nil) (text-p t)
          (result nil))
     (register-toolkit
-     :test-cache :parent :qt
+     :test-cache :parent lui.toolkit:qt
      :geometry (lambda (widget)
                  (declare (ignore widget))
                  (incf geometries)
@@ -400,8 +400,10 @@
 (defun test-panel-child-insets (font)
   ;; Opaque rows used to paint directly over the CRUD panel's top/left border.
   (register-toolkit
-   :test-panel-insets :parent :qt :defaults '(:panel-options (:padding 5)))
-  (dolist (style '(:glass :motif :garnet :macos :qt :test-panel-insets))
+   :test-panel-insets :parent lui.toolkit:qt :defaults '(:panel-options
+     (:padding 5)))
+  (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+    lui.toolkit:macos lui.toolkit:qt :test-panel-insets))
     (let* ((inset (if (eq style :test-panel-insets) 5 2))
            (clip nil)
            (row-paints 0)
@@ -544,7 +546,8 @@
             :polygons (lambda (&rest args)
                         (declare (ignore args)) (incf paint-count))))
          (context (lui.protocols:backend-create :immediate renderer)))
-    (dolist (style '(:qt :motif :macos :glass :garnet))
+    (dolist (style '(lui.toolkit:qt lui.toolkit:motif lui.toolkit:macos
+      lui.toolkit:glass lui.toolkit:garnet))
       (dolist (kind '(:button :tab :checkbox))
         (dolist (disabled '(nil t))
           (dolist (value '(nil :selected))
@@ -1241,7 +1244,8 @@
                          (selected-text context nodes selection))))))))
 
 (defun test-flat-cells (font)
-  (dolist (style '(:glass :motif :garnet :macos :qt))
+  (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+    lui.toolkit:macos lui.toolkit:qt))
     (let* ((paths nil) (glass 0) (texts nil)
            (renderer (%lui.tests.render-support:make-test-renderer
                       :font font
@@ -1279,7 +1283,8 @@
                     paths :key #'second :test #'equal)))))
 
 (defun test-debug-highlight (font)
-  (dolist (style '(:glass :motif :garnet :macos :qt))
+  (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+    lui.toolkit:macos lui.toolkit:qt))
     (let* ((paints nil)
            (renderer (%lui.tests.render-support:make-test-renderer
                       :font font :clip (constantly nil)
@@ -1311,7 +1316,7 @@
          (context (lui.protocols:backend-create :immediate renderer)))
     (dolist (manual '(nil t))
       (with-frame (context 200 100)
-        (with-toolkit ((if manual :qt :glass))
+        (with-toolkit ((if manual lui.toolkit:qt lui.toolkit:glass))
           (button "×"
             :width (fixed 80)
             :position (if manual :fixed :automatic)
@@ -1337,7 +1342,7 @@
 (defun test-toolkit-geometry (font)
   ;; Asymmetric custom geometry must determine both wrapping and hit positions.
   (register-toolkit
-   :test-geometry :parent :glass
+   :test-geometry :parent lui.toolkit:glass
    :geometry (lambda (widget)
                (declare (ignore widget))
                (make-geometry :left 7 :right 19 :top 11 :bottom 5)))
@@ -1371,7 +1376,8 @@
                        :text (lambda (face text x y color)
                                (declare (ignore face text y color)) (setf
                   text-x x))))
-           (widget (make-widget :kind kind :style :garnet :text "Push"))
+           (widget (make-widget :kind kind :style lui.toolkit:garnet :text
+             "Push"))
            (label-width (font-text-width (widget-font renderer widget) "Push")))
       (multiple-value-bind (width height) (%measure-widget renderer widget nil)
         (let* ((box (box-make :x 20 :y 30 :width width :height height))
@@ -1382,7 +1388,8 @@
           (assert (near (- (+ (box-x box) width -8) (+ text-x label-width))
                 6))))))
   ;; Garnet fields retain their narrower horizontal inset in shared measurement.
-  (let ((widget (make-widget :kind :text-field :style :garnet :value "alpha beta")))
+  (let ((widget (make-widget :kind :text-field :style lui.toolkit:garnet
+    :value "alpha beta")))
     (multiple-value-bind (w h)
         (%measure-widget (%lui.tests.render-support:make-test-renderer :font font) widget (+ 12 (font-text-width
               font "alpha")))
@@ -1404,7 +1411,7 @@
            (context (make-context :measure (lambda (widget width)
               (%measure-widget renderer widget width)))))
       (with-frame (context 300 200)
-        (with-toolkit (:macos)
+        (with-toolkit (lui.toolkit:macos)
           (with-palette (palette)
             (checkbox "Checked" :id :check :value t)
             (radio :one "Selected" :id :radio :value :one)
@@ -1436,7 +1443,7 @@
            (context (make-context :measure (lambda (widget width)
               (%measure-widget renderer widget width)))))
       (with-frame (context 400 200)
-        (with-toolkit (:macos)
+        (with-toolkit (lui.toolkit:macos)
           (with-palette (palette)
             (button "Default" :id :default)
             (button
@@ -1492,7 +1499,8 @@
   (assert (zerop (length (%typed-vector point)))))
 
 (defun test-rule-painting (font)
-  (dolist (toolkit '(:glass :motif :macos :qt :garnet))
+  (dolist (toolkit '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:macos
+    lui.toolkit:qt lui.toolkit:garnet))
     (let* ((colors nil)
            (renderer
              (%lui.tests.render-support:make-test-renderer
@@ -1511,7 +1519,8 @@
       (assert (equal '("#654321" "#123456") (butlast colors))))))
 
 (defun test-spinner-painting (font)
-  (dolist (toolkit '(:glass :motif :macos :qt :garnet))
+  (dolist (toolkit '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:macos
+    lui.toolkit:qt lui.toolkit:garnet))
     (let* ((opacities nil)
            (renderer
              (%lui.tests.render-support:make-test-renderer
@@ -1545,7 +1554,8 @@
             :clip (lambda (box) (declare (ignore box)))))
          (context (lui.protocols:backend-create :immediate renderer)))
     ;; Capture colors inside the callback, then paint outside its scopes.
-    (dolist (toolkit '(:qt :glass :macos :motif :garnet))
+    (dolist (toolkit '(lui.toolkit:qt lui.toolkit:glass lui.toolkit:macos
+      lui.toolkit:motif lui.toolkit:garnet))
       (dolist (palette '(:default :dark :ocean))
         (let ((expected nil))
           (with-frame (context 320 200)

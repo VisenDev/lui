@@ -122,7 +122,7 @@
                            (context-ids context)))
                  (appearance (element-content window)))
             (assert (= 1 (widget-opacity appearance)))
-            (when (eq style :motif)
+            (when (eq style lui.toolkit:motif)
               (assert (equal "#b8b8b8" (widget-background appearance)))))
           (when (eq (first page) :styles)
             (let* ((nodes (context-ids context))

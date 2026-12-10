@@ -8,7 +8,7 @@
         (push (car tail) result)
         (push (cadr tail) result)))))
 
-(defvar %*toolkit* :qt)
+(defvar %*toolkit* lui.toolkit:qt)
 (defvar %*toolkit-definition* nil)
 
 (defstruct (toolkit (:conc-name %toolkit-))
@@ -108,7 +108,7 @@ inherit only from an explicit PARENT."
   name)
 
 (fn (current-toolkit symbol) ()
-  "Return the toolkit name active in this drawing scope."
+  "Return the toolkit identity active in this drawing scope."
   %*toolkit*)
 
 (fn (defaults-of list) ((entry toolkit))
@@ -178,7 +178,8 @@ For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
 
 (fn (call-with-toolkit (values &rest t))
     ((designator symbol) (draw function))
-  "Call DRAW with the named toolkit; restore enclosing bindings on exit."
+  "Call DRAW with toolkit DESIGNATOR; restore enclosing bindings on exit.
+Built-ins use self-valued symbols such as LUI.TOOLKIT:QT, not keyword names."
   (let* ((%*toolkit* designator)
          (%*toolkit-definition* (%find-toolkit %*toolkit*)))
     (declare (special %*toolkit* %*toolkit-definition*))

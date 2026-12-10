@@ -53,7 +53,8 @@
                (setf (state-task state) task)
                (frame)))
       ;; Every task uses the selected toolkit, including controls and gauge.
-      (dolist (style '(:glass :motif :garnet))
+      (dolist (style '(lui.toolkit:glass lui.toolkit:motif
+        lui.toolkit:garnet))
         (setf (%lui.example.seven::state-toolkit state) style)
         (dolist (task '(:counter :temperature :flight :timer :crud))
           (page task)
@@ -64,7 +65,7 @@
                (when (widget-p widget)
                  (assert (eq style (widget-style widget)))))))
           (assert (plusp (visible-widget-count context)))))
-      (with-toolkit (:motif)
+      (with-toolkit (lui.toolkit:motif)
         (with-frame (context 100 60) (draw-content state))
         (assert (null (gethash (widget-id :seven-window context)
                                (context-ids context)))))
@@ -170,7 +171,7 @@
   t)
 
 (fn test-record-selection ()
-  (dolist (style '(:glass :motif :garnet))
+  (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet))
     (let ((state (make-state :task :crud :toolkit style))
           (*unit* 1) (context (make-test-context)))
       (labels ((frame (&rest events)

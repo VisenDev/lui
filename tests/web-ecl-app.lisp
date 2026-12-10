@@ -97,7 +97,7 @@
 (check-bridge)
 
 (defun draw-fixture ()
-  (lui:with-toolkit (:qt)
+  (lui:with-toolkit (lui.toolkit:qt)
     (lui:column (:width (lui:grow) :gap 8)
       (let ((value
             (lui:text-field

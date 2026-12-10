@@ -328,7 +328,7 @@
   (format t "Backdrop texture storage is bounded and released.~%"))
 
 (defun test-gallery-backdrop-cache (gl-gpu renderer context gallery)
-  (setf (%lui.example.demo::gallery-toolkit gallery) :glass)
+  (setf (%lui.example.demo::gallery-toolkit gallery) lui.toolkit:glass)
   (dolist (page '(:controls :editing :layout :scroll :styles :menus))
     (setf (%lui.example.demo::gallery-page gallery) page)
     (dolist (point '((20 120) (180 120) (100 210) (500 210)))
@@ -351,7 +351,8 @@
   (let ((fallback (%lui.tests.render-support:make-forward-renderer :font (renderer-font renderer) :target renderer :surface-p t :clip-p t :text-p t :backdrop-p t)))
     (unwind-protect
          (progn
-           (setf (%lui.example.demo::gallery-toolkit gallery) :garnet)
+           (setf (%lui.example.demo::gallery-toolkit gallery)
+             lui.toolkit:garnet)
            (dolist (scale '(1 3/2))
              (setf (gl-gpu-logical-width gl-gpu) (/ 720 scale)
                    (gl-gpu-logical-height gl-gpu) (/ 520 scale))

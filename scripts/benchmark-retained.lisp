@@ -123,7 +123,7 @@
                  (aref (fixture-leaves fixture) slot)) text))))
   (let ((lui.protocols:*unit* 1))
     (lui:with-frame ((fixture-context fixture) *width* *height*)
-      (lui:with-toolkit (:qt)
+      (lui:with-toolkit (lui.toolkit:qt)
         (lui:with-palette (:default)
           (cond ((not (eq (fixture-mode fixture) :immediate))
                  (lui.retained:draw (fixture-root fixture)))

@@ -1,7 +1,7 @@
 ;; Fresh-process protocol isolation and generic extension tests.
 (load "scripts/setup.lisp")
 (asdf:load-system "lui/protocols")
-(dolist (name '("LUI" "LUI.BACKEND" "LUI.RETAINED" "LUI.FONT" "ZPB-TTF"))
+(dolist (name '("LUI" "LUI.TOOLKIT" "LUI.BACKEND" "LUI.RETAINED" "LUI.FONT" "ZPB-TTF"))
   (assert (null (find-package name))))
 
 ;; Key symbols remain isolated from CL and are not protocol reexports.
