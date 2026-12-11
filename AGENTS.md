@@ -278,6 +278,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | Task | Command / notes |
 | --- | --- |
 | Core and native drawing | `make test-core test-native` |
+| Seeded property fuzzing | `make test-fuzz FUZZ_SEED=20261211 FUZZ_CASES=1000` |
 | Linux clipboard queues | `make test-native-clipboard` (X11 protocol mocks and Wayland pipes; no display server) |
 | Native input methods | `make test-native-ime` (XIM UTF-8/status/overflow mocks; real IME interaction still needs desktop validation) |
 | Font lookup | `make test-fonts` (fresh process, Linux saved executable and simulated Darwin exclusion) |
@@ -311,6 +312,16 @@ public-symbol allowlist in `scripts/docs-data.lisp`. Internal exports used
 between modules are not automatically public documentation. Reexports belong
 under their application-facing package. `build/docs.html` uses ECL/Emscripten
 and embeds the WebAssembly runtime and app for offline use; `docs/index.html` is its committed Pages copy.
+
+Core tests and the portable source runner include 100 deterministic fuzz cases.
+`make test-fuzz` runs 1,000 cases by default, with `FUZZ_SEED` (unsigned 32-bit)
+and `FUZZ_CASES` (positive integer) selecting longer campaigns. Each case tests
+nested layout/resize stability, fixed row/column geometry against a position
+model, and 100 text editing events against a two-stack caret model. Failures
+print the suite and an independent single-case replay command; keep the same
+checkout when replaying. The generator is implementation-independent and adds
+no dependencies. These bounded property tests do not measure coverage or test
+native rendering, browser integration, IME, or complex grapheme editing.
 
 ### Dependencies and platform limits
 

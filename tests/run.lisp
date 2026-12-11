@@ -47,6 +47,9 @@
 (load "tests/interaction.lisp")
 (%lui.tests.interaction:run-tests)
 
+(load "tests/fuzz.lisp")
+(%lui.tests.fuzz:run-tests)
+
 (load "examples/seven-model.lisp")
 (load "modules/03-immediate/21-debug.lisp")
 (load "tests/debug.lisp")

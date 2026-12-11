@@ -14,6 +14,8 @@ ECL_WASM ?= $(CURDIR)/build/deps/ecl-wasm
 PORT ?= 8000
 BENCH_FRAMES ?= 240
 WARMUP ?= 30
+FUZZ_SEED ?= 20261211
+FUZZ_CASES ?= 1000
 export BENCH_FRAMES WARMUP
 PLATFORM ?= $(shell if [ "$(OS)" = Windows_NT ]; then echo win32; \
 	elif [ "$$(uname -s)" = Darwin ]; then echo cocoa; \
@@ -52,6 +54,7 @@ help:
 	@echo 'make build                Save the demo executable in build/bin/'
 	@echo 'make pdf                  Build and open build/pdf-demo.pdf'
 	@echo 'make test                 Test platform; progress/results in build/logs/'
+	@echo 'make test-fuzz            Seeded core fuzzing (FUZZ_SEED, FUZZ_CASES)'
 	@echo 'make test-terminal-parity Compare terminal rendering against the pre-merge backend (SBCL)'
 	@echo 'make test-macos           Run Cocoa checks and saved executable smoke'
 	@echo 'make benchmark            Measure throughput and frame times'
@@ -366,3 +369,9 @@ build/daw.html: $(DOC_SOURCES) scripts/build-web-ecl.sh scripts/build-web-ecl.li
 
 test-daw-web: build/daw.html
 	$(PYTHON) tests/daw-web.py
+
+.PHONY: test-fuzz
+test-fuzz:
+	FUZZ_SEED="$(FUZZ_SEED)" FUZZ_CASES="$(FUZZ_CASES)" $(SBCL) $(SBCL_FLAGS) \
+		--load scripts/setup.lisp --eval '(asdf:load-system "lui/core")' \
+		--load tests/fuzz.lisp --load scripts/fuzz.lisp
