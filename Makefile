@@ -58,6 +58,7 @@ help:
 	@echo 'make test-fuzz            Seeded core fuzzing (FUZZ_SEED, FUZZ_CASES)'
 	@echo 'make test-ui-fuzz         Retained trees/input (UI_FUZZ_DEPTH, UI_FUZZ_FRAMES, UI_FUZZ_NODES)'
 	@echo '                         UI_FUZZ_NATIVE=1 adds native fonts and graphical painters'
+	@echo '                         UI_FUZZ_PIXELS=1 adds offscreen GL pixel comparisons (requires EGL)'
 	@echo 'make test-coverage        SBCL expression/branch report (COVERAGE_HOST=1 adds Linux host tests)'
 	@echo 'make test-terminal-parity Compare terminal rendering against the pre-merge backend (SBCL)'
 	@echo 'make test-macos           Run Cocoa checks and saved executable smoke'

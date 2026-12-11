@@ -418,3 +418,83 @@ UI/input or custom callback. Real AppKit and Win32 runtime testing is still
 required on those operating systems.
 Validation: make lint, make docs-pages, and make test-docs: PASS (six offline
 browser tests). Generated documentation was unchanged. No module sources changed.
+
+Retained UI pixel fuzzing (2026-12-11)
+------------------------------------
+UI_FUZZ_PIXELS=1 enables real native font measurement and offscreen EGL/OpenGL
+rasterization in the retained UI generator. Each completed frame is rendered
+fresh through a forwarding renderer (bypassing frame/command-group caching),
+then through the normal cached renderer into rotating retained buffers. Every
+RGBA byte of the 720x520 results must match exactly. Scales cycle through 1,
+1.25 and 1.5; buffer ages include repeat, rotated, long-unused and discarded
+buffers. A new tree resets history and the DPI schedule for seed-only replay.
+The fresh renderer also uses the polygon fallback for Garnet stipples.
+
+An independent known-color circle fixture checks ancestor clipping and removal
+at all three scales. A deliberate one-channel pixel corruption must fail the
+comparison oracle. Directed visible retained controls exercise hover, press,
+release, keyboard focus, selection, disabled and zero/tiny sizes across all five
+built-in toolkits. A separate deterministic fallback-pattern test fills Garnet's
+256-entry cache, evicts it and checks rebuilt contours against the original.
+RGBA mismatches save build/ui-pixels/expected.ppm and actual.ppm, and report the
+first differing pixel/channel along with the existing tree/input/seed replay.
+Existing GL regression tests now share the same framebuffer/readback helpers.
+
+Pixel campaign source hashes:
+  tests/ui-pixels.lisp:
+    21169d930d565b5887e815598edc518cf294bbf19654d5b38aa7457062f7fbf1
+  tests/gl-support.lisp:
+    8c48a4db3c1a67d7c3c85fe6f36fcb3f98249a3d9a17f93b017ffce0a6d38f4c
+  tests/ui-fuzz.lisp before final formatting/optional-loader cleanup:
+    9132b68fa44d68e545ccb4a8592d7d8d4c8db2821635072dbd366ba99db0f868
+
+Completed campaigns:
+  UI_FUZZ_PIXELS=1 UI_FUZZ_DEPTH=12 UI_FUZZ_NODES=128 UI_FUZZ_FRAMES=100
+    make test-ui-fuzz FUZZ_SEED=3000000 FUZZ_CASES=100: PASS.
+    11,863 full RGBA comparisons; maximum depth 29, nodes 198; 2,221 callbacks.
+  UI_FUZZ_PIXELS=1 UI_FUZZ_DEPTH=24 UI_FUZZ_NODES=192 UI_FUZZ_FRAMES=500
+    make test-ui-fuzz FUZZ_SEED=4000000 FUZZ_CASES=20: PASS.
+    11,624 full RGBA comparisons; maximum depth 51, nodes 283; 2,456 callbacks.
+
+
+  Frozen-source coverage run:
+  UI_FUZZ_PIXELS=1 UI_FUZZ_DEPTH=8 UI_FUZZ_FRAMES=40
+    CCACHE_DIR=/tmp/lui-coverage-ccache make test-coverage
+    COVERAGE_HOST=1 FUZZ_SEED=2000000000 FUZZ_CASES=1000: PASS.
+    44,486 full RGBA comparisons; maximum depth 25, nodes 164; 9,401 callbacks.
+  Three main campaigns: 1,120 random trees, 60,000 randomized frames, and 67,973
+  complete pixel comparisons including initial frames and directed probes.
+
+Coverage: 18642/26107 expressions (71.41%); 2130/3470 branch outcomes (61.38%).
+  Garnet: 633/644 expressions, 36/36 branch outcomes (previously 626 and 35).
+  Shared draw: 2840/3003 expressions, 367/398 branch outcomes (previously 2843
+  and 368). Retained expressions increased from 278 to 288/532.
+  The prior sample used 200 UI frames per tree; this instrumented pixel sample
+  uses 40. Overall branch counts therefore do not represent a monotonic increase
+  (2134 -> 2130). The deterministic Garnet eviction test closes its known gap.
+  Glass/Motif still have disabled-scrollbar painter gaps: generated container
+  scrollbars currently default to enabled. Macro/load-time and platform gaps
+  remain. There are still 48 instrumented module files and six uninstrumented.
+
+Final loader/formatting smoke checks:
+  tests/ui-fuzz.lisp SHA-256:
+    ea597e4acf1edc2c1353b3a883b1397c6f668aff0dd0f3820b542138f2004f30
+  UI_FUZZ_PIXELS=1 UI_FUZZ_FRAMES=10 make test-ui-fuzz
+    FUZZ_SEED=3000000 FUZZ_CASES=1: PASS (1,575 pixel comparisons).
+  UI_FUZZ_FRAMES=20 make test-ui-fuzz FUZZ_SEED=7 FUZZ_CASES=10: PASS.
+  make lint, make docs-pages, make test-docs: PASS (six offline browser tests).
+  Generated documentation is unchanged; no module sources changed.
+
+Limits: exact pixel parity detects differences between fresh and cached GL
+painting, including stale buffers and clipping/blending/cache errors. It cannot
+prove the shared painter is visually correct in every case. Independent solid
+color/clipping/removal probes address a few shared-error cases, not a complete
+visual specification. No screenshot golden for arbitrary widgets or subjective
+appearance is claimed. The target is single-sample offscreen GL with real fonts;
+this does not validate browser Canvas, compositor presentation, multisampled
+native windows, AppKit, or Win32/GDI. Those still need their actual runtimes.
+No library rendering or layout invariant violation was found in these campaigns.
+An initial 1,000-case coverage invocation completed its 44,486 pixel comparisons,
+then failed its source loader after the test file was edited while still open.
+That invocation is not counted as a successful validation run; the frozen-source
+rerun recorded above is the coverage evidence.

@@ -23,11 +23,13 @@
 (defvar *trace*)
 (defvar *ordinary-flow-p* nil)
 (defvar *renderer* nil)
+(defvar *paint-check* nil)
+(defvar *pixel-p* (equal "1" (uiop:getenv "UI_FUZZ_PIXELS")))
 (defparameter *keys*
   (coerce (sort (loop :for symbol :being :the :external-symbols :of :lui.key
                      :when (typep symbol 'lui.key:key) :collect symbol)
                 #'string< :key #'symbol-name) 'vector))
-(defvar *native-p* (equal "1" (uiop:getenv "UI_FUZZ_NATIVE")))
+(defvar *native-p* (or *pixel-p* (equal "1" (uiop:getenv "UI_FUZZ_NATIVE"))))
 (when *native-p* (asdf:load-system "lui/native/tests"))
 (defun pick (n) (%lui.tests.fuzz::pick *generator* n))
 (defun choose (items) (elt items (pick (length items))))
@@ -361,7 +363,8 @@
                 :events events)
                (check-layout (context-root context) width height)
                (check-state context)
-               (when *renderer* (funcall (find-symbol "%PAINT-FRAME" :lui) *renderer* context))))
+               (cond (*paint-check* (funcall *paint-check* context))
+                     (*renderer* (funcall (find-symbol "%PAINT-FRAME" :lui) *renderer* context)))))
       (handler-case
           (progn
             (frame #())
@@ -394,9 +397,10 @@
                 (frame events))))
         (error (condition)
           (error (concatenate 'string "UI fuzz seed ~D: ~A~%Tree: ~S~%Frames: ~S~%"
-                              "Replay: UI_FUZZ_NATIVE=~D UI_FUZZ_DEPTH=~D UI_FUZZ_FRAMES=~D UI_FUZZ_NODES=~D "
+                              "Replay: UI_FUZZ_PIXELS=~D UI_FUZZ_NATIVE=~D UI_FUZZ_DEPTH=~D "
+                              "UI_FUZZ_FRAMES=~D UI_FUZZ_NODES=~D "
                               "make test-ui-fuzz FUZZ_SEED=~D FUZZ_CASES=1")
-                 seed condition tree (reverse *trace*) (if *native-p* 1 0)
+                 seed condition tree (reverse *trace*) (if *pixel-p* 1 0) (if *native-p* 1 0)
                  *depth* *frames* *node-budget* seed))))))
 
 (defun check-oracles ()
@@ -485,6 +489,8 @@
           (lui.retained:draw good)))
       (check-layout (context-root context) 100 100))))
 
+(when *pixel-p* (load "tests/ui-pixels.lisp"))
+
 (check-retained-rejections)
 (check-calendar-branches)
 (check-oracles)
@@ -498,7 +504,10 @@
   (unwind-protect
        (progn
          (setf (symbol-function 'lui::local-today) (lambda () (vector 2024 2 29)))
-         (dotimes (index cases) (run-case (mod (+ seed index) (expt 2 32)))))
+         (flet ((run () (dotimes (index cases) (run-case (mod (+ seed index) (expt 2 32))))))
+           (if *pixel-p*
+               (funcall (find-symbol "CALL-WITH-PIXEL-CHECKS" :%lui.tests.ui-fuzz) font #'run)
+               (run))))
     (setf (symbol-function 'lui::local-today) today)
     (when font (font-close font)))
   (format t "UI-tree/input fuzz PASS: seed=~D cases=~D native=~S depth=~D frames=~D control-budget=~D.~%"

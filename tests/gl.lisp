@@ -1,5 +1,4 @@
-(defpackage #:%lui.tests.gl
-  (:use #:cl #:lui #:lui.protocols #:lui.backend))
+(load "tests/gl-support.lisp")
 (in-package #:%lui.tests.gl)
 
 #+sbcl
@@ -170,15 +169,6 @@
       (assert (> (third (pixel-color 585 385)) 180))
       (assert (< (first (pixel-color 585 385)) 40))))
   (format t "Translated cell geometry stays cached across 600 positions.~%"))
-
-(defun frame-pixels ()
-  (let* ((count (* 720 520 4))
-         (pixels (make-array count :element-type '(unsigned-byte 8))))
-    (cffi:with-pointer-to-vector-data (data pixels)
-      (cffi:foreign-funcall "glReadPixels"
-                            :int 0 :int 0 :int 720 :int 520
-                            :uint #x1908 :uint #x1401 :pointer data :void))
-    pixels))
 
 (defun test-surface-cache (gl-gpu renderer)
   ;; Compare the direct surface path with the original polygon fallback.
