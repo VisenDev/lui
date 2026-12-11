@@ -131,7 +131,7 @@ For &REST, TYPE describes the collected list, not each supplied argument."
     options)
 
   (fn (enum-symbol symbol) ((name symbol) (package package))
-    "Resolve an enum name, rejecting symbols inherited or imported from elsewhere."
+    "Use NAME's spelling in PACKAGE, rejecting inherited or imported target symbols."
     (let ((symbol (intern (symbol-name name) package)))
       (unless (eq (symbol-package symbol) package) (enum-failure name))
       symbol))
@@ -161,14 +161,17 @@ For &REST, TYPE describes the collected list, not each supplied argument."
 Use (:MEMBERS NAME ... (NAME \"Documentation\")) with at least one member.
 Optional (:DOCUMENTATION TEXT) documents the type; (:MEMBER-DOCUMENTATION
 FORMAT-STRING) formats default member documentation with the symbol name.
-Without :PACKAGE, names belong to the current package and exports are unchanged.
+Type and member symbols are name designators: only SYMBOL-NAME is used, not
+their original package or value. Without :PACKAGE, names are resolved in the
+current package and exports are unchanged. Inherited or imported target symbols
+are rejected; explicitly shadow those names first if local identities are wanted.
 (:PACKAGE NAME DEFPACKAGE-OPTION ...) owns a package, shadows the enum names,
 and exports the type and members in addition to explicitly requested exports.
 Use uninterned names (e.g. #:T) when an enum name conflicts with Common Lisp.
 Place package-owning declarations at top level in 01-package.lisp, before
 IN-PACKAGE or qualified references to the new symbols. Identical reloads keep
 symbol identities; removed members require a fresh image to remove old exports.
-Invalid declarations or foreign-owned local names signal CONFIGURATION-ERROR."
+Invalid declarations or inherited/imported target collisions signal CONFIGURATION-ERROR."
   (enum-options name options)
   (let ((package (assoc :package options)))
     (if package

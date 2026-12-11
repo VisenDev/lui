@@ -31,14 +31,46 @@
   (assert (handler-case (progn (macroexpand-1 form) nil)
             (lui.protocols:configuration-error () t))))
 
+;; Foreign-qualified type/member symbols designate local names, not foreign values.
+(let* ((package (make-package "%LUI.TESTS.ENUM.NAMES" :use nil))
+       (*package* package)
+       (existing (intern "A" package)))
+  (unwind-protect
+       (progn
+         (eval '(lui.protocols:defenum lui.key:key
+                  (:members lui.key:a (lui.key:b "Locally named B."))))
+         (let ((type (find-symbol "KEY" package))
+               (a (find-symbol "A" package))
+               (b (find-symbol "B" package)))
+           (assert (eq a existing))
+           (assert (eq :internal (nth-value 1 (find-symbol "A" package))))
+           (assert (eq :internal (nth-value 1 (find-symbol "KEY" package))))
+           (dolist (symbol (list type a b))
+             (assert (eq package (symbol-package symbol))))
+           (dolist (value (list a b))
+             (assert (eq value (symbol-value value)))
+             (assert (typep value type)))
+           (assert (not (typep lui.key:a type)))
+           (assert (string= "Locally named B." (documentation b 'variable)))
+           (assert (typep lui.key:a 'lui.key:key))
+           (assert (eq lui.key:a (symbol-value 'lui.key:a))))
+         ;; Input spelling is independent of ownership; target collisions are not.
+         (import 'lui.key:c package)
+         (assert (handler-case
+                     (progn (macroexpand-1 '(lui.protocols:defenum #:collision (:members #:c))) nil)
+                   (lui.protocols:configuration-error () t)))
+         (assert (eq lui.key:c (find-symbol "C" package))))
+    (delete-package package)))
+
 ;; Compile a fresh package and use its exports in later forms of the same file.
 (let* ((source #p"build/enum-fixture.lisp")
        (binary nil)
-       (declaration '(lui.protocols:defenum #:state
+       ;; With :PACKAGE, both interned and uninterned names designate target symbols.
+       (declaration '(lui.protocols:defenum state
                        (:package #:%lui.tests.enum.generated
                          (:use #:cl) (:export #:answer))
                        (:documentation "Generated state.")
-                       (:members #:quote #:equal #:t #:space #:delete)))
+                       (:members #:quote #:equal #:t space #:delete)))
        (cl-values (mapcar #'symbol-value '(cl:t))))
   (assert (null (find-package :%lui.tests.enum.generated)))
   (macroexpand-1 declaration)

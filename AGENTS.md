@@ -805,8 +805,12 @@ without JavaScript generation or Lisp text parsing. Set
 `lui.protocols:defenum`, defined alongside FN in `02-fn.lisp`, accepts one
 `:members` clause, optional type `:documentation`, and a default
 `:member-documentation` FORMAT string. Members are symbols or `(name docstring)`
-pairs. Without `:package`, names must belong to the current package and exports
-are unchanged. With `:package`, use uninterned names such as `#:t`; the generated
+pairs. Type and member symbols are name designators: their SYMBOL-NAME determines
+the target symbol, regardless of their original package or value. Without
+`:package`, the target is the current package and exports are unchanged.
+Inherited or imported target symbols are rejected; explicitly shadow those
+names first when local identities are intended. With `:package`, uninterned
+names such as `#:t` are convenient; the generated
 package shadows enum names before constants and the type are compiled. Keep the
 declaration at top level, before qualified references. Identical reloads preserve
 identities; use a fresh image after removing members to discard stale exports.
