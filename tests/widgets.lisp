@@ -7,50 +7,36 @@
 (defun test-password ()
   (let ((context (make-test-context)) (value "a界b"))
     (with-frame (context 30 5)
-      (%lui.tests.support::draw-text-field (list :id :password :value value
-                                            :password-p t)))
-    (with-frame (context 30 5 :events
-                         (list (lui.protocols:event-make :kind :text :id :password
-                                           :value "!")))
+      (%lui.tests.support::draw-text-field (list :id :password :value value :password-p t)))
+    (with-frame (context 30 5 :events (list (lui.protocols:event-make :kind :text :id :password :value "!")))
       (multiple-value-bind (updated changed)
-        (%lui.tests.support::draw-text-field (list :id :password :value
-                                              value :password-p t))
+        (%lui.tests.support::draw-text-field (list :id :password :value value :password-p t))
         (assert changed)
         (setf value updated)))
     (assert (string= value "a界b!"))
-    (let ((widget (element-content
-                    (gethash (widget-id :password context)
-                      (context-ids context)))))
+    (let ((widget (element-content (gethash (widget-id :password context) (context-ids context)))))
       (assert (widget-password-p widget))
       (assert (string= "****" (widget-display-value widget)))
-      (assert (string= "[****]"
-                       (widget-terminal-text widget))))))
+      (assert (string= "[****]" (widget-terminal-text widget))))))
 
 (defun test-readline ()
   (let ((context (make-test-context))
         (text "alpha beta gamma"))
     (labels ((draw () (setf text (with-toolkit (lui.toolkit:glass)
-                                   (%lui.tests.support::draw-text-field
-                                     (list :id :edit :value text)))))
+                                   (%lui.tests.support::draw-text-field (list :id :edit :value text)))))
              (key (&rest keys)
                (with-frame
                    (context 60 5 :events
-                            (mapcar (lambda (key)
-                                      (lui.protocols:event-make :kind :key :id :edit
-                                                  :key key))
-                                    keys))
+                            (mapcar (lambda (key) (lui.protocols:event-make :kind :key :id :edit :key key)) keys))
                  (draw)))
              (insert (value)
                (with-frame
-                   (context 60 5 :events
-                            (list (lui.protocols:event-make :kind :text :id :edit
-                                              :value value)))
+                   (context 60 5 :events (list (lui.protocols:event-make :kind :text :id :edit :value value)))
                  (draw))))
       (with-frame (context 60 5) (draw))
       (setf (context-focus context) (widget-id :edit context))
       (assert (text-field-focused-p context))
-      (key lui.key:home lui.key:right lui.key:delete lui.key:end lui.key:left
-           lui.key:backspace)
+      (key lui.key:home lui.key:right lui.key:delete lui.key:end lui.key:left lui.key:backspace)
       (assert (string= text "apha beta gama"))
       (key lui.key:home lui.key:kill-end lui.key:yank)
       (assert (string= text "apha beta gama"))
@@ -58,23 +44,20 @@
       (assert (string= text "apha "))
       (key lui.key:yank)
       (assert (string= text "apha beta gama"))
-      (key lui.key:home lui.key:word-right lui.key:word-right
-           lui.key:kill-start)
+      (key lui.key:home lui.key:word-right lui.key:word-right lui.key:kill-start)
       (assert (string= text " gama"))
       (key lui.key:yank lui.key:end lui.key:transpose)
       (assert (string= text "apha beta gaam"))
       (key lui.key:home lui.key:kill-word-forward)
       (assert (string= text " beta gaam"))
-      (key lui.key:yank lui.key:home lui.key:word-right
-           lui.key:shift-word-right)
+      (key lui.key:yank lui.key:home lui.key:word-right lui.key:shift-word-right)
       (insert "|")
       (assert (string= text "apha| gaam"))
       (key lui.key:select-all)
       (insert (format nil "one~%two three"))
       (key lui.key:home lui.key:kill-end)
       (assert (string= text (format nil "one~%")))
-      (key lui.key:yank lui.key:up lui.key:home lui.key:kill-end
-           lui.key:kill-end)
+      (key lui.key:yank lui.key:up lui.key:home lui.key:kill-end lui.key:kill-end)
       (assert (string= text "two three"))
       (key lui.key:yank)
       (assert (string= text (format nil "one~%two three")))
@@ -83,20 +66,15 @@
       (key lui.key:kill-word)
       (assert (string= text "Raven "))))
   (assert (eq lui.key:home (lui.protocols:readline-key "a" :control t)))
-  (assert (eq lui.key:select-all
-              (lui.protocols:readline-key "A" :control t :shift t)))
-  (assert (eq lui.key:word-left
-              (lui.protocols:readline-key "ArrowLeft" :control t)))
+  (assert (eq lui.key:select-all (lui.protocols:readline-key "A" :control t :shift t)))
+  (assert (eq lui.key:word-left (lui.protocols:readline-key "ArrowLeft" :control t)))
   (assert (eq lui.key:word-right (lui.protocols:readline-key "f" :alt t)))
   ;; Selection replacement, empty-input boundaries, and shrink clamping.
   (let ((state (make-edit-state :cursor 50 :anchor 50)))
     (assert (string= "" (edit-text
                          "" state
-                         (mapcar (lambda (key)
-                                   (lui.protocols:event-make :kind :key :key key))
-                                 '(lui.key:left lui.key:backspace
-                                   lui.key:delete
-                                   lui.key:transpose lui.key:yank)))))
+                         (mapcar (lambda (key) (lui.protocols:event-make :kind :key :key key))
+                                 '(lui.key:left lui.key:backspace lui.key:delete lui.key:transpose lui.key:yank)))))
     (assert (zerop (edit-state-cursor state)))))
 
 (defun test-searchable-combobox ()
@@ -105,50 +83,41 @@
                (with-frame (context 40 12 :events events)
                  (column (:height (fixed top)))
                  ;; The suggestions must escape the clipped, one-line container.
-                 (column (:width (fixed 24) :height (fixed 1) :clip-p
-                   t)
+                 (column (:width (fixed 24) :height (fixed 1) :clip-p t)
                    (multiple-value-bind (new-value changed-p)
                      (%lui.tests.support::draw-searchable-combobox
                       #("Alpha" "Beta" "Gamma" "Gamma")
-                      (list :id :combo :value value :width (grow)
-                               :max-results 3 :disabled-p disabled))
+                      (list :id :combo :value value :width (grow) :max-results 3 :disabled-p disabled))
                      (setf value new-value
                            changed changed-p)))
                  (%lui.tests.support::draw-button "Next" (list :id :next))))
-             (node (id) (gethash (widget-id id context)
-                          (context-ids context)))
+             (node (id) (gethash (widget-id id context) (context-ids context)))
              (bounds (id) (element-box (node id)))
              (key (key) (lui.protocols:event-make :kind :key :key key)))
       (frame)
-      (assert (eq :text-field (widget-kind (element-content (node
-                  :combo)))))
+      (assert (eq :text-field (widget-kind (element-content (node :combo)))))
       (let ((next-y (lui.protocols:box-y (bounds :next))))
         (frame (lui.protocols:event-make :kind :tab))
         (assert (equal (widget-key (context-focus context)) :combo))
-        (assert (= next-y (lui.protocols:box-y (bounds :next)) (lui.protocols:box-y (bounds '(:combo
-                    :popup)))))
+        (assert (= next-y (lui.protocols:box-y (bounds :next)) (lui.protocols:box-y (bounds '(:combo :popup)))))
         (frame (lui.protocols:event-make :kind :text :value "gAM"))
         (assert (and changed (equal value "gAM")))
-        (assert (and (node '(:combo :choice 3)) (null (node '(:combo :choice
-                    0)))))
+        (assert (and (node '(:combo :choice 3)) (null (node '(:combo :choice 0)))))
         ;; Enter with no explicit highlight preserves the custom spelling.
         (frame (lui.protocols:event-make :kind :activate))
         (assert (and (equal value "gAM") (null (node '(:combo :popup)))))
         (frame (key lui.key:down) (lui.protocols:event-make :kind :activate))
         (assert (and changed (equal value "Gamma")))
         (frame (key lui.key:select-all) (lui.protocols:event-make :kind :text :value "Unlisted"))
-        (assert (and changed (equal value "Unlisted") (null (node '(:combo
-                    :popup)))))
+        (assert (and changed (equal value "Unlisted") (null (node '(:combo :popup)))))
         (frame (key lui.key:escape))
         (assert (equal value "Unlisted"))
         (frame (key lui.key:select-all) (key lui.key:backspace))
         (assert (and changed (equal value "")))
         (let* ((lui.protocols:box (bounds '(:combo :choice 1)))
                (x (+ (lui.protocols:box-x lui.protocols:box) 0.5)) (y (+ (lui.protocols:box-y lui.protocols:box) 0.5)))
-          (frame (lui.protocols:event-make :kind :press :x x :y y)
-                 (lui.protocols:event-make :kind :release :x x :y y)))
-        (assert (and changed (equal value "Beta") (null (node '(:combo
-                    :popup)))))
+          (frame (lui.protocols:event-make :kind :press :x x :y y) (lui.protocols:event-make :kind :release :x x :y y)))
+        (assert (and changed (equal value "Beta") (null (node '(:combo :popup)))))
         (assert (= next-y (lui.protocols:box-y (bounds :next)))))
       (setf top 10)
       (frame (key lui.key:down))
@@ -159,8 +128,7 @@
       (assert (null (node '(:combo :popup))))
       (frame (key lui.key:down))
       (frame (lui.protocols:event-make :kind :tab))
-      (assert (and (eq :next (widget-key (context-focus context))) (null
-              (node '(:combo :popup)))))
+      (assert (and (eq :next (widget-key (context-focus context))) (null (node '(:combo :popup)))))
       (setf disabled t)
       (frame (lui.protocols:event-make :kind :text :id :combo :value "ignored"))
       (assert (and (not changed) (equal value "Beta"))))))
@@ -171,22 +139,17 @@
     (labels ((draw ()
                (row ()
                  (when (with-toolkit (lui.toolkit:glass)
-                         (%lui.tests.support::draw-tab "One" (list :id :one
-                    :selected-p (eq selected :one))))
+                         (%lui.tests.support::draw-tab "One" (list :id :one :selected-p (eq selected :one))))
                    (setf selected :one))
                  (with-toolkit (lui.toolkit:glass)
-                   (%lui.tests.support::draw-tab
-                    "Disabled" (list :id :disabled :disabled-p t)))
+                   (%lui.tests.support::draw-tab "Disabled" (list :id :disabled :disabled-p t)))
                  (when (with-toolkit (lui.toolkit:glass)
-                         (%lui.tests.support::draw-tab "Two" (list :id :two
-                    :selected-p (eq selected :two))))
+                         (%lui.tests.support::draw-tab "Two" (list :id :two :selected-p (eq selected :two))))
                    (setf selected :two))))
              (key (id &rest keys)
                (with-frame
                    (context 40 4 :events
-                            (mapcar (lambda (key)
-                                      (lui.protocols:event-make :kind :key :id id :key key))
-                                    keys))
+                            (mapcar (lambda (key) (lui.protocols:event-make :kind :key :id id :key key)) keys))
                  (draw))))
       (with-frame (context 40 4) (draw))
       (setf (context-focus context) (widget-id :one context))
@@ -226,21 +189,16 @@
         (buttons 0) (tabs 0) (checked nil) (text "x"))
     (labels ((draw ()
                (when (with-toolkit (lui.toolkit:glass)
-                       (%lui.tests.support::draw-button "Button" (list :id
-                  :button))) (incf buttons))
+                       (%lui.tests.support::draw-button "Button" (list :id :button))) (incf buttons))
                (setf checked (with-toolkit (lui.toolkit:glass)
-                               (%lui.tests.support::draw-checkbox "Check"
-                                 (list :id :check :value checked))))
+                               (%lui.tests.support::draw-checkbox "Check" (list :id :check :value checked))))
                (when (with-toolkit (lui.toolkit:glass)
-                       (%lui.tests.support::draw-tab
-                        "Tab" (list :id :tab :selected-p t)))
+                       (%lui.tests.support::draw-tab "Tab" (list :id :tab :selected-p t)))
                  (incf tabs))
                (setf text (with-toolkit (lui.toolkit:glass)
-                            (%lui.tests.support::draw-text-field (list :id
-                  :text :value text))))
+                            (%lui.tests.support::draw-text-field (list :id :text :value text))))
                (with-toolkit (lui.toolkit:glass)
-                 (%lui.tests.support::draw-button
-                  "Disabled" (list :id :disabled :disabled-p t))))
+                 (%lui.tests.support::draw-button "Disabled" (list :id :disabled :disabled-p t))))
              (frame (&rest events)
                (with-frame (context 40 10 :events events) (draw))))
       (frame)
@@ -271,38 +229,28 @@
 (defun test-radio-group ()
   (let ((context (make-test-context)) (value :first))
     (labels ((draw ()
-               (setf value (%lui.tests.support::draw-radio :first "First"
-                             (list :id :first-radio :value value))
-                 value (%lui.tests.support::draw-radio :second "Second"
-                         (list :id :second-radio :value value)))))
+               (setf value (%lui.tests.support::draw-radio :first "First" (list :id :first-radio :value value))
+                 value (%lui.tests.support::draw-radio :second "Second" (list :id :second-radio :value value)))))
       (with-frame (context 40 4) (draw))
       (assert (eq :first value))
-      (setf (context-focus context) (widget-id :first-radio
-                                                context))
+      (setf (context-focus context) (widget-id :first-radio context))
       (assert (activation-focused-p context))
-      (with-frame (context 40 4 :events
-                           (list (lui.protocols:event-make :kind :activate
-                                             :id :second-radio)))
+      (with-frame (context 40 4 :events (list (lui.protocols:event-make :kind :activate :id :second-radio)))
         (draw))
       (assert (eq :second value))
-      (with-frame (context 40 4 :events
-                           (list (lui.protocols:event-make :kind :activate
-                                             :id :first-radio)))
+      (with-frame (context 40 4 :events (list (lui.protocols:event-make :kind :activate :id :first-radio)))
         (draw))
       (assert (eq :first value)))))
 
 (defun test-nested-scroll ()
   (let ((context (make-test-context)))
     (labels ((draw (bounded)
-               (column (:id :outer :width (fixed 12) :height (fixed 3)
-                            :scroll-p t)
-                 (column (:id :inner :width (grow) :scroll-p t
-                              :height (if bounded (fixed 2) (fit)))
+               (column (:id :outer :width (fixed 12) :height (fixed 3) :scroll-p t)
+                 (column (:id :inner :width (grow) :scroll-p t :height (if bounded (fixed 2) (fit)))
                    (dotimes (i 5)
                      (with-toolkit (lui.toolkit:glass)
                        (%lui.tests.support::draw-button (format nil "Row ~D" i)
-                         (list :id (list :row i) :width (grow) :height
-                           (fixed 1))))))
+                         (list :id (list :row i) :width (grow) :height (fixed 1))))))
                  (glass-label "after" :height (fixed 4))))
              (frame (bounded &rest events)
                (with-frame (context 12 8 :events events) (draw bounded)))
@@ -310,9 +258,7 @@
                (let ((offset nil))
                  (walk-elements
                   (context-root context)
-                  (lambda (node)
-                     (when (eq id (widget-key (element-id node)))
-                      (setf offset (element-scroll-y node)))))
+                  (lambda (node) (when (eq id (widget-key (element-id node))) (setf offset (element-scroll-y node)))))
                  offset)))
       (frame nil)
       (frame nil (lui.protocols:event-make :kind :move :x 1 :y 0)
@@ -342,12 +288,8 @@
                                         :height (fixed 3))))))
              (frame (&rest events)
                (with-frame (context 30 15 :events events) (draw)))
-             (bar ()
-               (gethash (list :lui.scrollbar (widget-id :viewport context))
-                        (context-ids context)))
-             (row ()
-               (gethash (widget-id '(:row 0) context)
-                 (context-ids context))))
+             (bar () (gethash (list :lui.scrollbar (widget-id :viewport context)) (context-ids context)))
+             (row () (gethash (widget-id '(:row 0) context) (context-ids context))))
       (frame)
       (let* ((node (bar)) (track (element-box node))
              (thumb (scrollbar-thumb node)))
@@ -361,8 +303,7 @@
         (let ((*context* context))
           (assert (= 28 (nth-value 1 (scroll-position :viewport))))))
       (frame (lui.protocols:event-make :kind :key
-                         :id (list :lui.scrollbar
-                                   (widget-id :viewport context))
+                         :id (list :lui.scrollbar (widget-id :viewport context))
                          :key lui.key:home))
       (let ((*context* context))
         (assert (zerop (nth-value 1 (scroll-position :viewport))))
@@ -370,8 +311,7 @@
       (frame)
       (let ((*context* context))
         (assert (= 7 (nth-value 1 (scroll-position :viewport)))))
-      (frame (lui.protocols:event-make :kind :press :x 18 :y 8)
-             (lui.protocols:event-make :kind :release :x 18 :y 8))
+      (frame (lui.protocols:event-make :kind :press :x 18 :y 8) (lui.protocols:event-make :kind :release :x 18 :y 8))
       (let ((*context* context))
         (assert (= 15 (nth-value 1 (scroll-position :viewport)))))
       (setf visible nil)
@@ -383,8 +323,7 @@
       (let ((*context* context)) (scroll-to :viewport 5 7))
       (frame)
       (frame (lui.protocols:event-make :kind :key
-                         :id (list :lui.scrollbar
-                                   (widget-id :viewport context))
+                         :id (list :lui.scrollbar (widget-id :viewport context))
                          :key lui.key:home))
       (let ((*context* context))
         (assert (= 5 (scroll-position :viewport)))
@@ -394,22 +333,16 @@
   (let ((context (make-test-context)))
     (flet ((draw (step)
              (loop :for i :from 0 :below 32 :by step
-                   :do (%lui.tests.support::draw-text-field (list :id (list
-                    :edit i) :value "Text")))))
+                   :do (%lui.tests.support::draw-text-field (list :id (list :edit i) :value "Text")))))
       (with-frame (context 80 40) (draw 1))
-      (let ((retained (gethash (widget-id (list :edit 4) context)
-                        (context-state context))))
+      (let ((retained (gethash (widget-id (list :edit 4) context) (context-state context))))
         (setf (context-focus context) (widget-id (list :edit 4) context))
         (assert (text-field-focused-p context))
         (with-frame (context 80 40) (draw 2))
         (assert (= 16 (hash-table-count (context-state context))))
         (dotimes (i 32)
-          (assert (eql (evenp i)
-                       (nth-value 1
-                      (gethash (widget-id (list :edit i)
-                                 context) (context-state context))))))
-        (assert (eq retained (gethash (widget-id (list :edit 4) context)
-                                     (context-state context))))
+          (assert (eql (evenp i) (nth-value 1 (gethash (widget-id (list :edit i) context) (context-state context))))))
+        (assert (eq retained (gethash (widget-id (list :edit 4) context) (context-state context))))
         (assert (text-field-focused-p context))
         (with-frame (context 80 40) (label "No editor"))
         (assert (zerop (hash-table-count (context-state context))))
@@ -426,8 +359,7 @@
         (column (:options options))))
     (assert (= calls 1))
     (let* ((row (gethash (widget-id :row context) (context-ids context)))
-           (column (gethash (widget-id :column context)
-                            (context-ids context))))
+           (column (gethash (widget-id :column context) (context-ids context))))
       (assert (eq :row (element-direction row)))
       (assert (eq :column (element-direction column)))
       (assert (= 2 (element-gap row)))
@@ -449,13 +381,9 @@
     (with-frame (context 30 10)
       (hr :id :horizontal)
       (setf space (spacer :height (grow)))
-      (row (:width (grow) :height (fixed 3))
-        (vr :id :vertical)
-        (setf right (spacer :padding 1))))
-    (let ((horizontal (gethash (widget-id :horizontal context)
-                               (context-ids context)))
-          (vertical (gethash (widget-id :vertical context)
-                             (context-ids context))))
+      (row (:width (grow) :height (fixed 3)) (vr :id :vertical) (setf right (spacer :padding 1))))
+    (let ((horizontal (gethash (widget-id :horizontal context) (context-ids context)))
+          (vertical (gethash (widget-id :vertical context) (context-ids context))))
       (assert (= 30 (lui.protocols:box-width (element-box horizontal))))
       (assert (= 1 (lui.protocols:box-height (element-box horizontal))))
       (assert (= 1 (lui.protocols:box-width (element-box vertical))))
@@ -472,9 +400,7 @@
     (flet ((draw (visible disabled)
              (with-frame (context 20 10)
                (setf sample (frame-time))
-               (when visible
-                 (spinner :id :loading
-                   :disabled-p disabled)))))
+               (when visible (spinner :id :loading :disabled-p disabled)))))
       (draw t nil)
       (let* ((id (widget-id :loading context))
              (node (gethash (widget-id id context) (context-ids context)))
@@ -505,8 +431,7 @@
                  (remember :file
                    (nth-value 2
                      (menu "File" (:open-on-hover-p nil)
-                       (remember :first
-                         (nth-value 2 (menu-item "First")))
+                       (remember :first (nth-value 2 (menu-item "First")))
                        (menu-item "Disabled" :disabled-p t)
                        (remember :sub
                          (nth-value 2
@@ -517,10 +442,7 @@
                                (remember :action id)
                                (when activated (incf actions)))
                              (menu-item "After action")))))))
-                 (remember :edit
-                   (nth-value 2
-                     (menu "Edit" (:disabled-p disabled)
-                       (menu-item "Copy")))))
+                 (remember :edit (nth-value 2 (menu "Edit" (:disabled-p disabled) (menu-item "Copy")))))
                (remember :after (nth-value 2 (button "After"))))
              (frame (&rest events)
                (with-frame (context 60 20 :events events) (draw)))
@@ -529,16 +451,12 @@
       (frame)
       (assert (= 0 (depth)))
       ;; Flush triggers must not obscure part of a panel bevel behind the bar.
-      (assert (null (element-content
-                     (gethash (widget-id :test-menu-bar context)
-                              (context-ids context)))))
+      (assert (null (element-content (gethash (widget-id :test-menu-bar context) (context-ids context)))))
 
       ;; Motif uses a panel with an inset that protects its bevel.
       (with-toolkit (lui.toolkit:motif) (frame))
-      (let ((bar (gethash (widget-id :test-menu-bar context)
-                          (context-ids context))))
-        (assert (eq :panel (widget-kind
-                            (element-content bar))))
+      (let ((bar (gethash (widget-id :test-menu-bar context) (context-ids context))))
+        (assert (eq :panel (widget-kind (element-content bar))))
         (assert (= 2 (element-padding bar))))
       (frame)
 
@@ -580,9 +498,7 @@
       ;; Remaining body forms must not leave identities for detached children.
       (let ((visible-ids (make-hash-table :test 'equal)))
         (walk-elements (context-root context)
-          (lambda (node)
-            (when (element-id node)
-              (setf (gethash (element-id node) visible-ids) t))))
+          (lambda (node) (when (element-id node) (setf (gethash (element-id node) visible-ids) t))))
         (maphash (lambda (id node)
                    (declare (ignore node))
                    (assert (gethash id visible-ids)))
@@ -605,8 +521,7 @@
         (frame (lui.protocols:event-make :kind :move :x (+ (lui.protocols:box-x lui.protocols:box) 1)
                            :y (+ (lui.protocols:box-y lui.protocols:box) 0.5))))
       (assert (= 1 (depth)))
-      (let* ((pane (gethash (list (gethash :edit ids) :floating-popup)
-                            (context-ids context)))
+      (let* ((pane (gethash (list (gethash :edit ids) :floating-popup) (context-ids context)))
              (lui.protocols:box (element-box pane)))
         (frame (lui.protocols:event-make :kind :move :x (+ (lui.protocols:box-x lui.protocols:box) 1)
                            :y (+ (lui.protocols:box-y lui.protocols:box) 1))))
@@ -627,11 +542,9 @@
       (setf (context-focus context) (gethash :file ids))
       (key lui.key:down)
       (key lui.key:right)
-      (assert (equal (aref (context-floating-path context) 0)
-                     (gethash :edit ids)))
+      (assert (equal (aref (context-floating-path context) 0) (gethash :edit ids)))
       (key lui.key:left)
-      (assert (equal (aref (context-floating-path context) 0)
-                     (gethash :file ids))))))
+      (assert (equal (aref (context-floating-path context) 0) (gethash :file ids))))))
 
 (defun test-menu-bar-actions ()
   (let ((context (make-test-context))
@@ -642,15 +555,13 @@
                (with-frame (context 60 20 :events events)
                  (menu-bar ()
                    (multiple-value-bind (activated changed id)
-                       (menu-item "Customers"
-                         :disabled-p disabled)
+                       (menu-item "Customers" :disabled-p disabled)
                      (declare (ignore changed))
                      (setf action id)
                      (when activated (incf count))))))
              (node () (gethash action (context-ids context))))
       (frame)
-      (assert (eq :list-item (widget-kind
-                              (element-content (node)))))
+      (assert (eq :list-item (widget-kind (element-content (node)))))
       (assert (< (lui.protocols:box-width (element-box (node))) 30))
       (let* ((lui.protocols:box (element-box (node)))
              (x (+ (lui.protocols:box-x lui.protocols:box) 0.5))
@@ -682,21 +593,15 @@
                (setf root
                      (nth-value 2
                        (menu "Root"
-                           (:position :absolute :offset-x 38
-                            :width (fixed 10)
-                            :popup-width (fixed 20))
+                           (:position :absolute :offset-x 38 :width (fixed 10) :popup-width (fixed 20))
                          (setf child
                                (nth-value 2
                                  (menu "Child"
                                      (:popup-width (fixed 20))
-                                   (setf item
-                                         (nth-value 2
-                                           (menu-item "Action"))))))))))
+                                   (setf item (nth-value 2 (menu-item "Action"))))))))))
              (frame (&rest events)
                (with-frame (context 60 12 :events events) (draw)))
-             (lui.protocols:box (id)
-               (element-box
-                (gethash (widget-id id context) (context-ids context)))))
+             (lui.protocols:box (id) (element-box (gethash (widget-id id context) (context-ids context)))))
       (frame)
       (frame (lui.protocols:event-make :kind :activate :id root))
       (frame (lui.protocols:event-make :kind :activate :id child))
@@ -718,17 +623,14 @@
     (walk-elements (context-root context)
       (lambda (node)
         (let ((widget (element-content node)))
-          (when (and (widget-p widget)
-                     (eq (widget-kind widget) :button)
-                     (string= (widget-text widget) text))
+          (when (and (widget-p widget) (eq (widget-kind widget) :button) (string= (widget-text widget) text))
             (setf id (element-id node))))))
     id))
 
 (defun test-dialog-overflow ()
   "Keep dialog actions visible while long messages scroll independently."
   (let ((context (make-test-context))
-        (text (format nil "~{~A~%~}"
-                      (make-list 30 :initial-element "Error details"))))
+        (text (format nil "~{~A~%~}" (make-list 30 :initial-element "Error details"))))
     (labels ((frame (&rest events)
                (with-frame (context 40 10 :events events)
                  (confirm text)))
@@ -745,20 +647,16 @@
       (check-actions)
       (frame (lui.protocols:event-make :kind :tab))
       (check-actions)
-      (assert (equal (context-focus context)
-                     (dialog-action-id context "OK")))
+      (assert (equal (context-focus context) (dialog-action-id context "OK")))
       (let ((scroller nil))
-        (walk-elements (context-modal context)
-          (lambda (node)
-            (when (element-scroll-p node) (setf scroller node))))
+        (walk-elements (context-modal context) (lambda (node) (when (element-scroll-p node) (setf scroller node))))
         (assert (plusp (element-scroll-limit-y scroller)))
         (let ((id (element-id scroller))
               (lui.protocols:box (element-box scroller)))
           (frame (lui.protocols:event-make :kind :scroll :value 5
                             :x (+ (lui.protocols:box-x lui.protocols:box) 1)
                             :y (+ (lui.protocols:box-y lui.protocols:box) 1)))
-          (assert (plusp (element-scroll-y
-                          (gethash (widget-id id context) (context-ids context)))))))
+          (assert (plusp (element-scroll-y (gethash (widget-id id context) (context-ids context)))))))
       (check-actions))))
 
 (defun test-dialogs ()
@@ -768,11 +666,9 @@
         (answer nil)
         (background-count 0))
     (labels ((draw ()
-               (when (button "Behind" :id :behind)
-                 (incf background-count))
+               (when (button "Behind" :id :behind) (incf background-count))
                (when show
-                 (setf answer (confirm "Delete this order?"
-                                :title "Delete" :confirm-label "Delete"))
+                 (setf answer (confirm "Delete this order?" :title "Delete" :confirm-label "Delete"))
                  (when answer (setf show nil))))
              (frame (&rest events)
                (with-frame (context 80 24 :events events) (draw))))
@@ -782,8 +678,7 @@
       (frame)
       (assert (null answer))
       (assert (visible-text-p context "Delete this order?"))
-      (assert (equal (context-focus context)
-                     (dialog-action-id context "Cancel")))
+      (assert (equal (context-focus context) (dialog-action-id context "Cancel")))
       ;; Programmatic background activation and outside clicks are blocked.
       (frame (lui.protocols:event-make :kind :activate :id :behind)
              (lui.protocols:event-make :kind :press :x 0 :y 0)
@@ -791,11 +686,9 @@
       (assert (zerop background-count))
       (assert (null answer))
       (frame (lui.protocols:event-make :kind :tab))
-      (assert (equal (context-focus context)
-                     (dialog-action-id context "Delete")))
+      (assert (equal (context-focus context) (dialog-action-id context "Delete")))
       (frame (lui.protocols:event-make :kind :tab))
-      (assert (equal (context-focus context)
-                     (dialog-action-id context "Cancel")))
+      (assert (equal (context-focus context) (dialog-action-id context "Cancel")))
       (frame (lui.protocols:event-make :kind :key :key lui.key:escape))
       (assert (eq answer :cancel))
       (assert (not (has-text-p context "Delete this order?")))
@@ -827,13 +720,11 @@
     (with-frame (context 40 12))
     (assert (visible-text-p context "First error"))
     (with-frame (context 40 12 :events
-                         (list (lui.protocols:event-make :kind :activate
-                                 :id (dialog-action-id context "OK")))))
+                         (list (lui.protocols:event-make :kind :activate :id (dialog-action-id context "OK")))))
     (assert (not (has-text-p context "First error")))
     (with-frame (context 40 12))
     (assert (visible-text-p context "Second error"))
-    (with-frame (context 40 12 :events
-                         (list (lui.protocols:event-make :kind :key :key lui.key:escape))))
+    (with-frame (context 40 12 :events (list (lui.protocols:event-make :kind :key :key lui.key:escape))))
     (with-frame (context 40 12))
     (assert (null (context-messages context)))
     (assert (null (context-modal context))))
@@ -850,8 +741,7 @@
         (draw))
       (assert (visible-text-p context "Proceed?"))
       (assert (not (has-text-p context "Waiting error")))
-      (with-frame (context 80 24 :events
-                           (list (lui.protocols:event-make :kind :key :key lui.key:escape)))
+      (with-frame (context 80 24 :events (list (lui.protocols:event-make :kind :key :key lui.key:escape)))
         (draw))
       (assert (eq answer :cancel))
       (assert (= 1 (length (context-messages context))))
@@ -880,13 +770,11 @@
         (disabled nil)
         (message "First")
         (actions 0))
-    (labels ((menu ()
-               (when (menu-item message :id :context-action) (incf actions)))
+    (labels ((menu () (when (menu-item message :id :context-action) (incf actions)))
              (frame (&rest events)
                (with-frame (context 100 60 :events events)
                  (when show
-                   (panel (:id :menu-owner :width 40 :height 15
-                                :context-menu #'menu :disabled-p disabled)
+                   (panel (:id :menu-owner :width 40 :height 15 :context-menu #'menu :disabled-p disabled)
                      (label "Target" :id :menu-target
                                 :context-menu (case mode
                                                 (:custom #'menu)
@@ -894,9 +782,7 @@
                                                 (otherwise :default)))))
                  (when modal (confirm "Modal boundary"))))
              (open-menu ()
-               (let ((lui.protocols:box (element-box
-                           (gethash (widget-id :menu-target context)
-                                    (context-ids context)))))
+               (let ((lui.protocols:box (element-box (gethash (widget-id :menu-target context) (context-ids context)))))
                  (frame (lui.protocols:event-make :kind :press :button :secondary
                                     :x (+ (lui.protocols:box-x lui.protocols:box) 1) :y (+ (lui.protocols:box-y lui.protocols:box) 0.5)))))
              (close-menu () (frame (lui.protocols:event-make :kind :key :key lui.key:escape))))
@@ -954,8 +840,7 @@
       (assert (context-popup-draw context))
       (close-menu)
       ;; Resizing invalidates pointer geometry for that input batch.
-      (with-frame (context 120 60 :events
-                           (list (lui.protocols:event-make :kind :press :button :secondary :x 1 :y 1)))
+      (with-frame (context 120 60 :events (list (lui.protocols:event-make :kind :press :button :secondary :x 1 :y 1)))
         (label "Resized" :context-menu #'menu))
       (assert (null (context-popup-draw context))))))
 
@@ -969,12 +854,9 @@
                  (panel (:id :parent-menu :width 30 :height 10
                               :clip-p clip :clickable-p t
                               :context-menu (lambda () (menu-item "Parent action")))
-                   (label "Inside" :width (grow) :height (grow)
-                              :context-menu #'child-menu)
-                   (label "Overflow" :position :absolute :offset-x 40
-                              :width 15 :height 2 :context-menu #'child-menu))))
-             (right-click ()
-               (frame (lui.protocols:event-make :kind :press :button :secondary :x 41 :y 1))))
+                   (label "Inside" :width (grow) :height (grow) :context-menu #'child-menu)
+                   (label "Overflow" :position :absolute :offset-x 40 :width 15 :height 2 :context-menu #'child-menu))))
+             (right-click () (frame (lui.protocols:event-make :kind :press :button :secondary :x 41 :y 1))))
       (frame)
       (right-click)
       (assert (visible-text-p context "Child action"))
@@ -998,27 +880,21 @@
             (seen nil))
         (labels ((frame (&rest events)
                    (with-frame (context 100 60 :events events)
-                     (canvas nil :id :drag :width 30 :height 10
-                                 :context-menu
-                                 (lambda () (menu-item "Drag action")))
+                     (canvas nil :id :drag :width 30 :height 10 :context-menu (lambda () (menu-item "Drag action")))
                      (setf seen nil)
                      (loop :for lui.protocols:event :across
                            (events-for (widget-id :drag))
                            :do (push (lui.protocols:event-kind lui.protocols:event) seen)
                            (case (lui.protocols:event-kind lui.protocols:event)
                              (:press (setf dragging t))
-                             (:cancel
-                              (incf cancellations)
-                              (setf dragging nil)))))))
+                             (:cancel (incf cancellations) (setf dragging nil)))))))
           (frame)
           (setf (context-focus context) (widget-id :drag context))
-          (let ((press (lui.protocols:event-make :kind :press :button :primary
-                                  :buttons 1 :x 1 :y 1))
+          (let ((press (lui.protocols:event-make :kind :press :button :primary :buttons 1 :x 1 :y 1))
                 (open (if keyboard
                           (lui.protocols:event-make :kind :key :key lui.key:f10 :modifiers 1)
                           ;; else
-                          (lui.protocols:event-make :kind :press :button :secondary
-                                      :buttons 3 :x 1 :y 1))))
+                          (lui.protocols:event-make :kind :press :button :secondary :buttons 3 :x 1 :y 1))))
             (if batched
                 (frame press open)
                 ;; else
@@ -1057,10 +933,8 @@
   (test-keyboard-activation)
   (let ((context (make-test-context)))
     (with-frame (context 10 4)
-      (declare-widget :splitter lui.toolkit:glass :divider ""
-                                 :width (fixed 2) :height (fixed 4)))
-    (assert (eq :resize-horizontal
-                (cursor-at context 1 1)))
+      (declare-widget :splitter lui.toolkit:glass :divider "" :width (fixed 2) :height (fixed 4)))
+    (assert (eq :resize-horizontal (cursor-at context 1 1)))
     (assert (eq :default (cursor-at context 3 1))))
   (test-nested-scroll)
   (let ((context (make-test-context))
@@ -1070,14 +944,11 @@
     (flet ((draw ()
              (setf slider
                (with-toolkit (lui.toolkit:glass)
-                 (%lui.tests.support::draw-slider
-                (list :id :slider :value slider :width (fixed 20)))))
+                 (%lui.tests.support::draw-slider (list :id :slider :value slider :width (fixed 20)))))
              (setf checked (with-toolkit (lui.toolkit:glass)
-                             (%lui.tests.support::draw-checkbox "Check"
-                               (list :id :check :value checked))))
+                             (%lui.tests.support::draw-checkbox "Check" (list :id :check :value checked))))
              (setf text (with-toolkit (lui.toolkit:motif)
-                          (%lui.tests.support::draw-text-field (list :id
-                  :text :value text))))))
+                          (%lui.tests.support::draw-text-field (list :id :text :value text))))))
       (with-frame (context 30 10) (draw))
       ;; Press/move/release can all arrive before the next UI invocation.
       (with-frame
@@ -1094,25 +965,21 @@
       (with-frame
           (context 30 10 :events
                    (list (lui.protocols:event-make :kind :change :id :check :value t)
-                         (lui.protocols:event-make :kind :key :id :text :key
-                                     lui.key:select-all)
-                         (lui.protocols:event-make :kind :text :id :text
-                                     :value "replacement")))
+                         (lui.protocols:event-make :kind :key :id :text :key lui.key:select-all)
+                         (lui.protocols:event-make :kind :text :id :text :value "replacement")))
         (draw))
       (assert checked)
       (assert (string= text "replacement"))))
   (let ((context (make-test-context)))
     (flet ((draw ()
-             (column (:id :scroll :width (fixed 10) :height (fixed 2)
-                          :scroll-p t)
+             (column (:id :scroll :width (fixed 10) :height (fixed 2) :scroll-p t)
                (glass-label "first")
                (glass-label "second")
                (glass-label "third"))))
       (with-frame (context 10 3) (draw))
       (assert (not (visible-text-p context "third")))
       (with-frame
-          (context 10 3 :events
-                   (list (lui.protocols:event-make :kind :scroll :x 1 :y 1 :value 1)))
+          (context 10 3 :events (list (lui.protocols:event-make :kind :scroll :x 1 :y 1 :value 1)))
         (draw))
       (assert (visible-text-p context "second"))
       (assert (visible-text-p context "third"))
@@ -1149,16 +1016,12 @@
     (flet ((draw ()
              (setf received (events-for :canvas))
              (with-toolkit (lui.toolkit:glass)
-               (%lui.tests.support::draw-canvas nil
-              (list :id :canvas :width (fixed 10) :height (fixed 5))))
-             (with-toolkit (lui.toolkit:glass) (%lui.tests.support::draw-gauge
-               0.5
-                                          (list :id :gauge)))))
+               (%lui.tests.support::draw-canvas nil (list :id :canvas :width (fixed 10) :height (fixed 5))))
+             (with-toolkit (lui.toolkit:glass) (%lui.tests.support::draw-gauge 0.5 (list :id :gauge)))))
       (with-frame (context 20 10) (draw))
       (assert (typep received '(vector lui.protocols:event)))
       (assert (zerop (length received)))
-      (with-frame (context 20 10 :events
-                           (list (lui.protocols:event-make :kind :move :x 2 :y 2)))
+      (with-frame (context 20 10 :events (list (lui.protocols:event-make :kind :move :x 2 :y 2)))
         (draw))
       (assert (typep received '(vector lui.protocols:event)))
       (assert (every (lambda (lui.protocols:event) (typep lui.protocols:event 'lui.protocols:event)) received))
@@ -1172,10 +1035,8 @@
       (assert (lui.protocols:event-dragging-p (aref received 1)))
       (assert (not (gethash :canvas (context-activated context))))
       (with-frame (context 20 10 :events
-                           (list (lui.protocols:event-make :kind :press :x 2 :y 2
-                                             :button :secondary)
-                                 (lui.protocols:event-make :kind :release :x 2 :y 2
-                                             :button :secondary)))
+                           (list (lui.protocols:event-make :kind :press :x 2 :y 2 :button :secondary)
+                                 (lui.protocols:event-make :kind :release :x 2 :y 2 :button :secondary)))
         (draw))
       (assert (not (gethash :canvas (context-activated context))))
       (assert (null (widget-key (context-active context))))
@@ -1185,15 +1046,11 @@
                                  (lui.protocols:event-make :kind :press :x 2 :y 2)))
         (draw))
       (assert (= 2 (lui.protocols:event-clicks (aref received 2))))
-      (assert (not (element-interactive-p
-                     (gethash (widget-id :gauge context)
-                       (context-ids context)))))))
+      (assert (not (element-interactive-p (gethash (widget-id :gauge context) (context-ids context)))))))
   (let ((context (make-test-context)))
     (flet ((draw ()
-             (column (:id :grid :width (fixed 5) :height (fixed 5)
-                          :scroll-p t)
-               (emit (make-element :width (fixed 20)
-                                   :height (fixed 20))))))
+             (column (:id :grid :width (fixed 5) :height (fixed 5) :scroll-p t)
+               (emit (make-element :width (fixed 20) :height (fixed 20))))))
       (with-frame (context 10 10)
         (draw)
         (scroll-to :grid 100 100))
@@ -1212,12 +1069,8 @@
     (with-frame (context 20 10)
       (with-toolkit (:terminal-square)
         (%lui.tests.support::draw-button "Square" (list :id :square))
-        (%lui.tests.support::draw-button "Round" (list :id :round :radius
-                                                  4))))
-    (flet ((text (id)
-             (widget-terminal-text
-               (element-content (gethash (widget-id id context)
-                                  (context-ids context))))))
+        (%lui.tests.support::draw-button "Round" (list :id :round :radius 4))))
+    (flet ((text (id) (widget-terminal-text (element-content (gethash (widget-id id context) (context-ids context))))))
       (assert (string= "[ Square ]" (text :square)))
       (assert (string= "( Round )" (text :round)))))
   (format t "Widget interaction and scrolling checks passed.~%")

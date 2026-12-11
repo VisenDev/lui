@@ -8,8 +8,7 @@
   (funcall draw))
 (let ((lui.protocols:*backend-names* '(:terminal))
       (lui.protocols:*backend* nil)
-      (lui.protocols:%*default-backend-function*
-        #'lui.backend:host-preferred-backend))
+      (lui.protocols:%*default-backend-function* #'lui.backend:host-preferred-backend))
   (assert (equalp #(:terminal) (lui.protocols:backend-names)))
   (assert (eq :terminal (lui.backend:host-preferred-backend)))
   (assert (eq :drawn (lui:run (lambda () :drawn) :title "Auto backend"))))

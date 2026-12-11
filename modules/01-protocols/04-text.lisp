@@ -1,13 +1,11 @@
 (in-package #:lui.protocols)
 
-(fn (wrap-lines (vector string)) ((text string) (width (or null real))
-                                  (measure function))
+(fn (wrap-lines (vector string)) ((text string) (width (or null real)) (measure function))
   "Wrap at spaces and newlines. MEASURE takes TEXT and a start/end range.
 Preserve empty lines and allow words wider than WIDTH to overflow."
   (let ((start 0)
         (length (length text))
-        (lines (make-array 0 :element-type 'string :adjustable t
-                           :fill-pointer 0)))
+        (lines (make-array 0 :element-type 'string :adjustable t :fill-pointer 0)))
     (loop :for end = (or (position #\Newline text :start start) length) :do
       ;; Wrap within this explicit line only when a width was supplied.
       (when width

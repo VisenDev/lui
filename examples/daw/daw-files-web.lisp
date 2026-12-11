@@ -26,12 +26,10 @@
           (case status
             (1 (funcall receive (pathname (%lui.example.daw-web:result-text))))
             (2 (funcall receive nil))
-            (otherwise (funcall receive nil)
-                       (error "~A" (%lui.example.daw-web:result-text))))))))
+            (otherwise (funcall receive nil) (error "~A" (%lui.example.daw-web:result-text))))))))
   (not (null *receive*)))
 
 (defun publish-file (path)
   "Offer the completed virtual file as a download; retain the virtual copy."
-  (when (minusp (%lui.example.daw-web:operation 6 0 (namestring path)))
-    (error "~A" (%lui.example.daw-web:result-text)))
+  (when (minusp (%lui.example.daw-web:operation 6 0 (namestring path))) (error "~A" (%lui.example.daw-web:result-text)))
   (values))

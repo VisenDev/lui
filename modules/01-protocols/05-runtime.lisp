@@ -14,9 +14,7 @@ with zero meaning no buttons held. :CANCEL ends capture without activation.
 KEY holds a lui.key constant; lui.key:backward marks reverse Tab traversal.
 DRAGGING-P is resolved from capture and the supplied physical button state.
 MODIFIERS records keyboard Shift, Control, Alt and Super/Command in bits 0-3."
-  (kind :move :type
-        (member :move :press :release :tab :activate :change
-                :key :text :scroll :cancel))
+  (kind :move :type (member :move :press :release :tab :activate :change :key :text :scroll :cancel))
   (button :primary :type (member :primary :secondary))
   (clicks 1 :type integer)
   (dragging-p nil :type boolean)
@@ -34,8 +32,7 @@ MODIFIERS records keyboard Shift, Control, Alt and Super/Command in bits 0-3."
 (fn (modifier-mask (unsigned-byte 4))
     ((shift boolean) (control boolean) (alt boolean) (super boolean))
   "Encode Shift, Control, Alt and Super/Command as bits 0 through 3."
-  (logior (if shift 1 0) (if control 2 0)
-          (if alt 4 0) (if super 8 0)))
+  (logior (if shift 1 0) (if control 2 0) (if alt 4 0) (if super 8 0)))
 
 (fn (modified-character-key (or null lui.key:key))
     ((name string) (modifiers integer))
@@ -67,14 +64,12 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
                            (lui.key:paste lui.key:v)
                            (otherwise (event-key event))))
                    (:text (when (and (stringp value) (= 1 (length value)))
-                            (lui.key:char->key
-                             (char-downcase (char value 0)))))
+                            (lui.key:char->key (char-downcase (char value 0)))))
                    (otherwise nil)))
          (mask (modifier-mask shift control alt super)))
     (and (eq actual key)
          (if primary
-             (not (null (member (event-modifiers event)
-                                (list (logior mask 2) (logior mask 8)))))
+             (not (null (member (event-modifiers event) (list (logior mask 2) (logior mask 8)))))
              ;; else
              (= mask (event-modifiers event))))))
 
@@ -101,8 +96,7 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
      ((interactive boolean) t))
   "Choose a backend and invoke its loop without loading UI state."
   (backend-run (or backend
-                   (and %*default-backend-function*
-                        (funcall %*default-backend-function*))
+                   (and %*default-backend-function* (funcall %*default-backend-function*))
                    (first *backend-names*))
                draw :title title :width width :height height :interactive interactive))
 
@@ -118,14 +112,11 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
       key))
 
 (fn (readline-key (or null lui.key:key))
-    ((key string) &key ((control boolean) nil) ((alt boolean) nil)
-     ((shift boolean) nil))
+    ((key string) &key ((control boolean) nil) ((alt boolean) nil) ((shift boolean) nil))
   "Translate modified keys to shared editor commands; NIL leaves native handling."
   (let* ((name (string-downcase key))
-         (arrow (cond ((member name '("left" "arrowleft") :test #'string=)
-                       lui.key:word-left)
-                      ((member name '("right" "arrowright") :test #'string=)
-                       lui.key:word-right))))
+         (arrow (cond ((member name '("left" "arrowleft") :test #'string=) lui.key:word-left)
+                      ((member name '("right" "arrowright") :test #'string=) lui.key:word-right))))
 
     ;; Handle shared clipboard and word-navigation shortcuts first.
     (cond
@@ -133,8 +124,7 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
       ((and control shift (string= name "a")) lui.key:select-all)
       ((and (or control alt) arrow)
        (if shift
-           (if (eq arrow lui.key:word-left) lui.key:shift-word-left
-               lui.key:shift-word-right)
+           (if (eq arrow lui.key:word-left) lui.key:shift-word-left lui.key:shift-word-right)
            ;; else
            arrow))
 
@@ -155,11 +145,9 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
          (if shift
              (case command
                (lui.key:home lui.key:shift-home)
-               (lui.key:end
-                lui.key:shift-end)
+               (lui.key:end lui.key:shift-end)
                (lui.key:left lui.key:shift-left)
-               (lui.key:right
-                lui.key:shift-right)
+               (lui.key:right lui.key:shift-right)
                (otherwise command))
 
              ;; else

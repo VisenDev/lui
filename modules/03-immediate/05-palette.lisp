@@ -128,8 +128,7 @@
      (unless (and (handler-case (list-length value) (type-error () nil))
                   (evenp (length value))
                   (loop :for (role color) :on value :by #'cddr
-                        :always (and (keywordp role)
-                                     (typep color '(or null string)))))
+                        :always (and (keywordp role) (typep color '(or null string)))))
        (error 'configuration-error :operation :palette-options
               :setting :palette :value value
               :format-control "Expected a palette role/color plist."))
@@ -164,9 +163,7 @@ NIL roles inherit enclosing colors; the parent scope is restored on exit."
   "Resolve toolkit palette data beneath the current scoped color overrides."
   (labels ((colors (tail)
              (cond ((null tail) *base-palette*)
-                   ((eq (car tail) :palette)
-                    (append (palette-options (cadr tail))
-                            (colors (cddr tail))))
+                   ((eq (car tail) :palette) (append (palette-options (cadr tail)) (colors (cddr tail))))
                    ((member (car tail) '(:foreground :background :accent))
                     (list* (car tail) (cadr tail) (colors (cddr tail))))
                    (t (colors (cddr tail))))))

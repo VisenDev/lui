@@ -20,25 +20,21 @@
     (uncursed::clear-buffer buffer)
     buffer))
 
-(fn (terminal-cell-style uncursed:style) (foreground background &optional bold
-                                                         underline)
+(fn (terminal-cell-style uncursed:style) (foreground background &optional bold underline)
   "Construct an uncursed style from foreground, background, and emphasis options."
   (flet ((color (value)
            (if (stringp value)
-               (and (= (length value) 7) (char= (char value 0) #\#)
-                    (parse-integer value :start 1 :radix 16))
+               (and (= (length value) 7) (char= (char value 0) #\#) (parse-integer value :start 1 :radix 16))
 
                ;; else
                value)))
-    (uncursed:make-style :fg (color foreground) :bg (color background)
-                         :boldp bold :underlinep underline)))
+    (uncursed:make-style :fg (color foreground) :bg (color background) :boldp bold :underlinep underline)))
 
 (fn (terminal-cell-edge integer) ((position real))
   "Snap every box and clip edge to the same nearest terminal-cell boundary."
   (floor (+ position 0.5f0)))
 
-(fn (terminal-cell-visible-p boolean) ((clip box) (x integer) (y integer)
-                              (width integer))
+(fn (terminal-cell-visible-p boolean) ((clip box) (x integer) (y integer) (width integer))
   "Test whether a cell span is contained in the solved clip rectangle."
   (and (>= x (terminal-cell-edge (box-x clip)))
        (<= (+ x width) (terminal-cell-edge (box-right clip)))
@@ -53,10 +49,7 @@
   (when (or (plusp width) (> column left))
     (when (zerop width)
       (decf column)
-      (when (and (> column left)
-                 (zerop (length (uncursed::cell-string (aref cells row
-                                                             column)))))
-        (decf column)))
+      (when (and (> column left) (zerop (length (uncursed::cell-string (aref cells row column))))) (decf column)))
     (handler-bind ((uncursed:wide-char-overwrite-error
                     (lambda (condition) (declare (ignore condition))
                       (invoke-restart 'uncursed:overwrite-char))))
@@ -66,8 +59,7 @@
   "Read a fallback terminal command, update focus, and return text or a quit request."
   (loop :for char := (read-char-no-hang *standard-input* nil :eof)
         :do (cond ((or (eql char #\Newline) (eq char :eof))
-                   (when (and (eq char :eof) (zerop (length buffer)))
-                     (return :quit))
+                   (when (and (eq char :eof) (zerop (length buffer))) (return :quit))
                    (return (prog1 (copy-seq buffer)
                              (setf (fill-pointer buffer) 0))))
                   (char (vector-push-extend char buffer))
@@ -75,15 +67,13 @@
                        (when (zerop delay) (return nil))
                        (sleep (min delay 0.02f0)))))))
 
-(fn (run-line-terminal backend) ((draw function) &key title width height
-                                                   (interactive t))
+(fn (run-line-terminal backend) ((draw function) &key title width height (interactive t))
   "Plain snapshots and line-oriented input for redirected or limited terminals."
   (declare (ignore title))
   (let ((context (backend-create *backend-kind* :terminal))
         (*unit* 1)
         (events nil)
-        (buffer (make-array 32 :element-type 'character
-                            :adjustable t :fill-pointer 0))
+        (buffer (make-array 32 :element-type 'character :adjustable t :fill-pointer 0))
         (width (or width 80))
         (height (or height 24)))
     (loop
@@ -105,8 +95,7 @@
        (setf events
              (cond ((null line) nil)
                    ((string= line ":next") (list (event-make :kind :tab)))
-                   ((string= line "")
-                    (list (event-make :kind :activate :key lui.key:enter)))
+                   ((string= line "") (list (event-make :kind :activate :key lui.key:enter)))
                    (t (list (event-make :kind :text :value line)))))))))
 
 ;; Terminal state, terminal capabilities and input decoding belong to uncursed.
@@ -169,8 +158,7 @@
     ((terminal-input terminal-input) (context backend) (kind character))
   "Queue text or activate a focused client action on Space."
   (push (if (and (eql kind #\Space)
-                 (backend-activation-p
-                  (backend-pending-input context (terminal-input-events terminal-input))))
+                 (backend-activation-p (backend-pending-input context (terminal-input-events terminal-input))))
             (event-make :kind :activate)
             ;; else
             (event-make :kind :text :value (string kind)))
@@ -192,8 +180,7 @@
 (fn (terminal-quit-p boolean)
     (kind control)
   "Recognize Control-C and Control-Q as terminal backend exit requests."
-  (and control (characterp kind) (not (null
-                                       (find kind "cq" :test #'char-equal)))))
+  (and control (characterp kind) (not (null (find kind "cq" :test #'char-equal)))))
 
 (fn (terminal-navigation-key (or null lui.key:key))
     (kind)
@@ -202,16 +189,14 @@
     (:left-arrow lui.key:left) (:right-arrow lui.key:right)
     (:up-arrow lui.key:up) (:down-arrow lui.key:down)
     (otherwise
-     (let ((key (when (keywordp kind)
-                  (find-symbol (symbol-name kind) :lui.key))))
+     (let ((key (when (keywordp kind) (find-symbol (symbol-name kind) :lui.key))))
        (when (typep key 'lui.key:key) key)))))
 
 (fn (terminal-editor-key (or null lui.key:key))
     ((name (or null string)) (editing boolean) (modifiers integer))
   "Resolve editor commands without consuming chords on custom controls."
   (when (and name editing)
-    (readline-key name :control (logtest modifiers 2)
-                      :alt (logtest modifiers 4) :shift (logtest modifiers 1))))
+    (readline-key name :control (logtest modifiers 2) :alt (logtest modifiers 4) :shift (logtest modifiers 1))))
 
 (fn (terminal-selection-key lui.key:key)
     ((key lui.key:key) (editing boolean) (shift boolean))
@@ -231,30 +216,23 @@
          (alt (uncursed:event-altp event))
          (shift (uncursed:event-shiftp event))
          (*event-modifiers* (modifier-mask shift control alt nil))
-         (shortcut (modified-character-key
-                    (if (characterp kind) (string kind) "")
-                    *event-modifiers*))
+         (shortcut (modified-character-key (if (characterp kind) (string kind) "") *event-modifiers*))
          (key (terminal-navigation-key kind))
          (name (terminal-key-name kind key))
          (editing (terminal-editing-input-p terminal-input context))
          (command (terminal-editor-key name editing *event-modifiers*)))
     (cond
       ((uncursed:mouse-event-p event) (terminal-mouse-event terminal-input kind context))
-      ((terminal-quit-p kind control)
-       (setf (terminal-input-quit-p terminal-input) t))
+      ((terminal-quit-p kind control) (setf (terminal-input-quit-p terminal-input) t))
       ((terminal-tab-p kind control)
-       (push (event-make :kind :tab :key (when shift lui.key:backward))
-             (terminal-input-events terminal-input)))
+       (push (event-make :kind :tab :key (when shift lui.key:backward)) (terminal-input-events terminal-input)))
       ((or (eql kind #\Newline) (eql kind #\Return))
-       (push (event-make :kind :activate :key lui.key:enter) (terminal-input-events
-                                                              terminal-input)))
+       (push (event-make :kind :activate :key lui.key:enter) (terminal-input-events terminal-input)))
       ((or command shortcut) (terminal-key-event terminal-input (or command shortcut)))
-      ((or (eql kind #\Rubout) (eq key lui.key:backspace))
-       (terminal-key-event terminal-input lui.key:backspace))
+      ((or (eql kind #\Rubout) (eq key lui.key:backspace)) (terminal-key-event terminal-input lui.key:backspace))
       ((eql kind #\Escape) (terminal-key-event terminal-input lui.key:escape))
       (key (terminal-key-event terminal-input (terminal-selection-key key editing shift)))
-      ((and (characterp kind) (not control) (not alt))
-       (terminal-character-input terminal-input context kind))))
+      ((and (characterp kind) (not control) (not alt)) (terminal-character-input terminal-input context kind))))
   (values))
 
 (fn (terminal-input-sequence-length (or null integer)) ((text string))
@@ -264,22 +242,18 @@
         ((char/= (char text 0) #\Escape) 1)
         ((= (length text) 1) nil)
         ((find (char text 1) "[O")
-         (let ((end (position-if (lambda (character)
-                                   (<= 64 (char-code character) 126))
-                                 text :start 2)))
+         (let ((end (position-if (lambda (character) (<= 64 (char-code character) 126)) text :start 2)))
            (and end (1+ end))))
         (t 2)))
 
 (fn (terminal-read-input (values)) ((terminal-input terminal-input) (context backend) (timeout real))
   "Read available terminal input with TIMEOUT and retain incomplete sequences."
-  (let ((end (+ (get-internal-real-time)
-                (* timeout internal-time-units-per-second))))
+  (let ((end (+ (get-internal-real-time) (* timeout internal-time-units-per-second))))
 
     ;; Accumulate available bytes without blocking on an incomplete sequence.
     (loop
      (let ((chunk (with-output-to-string (stream)
-                    (loop :for character := (read-char-no-hang
-                                             *terminal-io* nil :eof)
+                    (loop :for character := (read-char-no-hang *terminal-io* nil :eof)
                           :while (characterp character)
                           :do (write-char character stream)
                           :finally (when (eq character :eof)
@@ -295,8 +269,7 @@
        (loop :for size := (terminal-input-sequence-length (terminal-input-pending terminal-input))
              :while size
              :do (let ((*standard-input*
-                        (make-string-input-stream
-                         (subseq (terminal-input-pending terminal-input) 0 size))))
+                        (make-string-input-stream (subseq (terminal-input-pending terminal-input) 0 size))))
                    (terminal-decode-event terminal-input (uncursed-sys:read-event) context)
                    (setf (terminal-input-pending terminal-input)
                          (subseq (terminal-input-pending terminal-input) size)
@@ -333,8 +306,7 @@
           (incf column size))))
 
 (defclass terminal-screen (uncursed:tui)
-  ((context :accessor screen-context) (cursor :initform nil :accessor
-                                              terminal-screen-cursor))
+  ((context :accessor screen-context) (cursor :initform nil :accessor terminal-screen-cursor))
   (:documentation "Uncursed screen retaining the LUI frame and visible editor cursor."))
 
 (defmethod uncursed:redisplay ((screen terminal-screen))
@@ -347,8 +319,7 @@
   (let ((width (terminal-cell-edge (backend-width context)))
         (height (terminal-cell-edge (backend-height context))))
     (unless (and (slot-boundp screen 'uncursed::%canvas)
-                 (= width (uncursed:cols screen)) (= height (uncursed:rows
-                                                             screen)))
+                 (= width (uncursed:cols screen)) (= height (uncursed:rows screen)))
       (setf (uncursed::canvas screen) (terminal-make-buffer width height)
             (uncursed::screen screen) (terminal-make-buffer width height))
       (uncursed-sys:clear-screen))
@@ -369,13 +340,11 @@
      (when (or (zerop remaining) (terminal-input-events terminal-input) (terminal-input-quit-p terminal-input))
        (return)))
    (multiple-value-bind (columns rows) (terminal-size)
-     (when (or (/= (or width columns) (backend-width context))
-               (/= (or height rows) (backend-height context)))
+     (when (or (/= (or width columns) (backend-width context)) (/= (or height rows) (backend-height context)))
        (return))))
   (values))
 
-(defmethod backend-run ((name (eql :terminal)) draw
-                        &key title width height (interactive t))
+(defmethod backend-run ((name (eql :terminal)) draw &key title width height (interactive t))
   "Run an interactive uncursed backend with terminal restoration on every exit."
 
   ;; Redirected streams and dumb terminals use the line-input fallback.
@@ -383,10 +352,8 @@
           (not (interactive-stream-p *standard-input*))
           (not (interactive-stream-p *standard-output*))
           #+unix (let ((term (uiop:getenv "TERM")))
-                   (or (null term) (zerop (length term))
-                       (string-equal term "dumb"))))
-      (run-line-terminal draw :title title :width width :height height
-                         :interactive interactive)
+                   (or (null term) (zerop (length term)) (string-equal term "dumb"))))
+      (run-line-terminal draw :title title :width width :height height :interactive interactive)
 
       ;; else
       (let ((context (backend-create *backend-kind* :terminal))
@@ -397,8 +364,7 @@
         (unwind-protect
              (progn
                #+unix (terminfo:set-terminal (uiop:getenv "TERM"))
-               (setf saved (uncursed-sys:setup-terminal
-                            #+unix uncursed-sys:+stdin+))
+               (setf saved (uncursed-sys:setup-terminal #+unix uncursed-sys:+stdin+))
                (uncursed-sys:enable-alternate-screen)
                (uncursed:enable-mouse :hover t)
                (uncursed-sys:clear-screen)
@@ -408,12 +374,10 @@
                 (multiple-value-bind (columns rows) (terminal-size)
                   (let ((events (nreverse (terminal-input-events terminal-input))))
                     (backend-update context (or width columns) (or height rows) draw :events events)
-                    (when events
-                      (backend-request-frame context))))
+                    (when events (backend-request-frame context))))
                 (setf (terminal-input-events terminal-input) nil)
                 (terminal-display-frame context screen)
-                (when (backend-close-p context (shiftf (terminal-input-quit-p terminal-input) nil))
-                  (return context))
+                (when (backend-close-p context (shiftf (terminal-input-quit-p terminal-input) nil)) (return context))
                 (terminal-wait-frame terminal-input context width height)
                 (when (terminal-input-eof-p terminal-input) (return context))
                 (backend-limit-rate context)))
@@ -427,9 +391,7 @@
                    (terminal-show-cursor)
                    (uncursed-sys:disable-alternate-screen)
                    (finish-output *terminal-io*))
-              (uncursed-sys:restore-terminal saved
-                                             #+unix
-                                             uncursed-sys:+stdin+)))))))
+              (uncursed-sys:restore-terminal saved #+unix uncursed-sys:+stdin+)))))))
 
 (pushnew :terminal *backend-names*)
 

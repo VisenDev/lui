@@ -13,8 +13,7 @@
              (id (lui:element-id node)))
          (when (and (lui:widget-p widget)
                     (equal key (lui:widget-key id))
-                    (or (null value)
-                        (equal value (lui:widget-value widget))))
+                    (or (null value) (equal value (lui:widget-value widget))))
            (setf found id)))))
     (assert found)
     found))
@@ -25,8 +24,7 @@
           (lui:with-toolkit (toolkit)
             (lui:with-palette (palette)
               (let ((colors (lui:toolkit-palette)))
-                (getf colors :window-background
-                      (getf colors :background)))))))
+                (getf colors :window-background (getf colors :background)))))))
     (lui:walk-elements
      (lui:context-root context)
      (lambda (node)
@@ -34,9 +32,7 @@
          (when (lui:widget-p widget)
            (assert (eq toolkit (lui:widget-style widget)))
            (when (eq :root (lui:widget-key (lui:element-id node)))
-             (assert (equal expected
-                            (lui:widget-color widget
-                                                       :background))))))))))
+             (assert (equal expected (lui:widget-color widget :background))))))))))
 
 (defun run-tests ()
   "Exercise real demo callbacks and check the following completed frame."
@@ -50,11 +46,9 @@
                (lui:with-frame (context 100 50 :events events)
                  (funcall draw)))
              (activate (key)
-               (frame (list (lui.protocols:event-make
-                             :kind :activate :id (find-id context key))))
+               (frame (list (lui.protocols:event-make :kind :activate :id (find-id context key))))
                (frame))
-             (has (text)
-               (%lui.tests.support:has-text-p context text)))
+             (has (text) (%lui.tests.support:has-text-p context text)))
       (frame)
       (assert (has "Clicks: 0"))
       (assert (has "FPS"))
@@ -63,22 +57,18 @@
       (dolist (name '("Glass" "Motif" "Garnet" "macOS" "Qt"))
         (activate :toolkit)
         (assert (has (format nil "Toolkit: ~A" name)))
-        (check-appearance context (find-symbol (string-upcase name) :lui.toolkit)
-                          :default))
+        (check-appearance context (find-symbol (string-upcase name) :lui.toolkit) :default))
       (dolist (name '("Light" "Dark" "Ocean" "Forest" "Default"))
         (activate :palette)
         (assert (has (format nil "Palette: ~A" name)))
-        (check-appearance context lui.toolkit:qt (intern (string-upcase name)
-          :keyword)))
+        (check-appearance context lui.toolkit:qt (intern (string-upcase name) :keyword)))
       (activate :count)
       (assert (has "Clicks: 1"))
-      (frame (list (lui.protocols:event-make
-                    :kind :text :id (find-id context :name) :value "!")))
+      (frame (list (lui.protocols:event-make :kind :text :id (find-id context :name) :value "!")))
       (frame)
       (assert (has "Hello, retained world!!"))
       (let ((id (find-id context :note "Note for item 1")))
-        (frame (list (lui.protocols:event-make
-                      :kind :text :id id :value " edited")))
+        (frame (list (lui.protocols:event-make :kind :text :id id :value " edited")))
         (activate :toolkit)
         (activate :palette)
         (assert (equal id (find-id context :note "Note for item 1 edited")))

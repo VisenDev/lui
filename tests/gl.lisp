@@ -14,8 +14,7 @@
             (equal '(1 2)
                    (multiple-value-list
                     (gl-with-driver-float-mode
-                      (assert (null (getf (sb-int:get-floating-point-modes)
-                                         :traps)))
+                      (assert (null (getf (sb-int:get-floating-point-modes) :traps)))
                       (sb-int:set-floating-point-modes :rounding-mode :zero)
                       (values 1 2)))))
            (assert (equal before (sb-int:get-floating-point-modes)))
@@ -43,22 +42,16 @@
                                  :pointer pixels :void)
            (let ((bright 0))
              (dotimes (i (* 720 520))
-               (when (> (cffi:mem-aref pixels :uint8 (* i 4)) 200)
-                 (incf bright)))
+               (when (> (cffi:mem-aref pixels :uint8 (* i 4)) 200) (incf bright)))
              (assert (> bright 100)))
            (with-open-file (out "build/gl.ppm" :direction :output
                                :if-exists :supersede
                                :element-type '(unsigned-byte 8))
-             (map nil (lambda (char) (write-byte (char-code char) out))
-                  (format nil "P6~%720 520~%255~%"))
+             (map nil (lambda (char) (write-byte (char-code char) out)) (format nil "P6~%720 520~%255~%"))
              (loop :for y :downfrom 519 :to 0
                    :do (dotimes (x 720)
                          (dotimes (channel 3)
-                           (write-byte
-                            (cffi:mem-aref pixels :uint8
-                                           (+ (* 4 (+ (* y 720) x))
-                                              channel))
-                            out))))))
+                           (write-byte (cffi:mem-aref pixels :uint8 (+ (* 4 (+ (* y 720) x)) channel)) out))))))
       (cffi:foreign-free pixels))))
 
 (defun pixel-color (x y)
@@ -74,17 +67,12 @@
     (cffi:foreign-funcall "glGetIntegerv" :uint #x0d55 :pointer bits :void)
     ;; An RGB-only target would hide destination-alpha regressions.
     (assert (>= (cffi:mem-ref bits :int) 8)))
-  (flet ((button ()
-        (motif-button
-          "Hover"
-          :id :alpha :width (fixed 160) :height (fixed 50))))
+  (flet ((button () (motif-button "Hover" :id :alpha :width (fixed 160) :height (fixed 50))))
     (with-frame (context 720 520) (button))
     (gl-begin-gpu-frame gl-gpu)
     (%paint-frame renderer context)
     (let ((normal (pixel-color 130 25)))
-      (with-frame (context 720 520
-                           :events (list (event-make :kind :move
-                                                     :x 130 :y 25)))
+      (with-frame (context 720 520 :events (list (event-make :kind :move :x 130 :y 25)))
         (button))
       (assert (eq :alpha (widget-key (context-hover context))))
       (gl-begin-gpu-frame gl-gpu)
@@ -93,13 +81,7 @@
         (assert (> (first hover) (first normal)))
         (assert (= 255 (fourth hover))))))
   (with-frame (context 720 520)
-    (glass-button
-      "Glass"
-      :id :glass
-      :background "#c00000"
-      :opacity 0.35
-      :width (fixed 160)
-      :height (fixed 50)))
+    (glass-button "Glass" :id :glass :background "#c00000" :opacity 0.35 :width (fixed 160) :height (fixed 50)))
   (gl-begin-gpu-frame gl-gpu)
   (renderer-clip renderer (box-make :width 720 :height 520))
   (renderer-polygons renderer '#(#((0 . 0) (720 . 0) (720 . 520) (0 . 520))) "#204060" 1)
@@ -125,8 +107,7 @@
                    (renderer-polygons target (vector (vector (cons x 0) (cons (+ x 8) 0)
                                             (cons (+ x 8) 520) (cons x 520))) (if (evenp stripe) "#000000" "#ffffff") 1)))
                (renderer-backdrop-effect target box 0 (widget-frost widget))
-               (renderer-shape target box 0 (widget-background widget)
-                      (widget-opacity widget)))))
+               (renderer-shape target box 0 (widget-background widget) (widget-opacity widget)))))
   (labels ((contrast (frost opacity)
              (with-frame (context 720 520)
                (column (:width (grow) :height (grow))
@@ -160,11 +141,8 @@
              (dotimes (index 600)
                (let* ((x (* 20 (mod index 30)))
                       (y (* 20 (floor index 30)))
-                      (outer (rounded-polygon
-                              (box-make :x x :y y :width 10 :height 10) 0))
-                      (inner (rounded-polygon
-                              (box-make :x (1+ x) :y (1+ y)
-                                        :width 8 :height 8) 0)))
+                      (outer (rounded-polygon (box-make :x x :y y :width 10 :height 10) 0))
+                      (inner (rounded-polygon (box-make :x (1+ x) :y (1+ y) :width 8 :height 8) 0)))
                  (renderer-polygons renderer (vector outer) color 1)
                  (renderer-polygons renderer (vector outer (reverse inner)) "#20c040" 1)))))
       (cells "#c04020")
@@ -246,20 +224,17 @@
 (defun test-backdrop-cache (gl-gpu renderer)
   (let ((text (copy-seq "CASE"))
         (color (copy-seq "#20c040"))
-        (contours (vector (vector (cons 35 40) (cons 180 40)
-                                  (cons 180 85) (cons 35 85))))
+        (contours (vector (vector (cons 35 40) (cons 180 40) (cons 180 85) (cons 35 85))))
         (extra t)
         (clip-width 240))
     (labels ((scene ()
                (gl-begin-gpu-frame gl-gpu)
                (renderer-clip renderer (box-make :width clip-width :height 130))
-               (when extra
-                 (renderer-polygons renderer contours color 1))
+               (when extra (renderer-polygons renderer contours color 1))
                (renderer-text renderer (renderer-font renderer) text 40 70 "#ffffff")
                (dolist (x '(30 400 185 60))
                  (let ((box (box-make :x x :y 30 :width 160 :height 80)))
-                   (renderer-clip renderer (intersect-boxes
-                             box (box-make :width 620 :height 85)))
+                   (renderer-clip renderer (intersect-boxes box (box-make :width 620 :height 85)))
                    (renderer-backdrop-effect renderer box 12 18)
                    (renderer-shape renderer box 12 "#405080" 0.3)))
                (frame-pixels))
@@ -270,8 +245,7 @@
                  (assert (equalp cached (scene)))
                  (let ((revision (gl-gpu-backdrop-revision gl-gpu)))
                    (assert (equalp cached (scene)))
-                   (assert (= revision
-                              (gl-gpu-backdrop-revision gl-gpu))))
+                   (assert (= revision (gl-gpu-backdrop-revision gl-gpu))))
                  ;; Regional texture coordinates must preserve the original
                  ;; full-frame sampling, apart from one channel's rounding bit.
                  (let ((area (symbol-function 'gl-backdrop-area)))
@@ -280,12 +254,9 @@
                           (setf (symbol-function 'gl-backdrop-area)
                                 (lambda (target box frost)
                                   (declare (ignore box frost))
-                                  (box-make :width (gl-gpu-width target)
-                                            :height (gl-gpu-height target))))
-                          (assert (every (lambda (a b) (<= (abs (- a b)) 1))
-                                         cached (scene))))
-                     (setf (symbol-function 'gl-backdrop-area)
-                           area))))))
+                                  (box-make :width (gl-gpu-width target) :height (gl-gpu-height target))))
+                          (assert (every (lambda (a b) (<= (abs (- a b)) 1)) cached (scene))))
+                     (setf (symbol-function 'gl-backdrop-area) area))))))
       (check)
       ;; Mutate the same input objects to catch aliases in retained cache keys.
       (setf (char text 0) #\c)
@@ -321,8 +292,7 @@
                 :collect (gl-backdrop-texture entry))))
     (gl-clear-backdrops gl-gpu)
     (dolist (texture textures)
-      (assert (zerop (cffi:foreign-funcall "glIsTexture"
-                                         :uint texture :unsigned-char)))))
+      (assert (zerop (cffi:foreign-funcall "glIsTexture" :uint texture :unsigned-char)))))
   (assert (zerop (gl-gpu-backdrop-bytes gl-gpu)))
   (assert (zerop (hash-table-count (gl-gpu-backdrops gl-gpu))))
   (format t "Backdrop texture storage is bounded and released.~%"))
@@ -332,10 +302,7 @@
   (dolist (page '(:controls :editing :layout :scroll :styles :menus))
     (setf (%lui.example.demo::gallery-page gallery) page)
     (dolist (point '((20 120) (180 120) (100 210) (500 210)))
-      (with-frame (context 720 520
-                   :events (vector (event-make :kind :move
-                                                :x (first point)
-                                                :y (second point))))
+      (with-frame (context 720 520 :events (vector (event-make :kind :move :x (first point) :y (second point))))
         (%lui.example.demo:draw gallery))
       (gl-begin-gpu-frame gl-gpu)
       (%paint-frame renderer context)
@@ -351,8 +318,7 @@
   (let ((fallback (%lui.tests.render-support:make-forward-renderer :font (renderer-font renderer) :target renderer :surface-p t :clip-p t :text-p t :backdrop-p t)))
     (unwind-protect
          (progn
-           (setf (%lui.example.demo::gallery-toolkit gallery)
-             lui.toolkit:garnet)
+           (setf (%lui.example.demo::gallery-toolkit gallery) lui.toolkit:garnet)
            (dolist (scale '(1 3/2))
              (setf (gl-gpu-logical-width gl-gpu) (/ 720 scale)
                    (gl-gpu-logical-height gl-gpu) (/ 520 scale))
@@ -377,15 +343,12 @@
        #+sbcl (modes (sb-int:get-floating-point-modes))
        (gl-gpu (gl-open-gpu nil nil font 720 520))
        (renderer (gl-gpu-renderer gl-gpu))
-       (context (make-context
-                 :measure (lambda (widget width)
-                            (%measure-widget renderer widget width))))
+       (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width))))
        (gallery (%lui.example.demo:make-gallery))
        (*unit* 8))
   (unwind-protect
        (progn
-         #+sbcl
-         (assert (equal modes (sb-int:get-floating-point-modes)))
+         #+sbcl (assert (equal modes (sb-int:get-floating-point-modes)))
          (test-surface-cache gl-gpu renderer)
          (test-opaque-compositing gl-gpu renderer context)
          (test-fractional-resolution gl-gpu renderer)

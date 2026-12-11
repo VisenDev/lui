@@ -88,10 +88,8 @@
   (:documentation "Request another frame after DELAY seconds; earliest request wins."))
 (defmethod backend-request-frame ((backend backend) &optional (delay 0))
   (assert (>= delay 0))
-  (let ((deadline (+ (coerce (backend-time backend) 'double-float)
-                     (coerce delay 'double-float))))
-    (setf (backend-next-frame backend)
-          (min deadline (or (backend-next-frame backend) deadline)))))
+  (let ((deadline (+ (coerce (backend-time backend) 'double-float) (coerce delay 'double-float))))
+    (setf (backend-next-frame backend) (min deadline (or (backend-next-frame backend) deadline)))))
 
 (defgeneric backend-request-close (backend)
   (:documentation "Queue a guarded close request and wake the backend."))
@@ -107,8 +105,7 @@
     (setf (backend-close-requested-p backend) nil)
     (backend-request-frame backend)
     (let ((*active-backend* backend))
-      (or (null (backend-on-close backend))
-          (not (null (funcall (backend-on-close backend))))))))
+      (or (null (backend-on-close backend)) (not (null (funcall (backend-on-close backend))))))))
 
 (defgeneric backend-posted-events (backend)
   (:documentation "Backend capability: posted events."))

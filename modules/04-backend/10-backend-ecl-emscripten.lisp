@@ -9,8 +9,7 @@
 (defvar *ecl-next-root* 0)
 (defvar *ecl-owner* nil)
 
-#-lui-ecl-host
-(ffi:clines "extern cl_object lui_js_operation(int, cl_object);")
+#-lui-ecl-host (ffi:clines "extern cl_object lui_js_operation(int, cl_object);")
 
 (fn (ecl-operation t) ((code integer) (arguments list))
   "Call the JavaScript bridge operation with Lisp arguments; reject host execution."
@@ -19,9 +18,7 @@
                         :operation :operation
                         :format-control "Browser operation ~D in host: ~S"
                         :format-arguments (list code arguments))
-  #-lui-ecl-host
-  (ffi:c-inline (code arguments) (:int :object) :object
-                "lui_js_operation(#0, #1)" :one-liner t))
+  #-lui-ecl-host (ffi:c-inline (code arguments) (:int :object) :object "lui_js_operation(#0, #1)" :one-liner t))
 
 (fn (ecl-root-id integer) (value)
   "Find or allocate a callback root owned by the current browser application."
@@ -111,8 +108,5 @@
   (let* ((entry (gethash id *ecl-roots*))
          (*ecl-owner* (cdr entry)))
     (handler-case
-        (progn (when entry
-                 (apply (car entry) arguments)) t)
-      (serious-condition (condition)
-        (format *error-output* "~&LUI browser callback: ~A~%" condition)
-        nil))))
+        (progn (when entry (apply (car entry) arguments)) t)
+      (serious-condition (condition) (format *error-output* "~&LUI browser callback: ~A~%" condition) nil))))

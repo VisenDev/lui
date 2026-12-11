@@ -3,10 +3,7 @@
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defun symbolicate (&rest things)
     "Concatenate the printed arguments, uppercase the result, and intern it in the current package."
-    (intern (string-upcase
-             (apply #'concatenate 'string
-                    (mapcar (lambda (thing) (format nil "~a" thing))
-                            things)))))
+    (intern (string-upcase (apply #'concatenate 'string (mapcar (lambda (thing) (format nil "~a" thing)) things)))))
 
   (defun parse-typed-parameter (parameter mode)
     "Return one ordinary binding, FTYPE argument, and local type declaration."
@@ -31,8 +28,7 @@
               (otherwise type)))
 
       ;; Preserve default forms and supplied-p variables in the binding.
-      (values (if optional (cons name (rest binding)) name)
-              argument-type `(type ,type ,name))))
+      (values (if optional (cons name (rest binding)) name) argument-type `(type ,type ,name))))
 
   (defun parse-typed-lambda-list (parameters)
     "Return the ordinary lambda list, FTYPE arguments, and local type declarations."
@@ -54,12 +50,10 @@
                (parse-typed-parameter parameter mode)
              (push binding lambda-list)
              (push declaration declarations)
-             (unless (eq mode '&aux)
-               (push argument-type argument-types))))))
+             (unless (eq mode '&aux) (push argument-type argument-types))))))
 
       ;; Restore declaration order after accumulating each result separately.
-      (values (nreverse lambda-list) (nreverse argument-types)
-              (nreverse declarations)))))
+      (values (nreverse lambda-list) (nreverse argument-types) (nreverse declarations)))))
 
 (defmacro fn (name typed-lambda-list &body body)
   "Define a function with typed parameters and an optional (NAME RETURN-TYPE).
@@ -74,8 +68,7 @@ For &REST, TYPE describes the collected list, not each supplied argument."
            (loop :while (and (consp (first body)) (eq (caar body) 'declare))
                  :collect (pop body))))
       `(progn
-         (declaim (ftype (function ,argument-types ,return-type)
-                         ,function-name))
+         (declaim (ftype (function ,argument-types ,return-type) ,function-name))
          (defun ,function-name ,lambda-list
            ,@(when docstring (list docstring))
            (declare ,@types)

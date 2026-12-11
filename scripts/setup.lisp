@@ -4,8 +4,7 @@
 
 (require :asdf)
 #-quicklisp
-(let ((setup (merge-pathnames "quicklisp/setup.lisp"
-                              (user-homedir-pathname))))
+(let ((setup (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname))))
   (when (probe-file setup) (load setup)))
 ;; Optional local dependency checkouts, including uncursed.
 (let ((dependencies (merge-pathnames "build/deps/" (uiop:getcwd))))

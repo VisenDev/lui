@@ -8,24 +8,18 @@
   (let ((x 4) (y 17) (clicks 0) (enabled t))
     (lambda ()
       (lui:with-toolkit (lui.toolkit:qt)
-        (lui:label "Manual placement only"
-          :position :fixed :offset-x (lui:units 2)
-          :offset-y (lui:units 1))
+        (lui:label "Manual placement only" :position :fixed :offset-x (lui:units 2) :offset-y (lui:units 1))
         (lui:label "Explicit positions; heights fit the text."
           :position :fixed :offset-x (lui:units 2)
           :offset-y (lui:units 4))
-        (lui:label "X"
-          :position :fixed :offset-x (lui:units 2)
-          :offset-y (lui:units 7))
+        (lui:label "X" :position :fixed :offset-x (lui:units 2) :offset-y (lui:units 7))
         (setf x
               (lui:slider
                 :position :fixed :offset-x (lui:units 6)
                 :offset-y (lui:units 7)
                 :width (lui:fixed (lui:units 28))
                 :value x :minimum 2 :maximum 48 :step 1))
-        (lui:label "Y"
-          :position :fixed :offset-x (lui:units 38)
-          :offset-y (lui:units 7))
+        (lui:label "Y" :position :fixed :offset-x (lui:units 38) :offset-y (lui:units 7))
         (setf y
               (lui:slider
                 :position :fixed :offset-x (lui:units 42)
@@ -37,9 +31,7 @@
                 :position :fixed :offset-x (lui:units 2)
                 :offset-y (lui:units 12)
                 :value enabled))
-        (lui:label (format nil "Clicks: ~D" clicks)
-          :position :fixed :offset-x (lui:units 35)
-          :offset-y (lui:units 12))
+        (lui:label (format nil "Clicks: ~D" clicks) :position :fixed :offset-x (lui:units 35) :offset-y (lui:units 12))
         (when (lui:button "Click me"
                 :position :fixed :offset-x (lui:units x)
                 :offset-y (lui:units y)

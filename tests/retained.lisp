@@ -14,8 +14,7 @@
      (lambda (element)
        (let ((widget (lui:element-content element)))
          (when (and (lui:widget-p widget)
-                    (or (equal value (lui:widget-value widget))
-                        (equal value (lui:widget-text widget))))
+                    (or (equal value (lui:widget-value widget)) (equal value (lui:widget-text widget))))
            (setf found element)))))
     (assert found)
     found))
@@ -41,22 +40,17 @@
     (let ((id (lui:element-id (element-with-value context "Before"))))
       (setf (lui.retained:label-text label) "After")
       (frame context panel)
-      (assert (equal id (lui:element-id
-                        (element-with-value context "After")))))
+      (assert (equal id (lui:element-id (element-with-value context "After")))))
     (assert (eq label (aref children 0)))
     (assert (null (lui.retained:label-background label)))
     (setf (lui.retained:label-background label) "#fedcba")
     (frame context panel)
-    (let ((widget (lui:element-content
-                   (element-with-value context "After"))))
-      (assert (equal "#fedcba"
-                     (lui:widget-color widget :background))))
+    (let ((widget (lui:element-content (element-with-value context "After"))))
+      (assert (equal "#fedcba" (lui:widget-color widget :background))))
     (setf (lui.retained:label-background label) nil)
     (frame context panel)
-    (let ((widget (lui:element-content
-                   (element-with-value context "After"))))
-      (assert (not (equal "#fedcba"
-                          (lui:widget-color widget :background)))))))
+    (let ((widget (lui:element-content (element-with-value context "After"))))
+      (assert (not (equal "#fedcba" (lui:widget-color widget :background)))))))
 
 (defun test-widget-constructors ()
   ;; Every concrete type uses its standard DEFSTRUCT constructor and adapter.
@@ -70,8 +64,7 @@
            (lui.retained:make-slider :minimum 0 :maximum 10 :step 1)
            (lui.retained:make-text-field :placeholder "Text")
            (lui.retained:make-date-picker)
-           (lui.retained:make-searchable-combobox
-            (make-array 1 :element-type 'string :initial-element "Choice"))
+           (lui.retained:make-searchable-combobox (make-array 1 :element-type 'string :initial-element "Choice"))
            (lui.retained:make-gauge 0.5)
            (lui.retained:make-spinner)
            (lui.retained:make-spacer)
@@ -85,19 +78,14 @@
            (lui.retained:make-column)
            (lui.retained:make-panel)
            (lui.retained:make-table
-            :children (cl:vector
-                       (lui.retained:make-table-row
-                        :children (cl:vector
-                                   (lui.retained:make-table-cell))))))))
+            :children (cl:vector (lui.retained:make-table-row :children (cl:vector (lui.retained:make-table-cell))))))))
     (loop :for widget :across widgets
           :do (assert (luir:visible-p widget))
               (frame (%lui.tests.support:make-test-context) widget)
               (setf (luir:visible-p widget) nil)
               (let ((context (%lui.tests.support:make-test-context)))
                 (frame context widget)
-                (assert (zerop
-                         (length (lui:element-children
-                                  (lui:context-root context))))))))
+                (assert (zerop (length (lui:element-children (lui:context-root context))))))))
   ;; Missing required arguments and unrelated keywords fail at construction.
   (dolist (case '((lui.retained:make-label)
                   (lui.retained:make-button)
@@ -126,16 +114,11 @@
 (defun test-common-children ()
   "All container types accept the same child accessor; leaves reject it."
   (let* ((leaf (luir:make-label "Child"))
-         (child (luir:make-table-row
-                 :children (luir:make-table-cell :children leaf)))
+         (child (luir:make-table-row :children (luir:make-table-cell :children leaf)))
          (children
            (cl:vector
-            (luir:make-table-row
-             :children (luir:make-table-cell
-                        :children (luir:make-label "First")))
-            (luir:make-table-row
-             :children (luir:make-table-cell
-                        :children (luir:make-label "Second"))))))
+            (luir:make-table-row :children (luir:make-table-cell :children (luir:make-label "First")))
+            (luir:make-table-row :children (luir:make-table-cell :children (luir:make-label "Second"))))))
     (dolist (constructor '(luir:make-row luir:make-column luir:make-panel
                           luir:make-table luir:make-table-row
                           luir:make-table-cell))
@@ -159,8 +142,7 @@
                 (progn (funcall (symbol-function 'luir:children) leaf) nil)
               (type-error () t)))
     (assert (handler-case
-                (progn (funcall (fdefinition '(setf luir:children))
-                                children leaf) nil)
+                (progn (funcall (fdefinition '(setf luir:children)) children leaf) nil)
               (type-error () t)))))
 
 (defun test-visible-spinner ()
@@ -171,46 +153,32 @@
          (root (luir:make-column :children (cl:vector spinner label))))
     (frame context root)
     (assert (null (lui:context-next-frame context)))
-    (let ((initial-y (lui.protocols:box-y
-                      (lui:element-box
-                       (element-with-value context "Following")))))
+    (let ((initial-y (lui.protocols:box-y (lui:element-box (element-with-value context "Following")))))
       (setf (luir:visible-p spinner) t)
       (frame context root)
       (assert (lui:context-next-frame context))
-      (assert (> (lui.protocols:box-y
-                  (lui:element-box
-                   (element-with-value context "Following")))
-                 initial-y))
+      (assert (> (lui.protocols:box-y (lui:element-box (element-with-value context "Following"))) initial-y))
       (setf (luir:visible-p spinner) nil)
       (frame context root)
       (assert (null (lui:context-next-frame context)))
-      (assert (= initial-y
-                 (lui.protocols:box-y
-                  (lui:element-box
-                   (element-with-value context "Following"))))))))
+      (assert (= initial-y (lui.protocols:box-y (lui:element-box (element-with-value context "Following"))))))))
 
 (defun test-hidden-input ()
   "Hiding an ancestor suppresses input and releases scoped frame state."
   (let* ((context (%lui.tests.support:make-test-context))
          (calls 0)
          (field (luir:make-text-field :id :edit))
-         (button (luir:make-button "Hidden action" :id :action
-                                  :on-activate (lambda () (incf calls))))
+         (button (luir:make-button "Hidden action" :id :action :on-activate (lambda () (incf calls))))
          (root (luir:make-column :children (cl:vector field button))))
     (frame context root)
-    (let ((field-id (lui:element-id
-                     (element-with-value context "")))
-          (button-id (lui:element-id
-                      (element-with-value context "Hidden action"))))
-      (frame context root
-             (list (lui.protocols:event-make :kind :text
-                    :id field-id :value "stored")))
+    (let ((field-id (lui:element-id (element-with-value context "")))
+          (button-id (lui:element-id (element-with-value context "Hidden action"))))
+      (frame context root (list (lui.protocols:event-make :kind :text :id field-id :value "stored")))
       (setf (lui:context-focus context) field-id
             (lui:context-active context) button-id
             (luir:visible-p root) nil)
       (frame context root
-             (list (lui.protocols:event-make :kind :text
-                    :id field-id :value "ignored")
+             (list (lui.protocols:event-make :kind :text :id field-id :value "ignored")
                    (lui.protocols:event-make :kind :activate :id button-id)))
       (assert (zerop calls))
       (assert (equal "stored" (luir:text-field-value field)))
@@ -227,24 +195,20 @@
 (defun test-object-identity ()
   (let* ((context (%lui.tests.support:make-test-context))
          (changes nil)
-         (field (lui.retained:make-text-field :default-value "start"
-                 :on-change (lambda (value) (push value changes))))
+         (field (lui.retained:make-text-field :default-value "start" :on-change (lambda (value) (push value changes))))
          (other (lui.retained:make-label "other"))
          (tree (cl:vector field other)))
     (frame context tree)
     (let ((id (lui:element-id (element-with-value context "start"))))
-      (frame context tree
-             (list (lui.protocols:event-make :kind :text :id id :value "!")))
+      (frame context tree (list (lui.protocols:event-make :kind :text :id id :value "!")))
       (assert (equal changes '("start!")))
       (setf (lui:context-focus context) id
             tree (reverse tree))
       (frame context tree)
       (assert (equal id (lui:context-focus context)))
-      (assert (equal id (lui:element-id
-                        (element-with-value context "start!")))))
+      (assert (equal id (lui:element-id (element-with-value context "start!")))))
     ;; A new unkeyed object is a new widget, even in the same position.
-    (setf tree (cl:vector
-                other (lui.retained:make-text-field :default-value "fresh")))
+    (setf tree (cl:vector other (lui.retained:make-text-field :default-value "fresh")))
     (frame context tree)
     (assert (%lui.tests.support:has-text-p context "fresh"))
     (assert (not (%lui.tests.support:has-text-p context "start!")))
@@ -261,18 +225,15 @@
            (inner (luir:make-row :id :same :children field))
            (root (luir:make-column :children inner)))
       (frame context root)
-      (let ((id (lui:element-id
-                 (element-with-value context "single"))))
-        (frame context root
-               (list (lui.protocols:event-make :kind :text :id id :value "!")))
+      (let ((id (lui:element-id (element-with-value context "single"))))
+        (frame context root (list (lui.protocols:event-make :kind :text :id id :value "!")))
         ;; Changing collection shape preserves identity, focus, and owned text.
         (setf (lui:context-focus context) id)
         (dolist (children (list (cl:vector field) (list field) field))
           (setf (luir:row-children inner) children)
           (frame context root)
           (assert (equal id (lui:context-focus context)))
-          (assert (equal id (lui:element-id
-                            (element-with-value context "single!"))))))
+          (assert (equal id (lui:element-id (element-with-value context "single!"))))))
       ;; An empty list removes children and releases their owned state.
       (setf (luir:row-children inner) nil)
       (frame context root)
@@ -285,8 +246,7 @@
          (field (lui.retained:make-text-field :id 0 :default-value "keyed")))
     (frame context field)
     (let ((id (retained-id 0 context)))
-      (frame context field
-             (list (lui.protocols:event-make :kind :text :id id :value "!")))
+      (frame context field (list (lui.protocols:event-make :kind :text :id id :value "!")))
       (setf field (lui.retained:make-text-field :id 0 :default-value "new"))
       (frame context field)
       (assert (equal id (retained-id 0 context)))
@@ -298,10 +258,8 @@
    :id :root
    :children
    (cl:vector
-    (lui.retained:make-column :id (list :column (copy-seq "left"))
-                             :children (cl:vector left))
-    (lui.retained:make-column :id (list :column (copy-seq "right"))
-                             :children (cl:vector right))
+    (lui.retained:make-column :id (list :column (copy-seq "left")) :children (cl:vector left))
+    (lui.retained:make-column :id (list :column (copy-seq "right")) :children (cl:vector right))
     (lui.retained:make-column :id :spare))))
 
 (defun value-id (context value)
@@ -310,10 +268,8 @@
 
 (defun test-keyed-parent-scopes ()
   (let* ((context (%lui.tests.support:make-test-context))
-         (left (lui.retained:make-text-field
-                :id (list :edit 0) :default-value "Left"))
-         (right (lui.retained:make-text-field
-                 :id (list :edit 0) :default-value "Right"))
+         (left (lui.retained:make-text-field :id (list :edit 0) :default-value "Left"))
+         (right (lui.retained:make-text-field :id (list :edit 0) :default-value "Right"))
          (tree (keyed-columns left right)))
     (frame context tree)
     (let ((left-id (value-id context "Left"))
@@ -324,10 +280,8 @@
              (list (lui.protocols:event-make :kind :text :id left-id :value "!")
                    (lui.protocols:event-make :kind :text :id right-id :value "!")))
       ;; New nodes and new EQUAL keys must preserve each parent's state.
-      (setf left (lui.retained:make-text-field
-                  :id (list :edit 0) :default-value "Reset left")
-            right (lui.retained:make-text-field
-                   :id (list :edit 0) :default-value "Reset right")
+      (setf left (lui.retained:make-text-field :id (list :edit 0) :default-value "Reset left")
+            right (lui.retained:make-text-field :id (list :edit 0) :default-value "Reset right")
             tree (keyed-columns left right))
       (frame context tree)
       (assert (equal left-id (value-id context "Left!")))
@@ -352,8 +306,7 @@
 (defun test-key-namespaces ()
   (let* ((context (%lui.tests.support:make-test-context))
          (object (lui.retained:make-text-field :default-value "Object"))
-         (keyed (lui.retained:make-text-field
-                 :id object :default-value "Keyed"))
+         (keyed (lui.retained:make-text-field :id object :default-value "Keyed"))
          (tree (cl:vector object keyed)))
     (frame context tree)
     (let ((object-id (value-id context "Object"))
@@ -377,13 +330,9 @@
   (let* ((context (%lui.tests.support:make-test-context))
          (shared (lui.retained:make-column
                   :id :branch
-                  :children (cl:vector
-                             (lui.retained:make-text-field
-                              :id :edit :default-value "Shared"))))
-         (first (lui.retained:make-panel
-                 :id :first :children (cl:vector shared)))
-         (second (lui.retained:make-panel
-                  :id :second :children (cl:vector shared)))
+                  :children (cl:vector (lui.retained:make-text-field :id :edit :default-value "Shared"))))
+         (first (lui.retained:make-panel :id :first :children (cl:vector shared)))
+         (second (lui.retained:make-panel :id :second :children (cl:vector shared)))
          (tree (cl:vector first second))
          (ids nil))
     (frame context tree)
@@ -391,14 +340,11 @@
      (lui:context-root context)
      (lambda (element)
        (let ((widget (lui:element-content element)))
-         (when (and (lui:widget-p widget)
-                    (eq :text-field (lui:widget-kind widget)))
+         (when (and (lui:widget-p widget) (eq :text-field (lui:widget-kind widget)))
            (push (lui:element-id element) ids)))))
     (assert (= 2 (length ids)))
     (assert (not (equal (first ids) (second ids))))
-    (frame context tree
-           (list (lui.protocols:event-make
-                  :kind :text :id (first ids) :value "!")))
+    (frame context tree (list (lui.protocols:event-make :kind :text :id (first ids) :value "!")))
     (frame context (reverse tree))
     (assert (equal (first ids) (value-id context "Shared!")))
     (assert (equal (second ids) (value-id context "Shared")))
@@ -408,8 +354,7 @@
 (defun test-value-ownership ()
   (let* ((context (%lui.tests.support:make-test-context))
          (field (lui.retained:make-text-field :id :edit :default-value "owned"))
-         (check (lui.retained:make-checkbox "Check" :id :check
-                                  :default-value t :value nil))
+         (check (lui.retained:make-checkbox "Check" :id :check :default-value t :value nil))
          (tree (cl:vector field check)))
     (frame context tree)
     (let ((widget (lui:element-content (element-with-value context "Check"))))
@@ -420,10 +365,8 @@
     (assert (%lui.tests.support:has-text-p context "controlled"))
     (luir:use-owned-value field)
     (frame context tree
-           (list (lui.protocols:event-make :kind :key :key lui.key:end
-                                       :id (retained-id :edit context))
-                 (lui.protocols:event-make :kind :text
-                                       :id (retained-id :edit context) :value "!")))
+           (list (lui.protocols:event-make :kind :key :key lui.key:end :id (retained-id :edit context))
+                 (lui.protocols:event-make :kind :text :id (retained-id :edit context) :value "!")))
     (frame context tree)
     (assert (%lui.tests.support:has-text-p context "controlled!"))))
 
@@ -434,8 +377,7 @@
              (luir:make-radio (:choice "Radio") luir:radio-value nil)
              (luir:make-slider () luir:slider-value 0)
              (luir:make-text-field () luir:text-field-value "")
-             (luir:make-searchable-combobox (#("choice"))
-              luir:searchable-combobox-value "")
+             (luir:make-searchable-combobox (#("choice")) luir:searchable-combobox-value "")
              (luir:make-date-picker () luir:date-picker-value nil)))
     (destructuring-bind (constructor args reader expected) spec
       (let ((node (apply constructor args))
@@ -446,39 +388,28 @@
   ;; Implicit defaults leave DEFAULT-VALUE in charge; explicit defaults win.
   (dolist (explicit '(nil t))
     (let* ((context (%lui.tests.support:make-test-context))
-           (slider (apply #'luir:make-slider :default-value 5 :maximum 10
-                          (when explicit (list :value 0))))
+           (slider (apply #'luir:make-slider :default-value 5 :maximum 10 (when explicit (list :value 0))))
            (combo (apply #'luir:make-searchable-combobox #("choice")
                          :default-value "choice"
                          (when explicit (list :value ""))))
            (tree (cl:vector slider combo)))
       (frame context tree)
       (assert (= (if explicit 0 5) (luir:slider-value slider)))
-      (assert (equal (if explicit "" "choice")
-                     (luir:searchable-combobox-value combo))))))
+      (assert (equal (if explicit "" "choice") (luir:searchable-combobox-value combo))))))
 
 (defun test-value-write-back ()
   "Publish all six control values, with or without ON-CHANGE callbacks."
   (dolist (controlled '(nil t))
     (dolist (callback-p '(nil t))
       (dolist (spec
-               '((luir:make-checkbox luir:checkbox-value
-                  ("Check" :default-value t) t :activate nil nil)
-                 (luir:make-radio luir:radio-value
-                  (:second "Radio" :default-value :first)
-                  :first :activate nil :second)
-                 (luir:make-radio luir:radio-value
-                  (nil "None" :default-value :first)
-                  :first :activate nil nil)
-                 (luir:make-slider luir:slider-value
-                  (:default-value 2 :minimum 0 :maximum 10 :step 1)
-                  2 :change 7 7)
-                 (luir:make-text-field luir:text-field-value
-                  (:default-value "") "" :text "edited" "edited")
+               '((luir:make-checkbox luir:checkbox-value ("Check" :default-value t) t :activate nil nil)
+                 (luir:make-radio luir:radio-value (:second "Radio" :default-value :first) :first :activate nil :second)
+                 (luir:make-radio luir:radio-value (nil "None" :default-value :first) :first :activate nil nil)
+                 (luir:make-slider luir:slider-value (:default-value 2 :minimum 0 :maximum 10 :step 1) 2 :change 7 7)
+                 (luir:make-text-field luir:text-field-value (:default-value "") "" :text "edited" "edited")
                  (luir:make-searchable-combobox luir:searchable-combobox-value
                   (#("choice") :default-value "") "" :text "edited" "edited")
-                 (luir:make-date-picker luir:date-picker-value
-                  () nil :change "11/25/2026" "2026-11-25")))
+                 (luir:make-date-picker luir:date-picker-value () nil :change "11/25/2026" "2026-11-25")))
         (destructuring-bind (constructor reader args initial kind input expected)
             spec
           (let* ((context (%lui.tests.support:make-test-context))
@@ -493,17 +424,12 @@
                                        (when callback-p
                                          (lambda (value)
                                            (incf calls)
-                                           (assert (equal value
-                                                          (funcall reader
-                                                                   node)))))))))
+                                           (assert (equal value (funcall reader node)))))))))
             (frame context node)
             (let ((id (if (eq constructor 'luir:make-date-picker)
-                          (lui:element-id
-                           (element-with-value context ""))
+                          (lui:element-id (element-with-value context ""))
                           (retained-id :value context))))
-              (frame context node
-                     (list (lui.protocols:event-make
-                            :kind kind :id id :value input))))
+              (frame context node (list (lui.protocols:event-make :kind kind :id id :value input))))
             (assert (equal expected (funcall reader node)))
             (assert (= calls (if callback-p 1 0)))
             ;; In particular, an unchecked checkbox must remain NIL.
@@ -516,10 +442,8 @@
   (let* ((context (%lui.tests.support:make-test-context))
          (node (luir:make-date-picker :value "2026-11-24")))
     (frame context node)
-    (let ((id (lui:element-id
-               (element-with-value context "11/24/2026"))))
-      (frame context node
-             (list (lui.protocols:event-make :kind :change :id id :value ""))))
+    (let ((id (lui:element-id (element-with-value context "11/24/2026"))))
+      (frame context node (list (lui.protocols:event-make :kind :change :id id :value ""))))
     (assert (null (luir:date-picker-value node)))
     (frame context node)
     (assert (null (luir:date-picker-value node)))))
@@ -534,8 +458,7 @@
                   "Login" :id :submit
                   :on-activate
                   (lambda ()
-                    (setf submitted (list (luir:text-field-value username)
-                                          (luir:text-field-value password))))))
+                    (setf submitted (list (luir:text-field-value username) (luir:text-field-value password))))))
          (tree (cl:vector submit username password)))
     (assert (equal "" (luir:text-field-value username)))
     (assert (equal "" (luir:text-field-value password)))
@@ -544,10 +467,8 @@
     (assert (equal '("" "") submitted))
     (frame context tree
            (list (activate context :submit)
-                 (lui.protocols:event-make :kind :text
-                  :id (retained-id :username context) :value "alice")
-                 (lui.protocols:event-make :kind :text
-                  :id (retained-id :password context) :value "secret")))
+                 (lui.protocols:event-make :kind :text :id (retained-id :username context) :value "alice")
+                 (lui.protocols:event-make :kind :text :id (retained-id :password context) :value "secret")))
     (assert (equal '("alice" "secret") submitted))
     (setf (luir:text-field-value username) "replacement")
     (frame context tree)
@@ -595,16 +516,14 @@
                         :offset-x (lui:units 0.5) :font-size (lui:units 2)
                         :radius padding :frost (lui:units 3)))
          (label (apply #'luir:make-label "Deferred" options))
-         (root (luir:make-panel :width 200 :height 180 :gap padding
-                               :padding padding :children label)))
+         (root (luir:make-panel :width 200 :height 180 :gap padding :padding padding :children label)))
     (dolist (scale '(1 8 1))
       (let ((lui.protocols:*unit* scale)
             (context (%lui.tests.support:make-test-context)))
         (frame context root)
         (check-deferred-dimensions context scale)
         (lui:with-frame (context 300 200)
-          (lui:panel (:width 200 :height 180 :gap padding :padding padding)
-            (lui:label "Deferred" :options options)))
+          (lui:panel (:width 200 :height 180 :gap padding :padding padding) (lui:label "Deferred" :options options)))
         (check-deferred-dimensions context scale)
         (assert (= (* 12 scale) (lui:resolve-units width)))
         (assert (= 7 (lui:resolve-units 7)))))
@@ -622,17 +541,9 @@
       (let ((lui.protocols:*unit* scale)
             (context (%lui.tests.support:make-test-context)))
         (lui:with-frame (context 300 200)
-          (lui:column (:width 100)
-            (lui:label "X" :width fit)
-            (lui:label "Y" :width grow)))
-        (assert (= (* 3 scale)
-                   (lui.protocols:box-width
-                    (lui:element-box
-                     (element-with-value context "X")))))
-        (assert (= (* 5 scale)
-                   (lui.protocols:box-width
-                    (lui:element-box
-                     (element-with-value context "Y")))))))
+          (lui:column (:width 100) (lui:label "X" :width fit) (lui:label "Y" :width grow)))
+        (assert (= (* 3 scale) (lui.protocols:box-width (lui:element-box (element-with-value context "X")))))
+        (assert (= (* 5 scale) (lui.protocols:box-width (lui:element-box (element-with-value context "Y")))))))
     (assert (lui:units-p (lui:sizing-minimum fit)))
     (let ((lui.protocols:*unit* 8))
       (assert (handler-case
@@ -647,13 +558,9 @@
 (defun test-invalid-trees ()
   (let ((child (lui.retained:make-label "same"))
         (parent (lui.retained:make-column)))
-    (frame (%lui.tests.support:make-test-context)
-           (cl:vector child
-                               (copy-structure child)))
+    (frame (%lui.tests.support:make-test-context) (cl:vector child (copy-structure child)))
     (assert (invalid-p (cl:vector child child)))
-    (assert (invalid-p (cl:vector
-                        (lui.retained:make-button "A" :id :same)
-                        (lui.retained:make-label "B" :id :same))))
+    (assert (invalid-p (cl:vector (lui.retained:make-button "A" :id :same) (lui.retained:make-label "B" :id :same))))
     (setf (lui.retained:column-children parent) (cl:vector parent))
     (assert (invalid-p parent))
     (setf (luir:column-children parent) (list child child))
@@ -668,9 +575,7 @@
             (type-error () t)))
   ;; The obsolete list representation is rejected, not silently converted.
   (assert (handler-case
-              (progn (funcall (symbol-function 'frame)
-                             (%lui.tests.support:make-test-context)
-                             '((:label "old"))) nil)
+              (progn (funcall (symbol-function 'frame) (%lui.tests.support:make-test-context) '((:label "old"))) nil)
             (type-error () t))))
 
 (defun test-deferred-callbacks ()
@@ -681,19 +586,15 @@
                                   :on-activate
                                   (lambda ()
                                     (push :first order)
-                                    (setf (lui.retained:column-children parent)
-                                          (cl:vector)))))
-         (second (lui.retained:make-button "Second" :id :second
-                                   :on-activate (lambda () (push :second order)))))
-    (setf (lui.retained:column-children parent)
-          (cl:vector first second))
+                                    (setf (lui.retained:column-children parent) (cl:vector)))))
+         (second (lui.retained:make-button "Second" :id :second :on-activate (lambda () (push :second order)))))
+    (setf (lui.retained:column-children parent) (cl:vector first second))
     (frame context parent)
     (frame context parent
            (loop :for text :in '("First" "Second")
                  :collect (lui.protocols:event-make
                            :kind :activate :id
-                           (lui:element-id
-                            (element-with-value context text)))))
+                           (lui:element-id (element-with-value context text)))))
     (assert (equal (reverse order) '(:first :second)))
     (assert (%lui.tests.support:has-text-p context "Second"))
     (assert (lui:context-next-frame context))
@@ -707,11 +608,8 @@
          (result nil)
          (tree (cl:vector
                 (lui.retained:make-button "Redefine" :id :first
-                 :on-activate (lambda ()
-                                (setf (symbol-function callback)
-                                      (lambda () (push :new result)))))
-                (lui.retained:make-button "Call" :id :second
-                                  :on-activate callback)
+                 :on-activate (lambda () (setf (symbol-function callback) (lambda () (push :new result)))))
+                (lui.retained:make-button "Call" :id :second :on-activate callback)
                 (lui.retained:make-text-field :id :edit :on-change change))))
     (unwind-protect
          (progn
@@ -720,9 +618,7 @@
            (frame context tree)
            (frame context tree
                   (list (activate context :first) (activate context :second)
-                        (lui.protocols:event-make :kind :text
-                                              :id (retained-id :edit context)
-                                              :value "changed")))
+                        (lui.protocols:event-make :kind :text :id (retained-id :edit context) :value "changed")))
            (assert (equal (reverse result) '(:new "changed"))))
       (fmakunbound callback)
       (fmakunbound change))))
@@ -730,8 +626,7 @@
 (defun test-discarded-callbacks ()
   (let* ((context (%lui.tests.support:make-test-context))
          (calls 0)
-         (button (lui.retained:make-button "Go" :id :go
-                                   :on-activate (lambda () (incf calls))))
+         (button (lui.retained:make-button "Go" :id :go :on-activate (lambda () (incf calls))))
          (tree (cl:vector button)))
     (frame context tree)
     (let ((event (activate context :go)))
@@ -758,9 +653,7 @@
                           (setf (lui.retained:label-text child) "After")))))
     (frame context node)
     (assert (equal "Retained action"
-                   (lui:element-accessible-name
-                    (gethash (retained-id :container context)
-                             (lui:context-ids context)))))
+                   (lui:element-accessible-name (gethash (retained-id :container context) (lui:context-ids context)))))
     (frame context node
            (vector (lui.protocols:event-make :kind :press :x 0 :y 0)
                    (lui.protocols:event-make :kind :release :x 0 :y 0)))
@@ -775,13 +668,11 @@
     (funcall set-disabled nil node)
     (funcall set-callback nil node)
     (frame context node)
-    (let ((element (gethash (retained-id :container context)
-                           (lui:context-ids context))))
+    (let ((element (gethash (retained-id :container context) (lui:context-ids context))))
       (assert (not (lui:element-interactive-p element))))
     (funcall set-clickable t node)
     (frame context node)
-    (let ((element (gethash (retained-id :container context)
-                           (lui:context-ids context))))
+    (let ((element (gethash (retained-id :container context) (lui:context-ids context))))
       (assert (lui:element-interactive-p element)))
     (assert (= 1 count))))
 
@@ -795,10 +686,8 @@
                    #',(find-symbol (format nil "MAKE-~A" kind) package)
                    ,@(loop :for slot :in '(disabled-p on-activate clickable-p)
                            :for accessor :=
-                             (find-symbol (format nil "~A-~A" kind slot)
-                                          package)
-                           :collect `(lambda (value node)
-                                       (setf (,accessor node) value)))))))
+                             (find-symbol (format nil "~A-~A" kind slot) package)
+                           :collect `(lambda (value node) (setf (,accessor node) value)))))))
     (check row)
     (check column)
     (check panel)
@@ -813,12 +702,10 @@
          (button (lui.retained:make-button
                   "Context target" :id :target
                   :context-menu
-                  (lambda ()
-                    (when (lui:menu-item "Count action") (incf count)))))
+                  (lambda () (when (lui:menu-item "Count action") (incf count)))))
          (tree (lui.retained:make-panel :children (vector button))))
     (labels ((open-menu ()
-               (let ((box (lui:element-box
-                           (element-with-value context "Context target"))))
+               (let ((box (lui:element-box (element-with-value context "Context target"))))
                  (frame context tree
                         (list (lui.protocols:event-make
                                :kind :press :button :secondary
@@ -827,11 +714,9 @@
       (frame context tree)
       (open-menu)
       (assert (lui:context-popup-draw context))
-      (frame context tree (list (lui.protocols:event-make
-                                :kind :activate :key lui.key:enter)))
+      (frame context tree (list (lui.protocols:event-make :kind :activate :key lui.key:enter)))
       (assert (= 1 count))
-      (setf (lui.retained:node-context-menu button)
-            (lambda () (lui:menu-item "Replacement")))
+      (setf (lui.retained:node-context-menu button) (lambda () (lui:menu-item "Replacement")))
       (frame context tree)
       (open-menu)
       (assert (%lui.tests.support:visible-text-p context "Replacement"))
@@ -860,8 +745,7 @@
       (dolist (assignment '(nil t))
         (let* ((context (%lui.tests.support:make-test-context))
                (node (apply constructor
-                            (append args (list :default-value initial)
-                                    (unless assignment (list :value nil))))))
+                            (append args (list :default-value initial) (unless assignment (list :value nil))))))
           (when assignment (funcall (fdefinition (list 'setf reader)) nil node))
           (frame context node)
           (assert (null (funcall reader node))))))))
@@ -872,9 +756,7 @@
          (panel (luir:make-panel :id :panel :scroll-p t :scrollbar-p nil
                   :width (lui:fixed 10) :height (lui:fixed 4)
                   :children (luir:make-label "Tall" :height (lui:fixed 20)))))
-    (flet ((scrollbar-p ()
-             (lui::element-scrollbar-p
-              (gethash (retained-id :panel context) (lui:context-ids context)))))
+    (flet ((scrollbar-p () (lui::element-scrollbar-p (gethash (retained-id :panel context) (lui:context-ids context)))))
       (frame context panel)
       (assert (not (scrollbar-p)))
       (setf (luir:panel-scrollbar-p panel) t)
@@ -883,18 +765,15 @@
       (setf (luir:panel-scrollbar-p panel) nil)
       (frame context panel)
       (assert (not (scrollbar-p)))))
-  (lui:register-toolkit :retained-disabled-default :parent lui.toolkit:qt
-    :defaults '(:disabled-p t))
+  (lui:register-toolkit :retained-disabled-default :parent lui.toolkit:qt :defaults '(:disabled-p t))
   (let* ((context (%lui.tests.support:make-test-context))
          (button (luir:make-button "Action" :disabled-p nil)))
     (lui:with-toolkit (:retained-disabled-default)
       (frame context button)
-      (assert (not (lui:widget-disabled-p
-                    (lui:element-content (element-with-value context "Action")))))
+      (assert (not (lui:widget-disabled-p (lui:element-content (element-with-value context "Action")))))
       (setf (luir:button-disabled-p button) t)
       (frame context button)
-      (assert (lui:widget-disabled-p
-               (lui:element-content (element-with-value context "Action")))))))
+      (assert (lui:widget-disabled-p (lui:element-content (element-with-value context "Action")))))))
 
 (defun test-root-lists ()
   "Lists and vectors share root identity and removal rules."
@@ -916,8 +795,7 @@
          (node (luir:make-date-picker :value "2026-11-06" :disabled-p t)))
     (frame context node)
     (dolist (text '("11/06/2026" "▦"))
-      (assert (lui:widget-disabled-p
-               (lui:element-content (element-with-value context text)))))))
+      (assert (lui:widget-disabled-p (lui:element-content (element-with-value context text)))))))
 
 (defun test-boolean-predicates ()
   "Predicate accessors expose actual flags, never a truthy inheritance marker."
@@ -934,24 +812,19 @@
     (setf (luir:button-disabled-p button) t)
     (assert (eq t (luir:button-disabled-p button))))
   (assert (handler-case
-              (progn (funcall (symbol-function 'luir:make-button)
-                              "Action" :disabled-p :default) nil)
+              (progn (funcall (symbol-function 'luir:make-button) "Action" :disabled-p :default) nil)
             (type-error () t))))
 
 (defun test-retained-palette-inputs ()
   "Constructors and drawing support the same palette designators as scopes."
   (let ((context (%lui.tests.support:make-test-context)))
-    (dolist (palette (list :dark lui:+palette-dark+
-                          (lui:make-palette :foreground "#eeeeee"
-                                             :selection "#34465e")))
-      (let ((tree (luir:make-panel :palette palette
-                    :children (luir:make-label "Child"))))
+    (dolist (palette (list :dark lui:+palette-dark+ (lui:make-palette :foreground "#eeeeee" :selection "#34465e")))
+      (let ((tree (luir:make-panel :palette palette :children (luir:make-label "Child"))))
         (frame context tree)
         (let ((widget (lui:element-content (element-with-value context "Child"))))
           (assert (equal "#eeeeee" (lui:widget-foreground widget)))
           (assert (equal "#34465e" (lui:widget-color widget :selection)))))
-      (frame context (luir:make-label "Direct" :palette palette
-                       :foreground "#123456"))
+      (frame context (luir:make-label "Direct" :palette palette :foreground "#123456"))
       (let ((widget (lui:element-content (element-with-value context "Direct"))))
         (assert (equal "#123456" (lui:widget-foreground widget)))
         (assert (equal "#34465e" (lui:widget-color widget :selection)))))))

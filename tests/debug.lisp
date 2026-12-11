@@ -8,8 +8,7 @@
         (context (make-test-context)) (count 0) (show t) (page :a))
     (set-debugger-enabled t :context context :state state)
     (labels ((app ()
-               (column (:id :app :width (grow) :height (grow)
-                            :scroll-p t :scrollbar-p nil)
+               (column (:id :app :width (grow) :height (grow) :scroll-p t :scrollbar-p nil)
                  (when show
                    (when (with-toolkit (lui.toolkit:glass)
                            (%lui.tests.support::draw-button "Action" (list
@@ -18,30 +17,24 @@
                      (incf count)))
                  (row (:width (grow))
                    (when (with-toolkit (lui.toolkit:glass)
-                           (%lui.tests.support::draw-tab "A" (list :id
-                      :tab-a :selected-p (eq page :a))))
+                           (%lui.tests.support::draw-tab "A" (list :id :tab-a :selected-p (eq page :a))))
                      (setf page :a))
                    (when (with-toolkit (lui.toolkit:glass)
-                           (%lui.tests.support::draw-tab "B" (list :id
-                      :tab-b :selected-p (eq page :b))))
+                           (%lui.tests.support::draw-tab "B" (list :id :tab-b :selected-p (eq page :b))))
                      (setf page :b)))
                  (dotimes (i 200)
                    (glass-label (format nil "Row ~D" i) :id i))))
              (frame (&rest events)
                (with-frame (context 80 36 :events events)
                  (app)))
-             (node (id)
-               (gethash (widget-id id context) (context-ids
-                context)))
+             (node (id) (gethash (widget-id id context) (context-ids context)))
              (row-count ()
                (let ((count 0))
                  (walk-elements
                   (context-root context)
                   (lambda (node)
                      (let ((id (widget-key (element-id node))))
-                      (when (and (consp id) (eq (first id) :lui.debug)
-                                 (eq (second id) :row))
-                        (incf count)))))
+                      (when (and (consp id) (eq (first id) :lui.debug) (eq (second id) :row)) (incf count)))))
                  count)))
       ;; First-open rendering requests its first completed geometry snapshot.
       (frame)
@@ -49,19 +42,10 @@
       (frame)
       (assert (node (id :debugger)))
       (assert
-       (string= "Layout debugger"
-                (widget-text
-                 (element-content
-                  (aref (element-children (node (id :header)))
-                        0)))))
-      (assert (string= "Debugger width"
-                       (widget-text
-                        (element-content (node (id :resize))))))
+       (string= "Layout debugger" (widget-text (element-content (aref (element-children (node (id :header))) 0)))))
+      (assert (string= "Debugger width" (widget-text (element-content (node (id :resize))))))
       (assert (< 1 (row-count) (1+ (context-height context))))
-      (assert (string= "-" (widget-text
-                            (element-content
-                               (node (id :collapse (list :id
-                    (widget-id :app context))))))))
+      (assert (string= "-" (widget-text (element-content (node (id :collapse (list :id (widget-id :app context))))))))
       (let* ((rows (debugger-state-rows state))
              (last (entry-node (aref rows (1- (length rows))))))
         (assert (search "[offscreen]" (caption last))))
@@ -77,15 +61,13 @@
         (frame (event-make :kind :activate :id (id :row key)))
         (assert (equal key (debugger-state-selected state)))
         (assert (visible-text-p context "Bounds:"))
-        (setf (context-hover context) (widget-id (id :row key)
-                                        context))
+        (setf (context-hover context) (widget-id (id :row key) context))
         (frame)
         (let ((highlight (node (id :bounds))))
           (assert highlight)
           (assert (not (element-interactive-p highlight))))
         ;; The highlight is transparent to native/core pointer hit testing.
-        (frame (event-make :kind :press :x 1 :y 0)
-               (event-make :kind :release :x 1 :y 0))
+        (frame (event-make :kind :press :x 1 :y 0) (event-make :kind :release :x 1 :y 0))
         (assert (= 1 count))
         (setf show nil)
         (frame)
@@ -99,8 +81,7 @@
         (frame (event-make :kind :press :x (+ (box-x box) 0.25) :y 0)
                (event-make :kind :release :x (+ (box-x box) 0.25) :y 0))
         (assert (= 1 count))
-        (assert (not (equal (widget-key (context-hover context))
-                       :action))))
+        (assert (not (equal (widget-key (context-hover context)) :action))))
       ;; App tab navigation consumes the frame root; the debugger must persist.
       (setf (context-focus context) (widget-id :tab-a context))
       (frame (event-make :kind :key :key lui.key:right))
@@ -109,31 +90,22 @@
       ;; Background capture must not introduce a keyboard focus stop.
       (setf (context-focus context) (widget-id :tab-b context))
       (frame (event-make :kind :tab))
-      (assert (equal (widget-key (context-focus context)) (id
-              :close)))
+      (assert (equal (widget-key (context-focus context)) (id :close)))
       (frame (event-make :kind :tab :key lui.key:backward))
       (assert (eq (widget-key (context-focus context)) :tab-b))
       ;; Visible disclosure controls really collapse and expand their subtree.
-      (frame (event-make :kind :activate
-               :id (id :collapse (list :id
-                                              (widget-id :app context)))))
+      (frame (event-make :kind :activate :id (id :collapse (list :id (widget-id :app context)))))
       (frame)
       (assert (< (length (debugger-state-rows state)) 5))
-      (assert (string= "+" (widget-text
-                            (element-content
-                               (node (id :collapse (list :id
-                    (widget-id :app context))))))))
-      (frame (event-make :kind :activate
-               :id (id :collapse (list :id
-                                              (widget-id :app context)))))
+      (assert (string= "+" (widget-text (element-content (node (id :collapse (list :id (widget-id :app context))))))))
+      (frame (event-make :kind :activate :id (id :collapse (list :id (widget-id :app context)))))
       (frame)
       (assert (> (length (debugger-state-rows state)) 200))
       ;; A shrink while scrolled must still emit the remaining visible rows.
       (with-frame (context 80 36)
         (scroll-to (id :tree) 0 300)
         (app))
-      (setf (gethash (list :id (widget-id :app context))
-              (debugger-state-collapsed state)) t)
+      (setf (gethash (list :id (widget-id :app context)) (debugger-state-collapsed state)) t)
       (frame)
       (assert (< (length (debugger-state-rows state)) 5))
       (assert (plusp (row-count)))
@@ -148,11 +120,7 @@
     (labels ((frame (&rest events)
                (with-frame (context window 36 :events events)
                  (glass-label "App")))
-             (width ()
-               (box-width
-                (element-box
-                   (gethash (widget-id (id :debugger) context)
-                          (context-ids context))))))
+             (width () (box-width (element-box (gethash (widget-id (id :debugger) context) (context-ids context))))))
       (frame) (frame)
       (assert (= 32 (width)))
       (frame (event-make :kind :move :x 48 :y 10))
@@ -174,24 +142,19 @@
       (setf window 80)
       (frame) (frame)
       (assert (= 60 (width)))
-      (frame (event-make :kind :key :id (id :resize) :key
-                         lui.key:home))
+      (frame (event-make :kind :key :id (id :resize) :key lui.key:home))
       (assert (= 25 (width)))
-      (frame (event-make :kind :key :id (id :resize) :key
-                         lui.key:left))
+      (frame (event-make :kind :key :id (id :resize) :key lui.key:left))
       (assert (= 27 (width)))
-      (frame (event-make :kind :key :id (id :resize) :key
-                         lui.key:end))
+      (frame (event-make :kind :key :id (id :resize) :key lui.key:end))
       (assert (= 68 (width)))
-      (frame (event-make :kind :key :id (id :resize) :key
-                         lui.key:right))
+      (frame (event-make :kind :key :id (id :resize) :key lui.key:right))
       (assert (= 66 (width))))))
 
 (fn test-properties ()
   (let ((state (make-debugger-state))
         (context (make-test-context)) (*unit* 1))
-    (set-debugger-enabled t :context context :state state :toolkit
-      lui.toolkit:garnet)
+    (set-debugger-enabled t :context context :state state :toolkit lui.toolkit:garnet)
     (labels ((frame (&rest events)
                (with-frame (context 100 48 :events events)
                  (with-toolkit (lui.toolkit:garnet)
@@ -199,26 +162,20 @@
                                                          :value "Actual editor value"
                                             :background "#d0e0f0"
                                             :foreground "#101020")))))
-             (node (name)
-               (gethash (widget-id (id name) context)
-                        (context-ids context)))
+             (node (name) (gethash (widget-id (id name) context) (context-ids context)))
              (labels-named (text)
                (let ((found nil))
                  (walk-elements
                   (context-root context)
                   (lambda (node)
                     (let ((widget (element-content node)))
-                      (when (and (widget-p widget)
-                                 (eq (widget-kind widget) :label)
-                                 (string= text (widget-text widget)))
+                      (when (and (widget-p widget) (eq (widget-kind widget) :label) (string= text (widget-text widget)))
                         (push widget found)))))
                  found)))
       (frame) (frame)
       (assert (null (node :details)))
       (let ((initial (box-height (element-box (node :tree)))))
-        (frame (event-make :kind :activate
-                 :id (id :row (list :id (widget-id
-                                                     :field context)))))
+        (frame (event-make :kind :activate :id (id :row (list :id (widget-id :field context)))))
         (assert (node :details))
         (assert (< (box-height (element-box (node :tree))) (* 0.5 initial))))
       (dolist (title '("Geometry" "Layout" "Appearance" "Content" "Input"))
@@ -230,39 +187,23 @@
       (assert (labels-named "Idle"))
       (assert (null (labels-named "Position:")))
       (assert (null (labels-named "Scroll:")))
-      (assert (every (lambda (widget)
-                       (eq :normal (widget-font-weight widget)))
-                     (labels-named "Actual editor value")))
-      (assert (string= "×"
-                       (widget-text (element-content (node :close-details)))))
-      (assert (string= "Close details"
-                       (widget-accessible-name
-                        (element-content (node :close-details)))))
-      (assert (eq :horizontal
-                  (widget-orientation
-                   (element-content (node :details-resize)))))
+      (assert (every (lambda (widget) (eq :normal (widget-font-weight widget))) (labels-named "Actual editor value")))
+      (assert (string= "×" (widget-text (element-content (node :close-details)))))
+      (assert (string= "Close details" (widget-accessible-name (element-content (node :close-details)))))
+      (assert (eq :horizontal (widget-orientation (element-content (node :details-resize)))))
       (let ((split (box-height (element-box (node :property-pane)))))
-        (frame (event-make :kind :key :id (id :details-resize)
-                           :key lui.key:up))
+        (frame (event-make :kind :key :id (id :details-resize) :key lui.key:up))
         (assert (> (box-height (element-box (node :property-pane))) split))
-        (frame (event-make :kind :key :id (id :details-resize)
-                           :key lui.key:down))
+        (frame (event-make :kind :key :id (id :details-resize) :key lui.key:down))
         (assert (= (box-height (element-box (node :property-pane))) split)))
-      (frame (event-make :kind :key :id (id :details-resize)
-                         :key lui.key:home))
+      (frame (event-make :kind :key :id (id :details-resize) :key lui.key:home))
       (assert (node :tree))
-      (assert (equal (list :id (widget-id :field context))
-                (debugger-state-selected state)))
-      (frame (event-make :kind :activate
-               :id (id :row (list :id (widget-id
-                                                   :field context)))))
+      (assert (equal (list :id (widget-id :field context)) (debugger-state-selected state)))
+      (frame (event-make :kind :activate :id (id :row (list :id (widget-id :field context)))))
       (assert (null (debugger-state-selected state)))
       (assert (null (node :details)))
-      (frame (event-make :kind :activate
-               :id (id :row (list :id (widget-id
-                                                   :field context)))))
-      (frame (event-make :kind :activate
-                         :id (id :close-details)))
+      (frame (event-make :kind :activate :id (id :row (list :id (widget-id :field context)))))
+      (frame (event-make :kind :activate :id (id :close-details)))
       (assert (debugger-state-open-p state))
       (assert (null (debugger-state-selected state)))
       (assert (null (debugger-state-details-height state)))
@@ -274,10 +215,8 @@
       (assert (labels-named "Idle"))
       (assert (null (labels-named "Focused")))
       (assert (null (labels-named "Pressed")))))
-  (assert (= 163 (length (property-text
-                          (make-string 1000 :initial-element #\x)))))
-  (assert (< (length (property-text
-                      (make-list 1000 :initial-element '(1 2 3)))) 150)))
+  (assert (= 163 (length (property-text (make-string 1000 :initial-element #\x)))))
+  (assert (< (length (property-text (make-list 1000 :initial-element '(1 2 3)))) 150)))
 
 (fn test-selection-reveal ()
   (let ((state (make-debugger-state))
@@ -292,9 +231,7 @@
              (frame (&rest events)
                (with-frame (context 80 36 :events events)
                  (app)))
-             (selected ()
-               (gethash (widget-id (id :row key) context)
-                        (context-ids context))))
+             (selected () (gethash (widget-id (id :row key) context) (context-ids context))))
       (frame) (frame)
       (setf key (list :id (widget-id '(:item 20) context)))
       (setf (debugger-state-selected state) key)
@@ -306,8 +243,7 @@
         ;; The same visible row can immediately dismiss its properties.
         (let ((x (+ (box-x clip) (/ (box-width clip) 2)))
               (y (+ (box-y clip) 0.5)))
-          (frame (event-make :kind :press :x x :y y)
-                 (event-make :kind :release :x x :y y))))
+          (frame (event-make :kind :press :x x :y y) (event-make :kind :release :x x :y y))))
       (assert (null (debugger-state-selected state)))
       (frame (event-make :kind :activate :id (id :row key)))
       (frame)
@@ -326,13 +262,9 @@
     (labels ((frame (&rest events)
                (with-frame (context 100 48 :events events)
                  (%lui.tests.support::draw-button "Item" (list :id :item))))
-             (node (kind)
-               (gethash (widget-id (id kind) context)
-                        (context-ids context)))
+             (node (kind) (gethash (widget-id (id kind) context) (context-ids context)))
              (select ()
-               (frame (event-make :kind :activate
-                        :id (id :row (list :id
-                  (widget-id :item context)))))
+               (frame (event-make :kind :activate :id (id :row (list :id (widget-id :item context)))))
                (frame)))
       (frame) (frame) (select)
       (let* ((rail (element-box (node :details-resize)))
@@ -341,8 +273,7 @@
         (frame (event-make :kind :press :x x :y y))
         (assert (= height (box-height (element-box (node :property-pane)))))
         (frame (event-make :kind :move :x x :y (- y 3)))
-        (assert (= (+ height 3)
-                   (box-height (element-box (node :property-pane)))))
+        (assert (= (+ height 3) (box-height (element-box (node :property-pane)))))
         (frame (event-make :kind :release :x x :y (- y 3)))
         (assert (null (debugger-state-details-grab state))))
       (let* ((rail (element-box (node :details-resize)))
@@ -355,8 +286,7 @@
       (assert (node :tree))
       (select)
       (assert (> (box-height (element-box (node :property-pane))) 6))
-      (frame (event-make :kind :key :id (id :details-resize)
-                         :key lui.key:end))
+      (frame (event-make :kind :key :id (id :details-resize) :key lui.key:end))
       (assert (null (node :details)))
       (assert (null (debugger-state-selected state))))))
 
@@ -375,51 +305,35 @@
                       (let* ((label (eq :label (widget-kind widget)))
                              (extra (if label 0 24))
                              (font-text-width (* 8 (length (widget-text widget))))
-                             (line-width (max 1 (- (or available
-                                                       (+ font-text-width extra))
-                                                   extra)))
+                             (line-width (max 1 (- (or available (+ font-text-width extra)) extra)))
                              (lines (max 1 (ceiling font-text-width line-width)))
-                             (font-line-height (if (eq style
-                               lui.toolkit:garnet) 26 20)))
-                        (values (+ font-text-width extra)
-                                (+ (* lines font-line-height)
-                                   (if label 0 16))))))))
+                             (font-line-height (if (eq style lui.toolkit:garnet) 26 20)))
+                        (values (+ font-text-width extra) (+ (* lines font-line-height) (if label 0 16))))))))
              (state (make-debugger-state)))
-        (set-debugger-enabled t :context context :state state
-          :toolkit style)
+        (set-debugger-enabled t :context context :state state :toolkit style)
         (labels ((frame (&rest events)
                    (with-frame (context width height :events events)
-                     (%lui.tests.support::draw-button "Item" (list :id
-                                                              :item))))
-                 (node (name)
-                   (gethash (widget-id (id name) context)
-                            (context-ids context)))
+                     (%lui.tests.support::draw-button "Item" (list :id :item))))
+                 (node (name) (gethash (widget-id (id name) context) (context-ids context)))
                  (fully-visible (node)
                    (let ((box (element-box node))
                          (clip (element-clip node)))
                      (assert (>= (box-height clip) (box-height box)))
                      (assert (>= (box-width clip) (box-width box)))
                      (assert
-                      (<= (nth-value 1
-                            (funcall (element-measure node) (element-content node)
-                                     (box-width box)))
+                      (<= (nth-value 1 (funcall (element-measure node) (element-content node) (box-width box)))
                           (box-height box))))))
           (frame) (frame)
-          (frame (event-make :kind :activate
-                   :id (id :row (list :id (widget-id
-                                                       :item context)))))
+          (frame (event-make :kind :activate :id (id :row (list :id (widget-id :item context)))))
           ;; Check the reported width and the narrow, wrapped-title variant.
           (dolist (sidebar-width '(40 25))
             (setf (debugger-state-width state) sidebar-width)
-            (frame (event-make :kind :key :key lui.key:home
-                               :id (id :details-resize)))
+            (frame (event-make :kind :key :key lui.key:home :id (id :details-resize)))
             (fully-visible (node :close))
             (fully-visible (aref (element-children (node :header)) 0))
             (let ((pane (element-box (node :property-pane))))
-              (assert (<= (+ (box-y pane) (box-height pane))
-                          (- height (resolve-units (units 1))))))
-            (when compact
-              (assert (visible-text-p context "Close"))))
+              (assert (<= (+ (box-y pane) (box-height pane)) (- height (resolve-units (units 1))))))
+            (when compact (assert (visible-text-p context "Close"))))
           (frame (event-make :kind :activate :id (id :close)))
           (assert (not (debugger-state-open-p state))))))))
 
@@ -430,28 +344,21 @@
     (labels ((frame (&rest events)
                (with-frame (context 100 48 :events events)
                  (%lui.tests.support::draw-button "Item" (list :id :item))))
-             (node (name)
-               (gethash (widget-id (id name) context)
-                        (context-ids context)))
+             (node (name) (gethash (widget-id (id name) context) (context-ids context)))
              (extent (axis)
                (if (eq axis :resize)
                    (box-width (element-box (node :debugger)))
                    (box-height (element-box (node :property-pane)))))
-             (grab (axis)
-               (if (eq axis :resize) (debugger-state-grab state)
-                   (debugger-state-details-grab state)))
+             (grab (axis) (if (eq axis :resize) (debugger-state-grab state) (debugger-state-details-grab state)))
              (point (axis)
                (let ((box (element-box (node axis))))
-                 (values (+ (box-x box) (/ (box-width box) 2))
-                         (+ (box-y box) (/ (box-height box) 2)))))
+                 (values (+ (box-x box) (/ (box-width box) 2)) (+ (box-y box) (/ (box-height box) 2)))))
              (input (kind axis x y delta buttons)
                (event-make :kind kind :buttons buttons
                            :x (- x (if (eq axis :resize) delta 0))
                            :y (- y (if (eq axis :details-resize) delta 0)))))
       (frame) (frame)
-      (frame (event-make :kind :activate
-               :id (id :row (list :id (widget-id
-                                                   :item context)))))
+      (frame (event-make :kind :activate :id (id :row (list :id (widget-id :item context)))))
       (dolist (axis '(:resize :details-resize))
         (multiple-value-bind (x y) (point axis)
           (let ((before (extent axis)))
@@ -464,8 +371,7 @@
             (assert (= (+ before 3) (extent axis)))
             (assert (null (grab axis)))
             (assert (null (widget-key (context-active context))))
-            (assert (not (gethash (id axis)
-                                 (context-activated context))))))
+            (assert (not (gethash (id axis) (context-activated context))))))
         (multiple-value-bind (x y) (point axis)
           (let ((before (extent axis)))
             (frame (input :move axis x y 0 0))
@@ -496,9 +402,7 @@
   (let* ((context (make-test-context))
          (text (copy-seq "Alpha"))
          (widget (make-widget :kind :label :text text))
-         (node (make-element :content widget :box (box-make :width 10 :height
-              1)
-                             :clip (box-make :width 10 :height 1)))
+         (node (make-element :content widget :box (box-make :width 10 :height 1) :clip (box-make :width 10 :height 1)))
          (first nil) (second nil))
     (flet ((caption ()
              (with-frame (context 80 36)
@@ -535,12 +439,8 @@
                (with-frame (context 80 36)
                  (column (:id :app :width (grow))
                    (dotimes (i 200)
-                     (label (format nil "Row ~D" i)
-                       :id i :height (fixed 10))))))
-             (box (name)
-               (element-box (gethash (widget-id (id name)
-                                       context)
-                                    (context-ids context)))))
+                     (label (format nil "Row ~D" i) :id i :height (fixed 10))))))
+             (box (name) (element-box (gethash (widget-id (id name) context) (context-ids context)))))
       (frame) (frame)
       (setf (context-page-top context) 500)
       (frame) (frame)
@@ -552,13 +452,10 @@
         (maphash (lambda (key node)
                    (declare (ignore node))
                    (setf key (widget-key key))
-                   (when (and (consp key) (eq (first key) :lui.debug)
-                              (eq (second key) :row))
-                     (incf rows)))
+                   (when (and (consp key) (eq (first key) :lui.debug) (eq (second key) :row)) (incf rows)))
                  (context-ids context))
         (assert (< 1 rows 38)))
-      (setf (debugger-state-selected state) (list :id
-          (widget-id :app context)))
+      (setf (debugger-state-selected state) (list :id (widget-id :app context)))
       (frame)
       (assert (< (box-height (box :property-pane)) 36))
       (set-debugger-enabled nil :context context)
@@ -575,6 +472,5 @@
   (test-properties)
   (test-resizing)
   (test-tree)
-  (format t
-    "Debugger snapshots, virtual rows, details and clipping passed.~%")
+  (format t "Debugger snapshots, virtual rows, details and clipping passed.~%")
   t)

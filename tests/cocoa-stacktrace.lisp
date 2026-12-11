@@ -8,22 +8,18 @@
 (in-package #:%lui.tests.cocoa-stacktrace)
 
 (fn trace-value ()
-  (lui.backend:cocoa-message lui.backend:cocoa-object
-                      (lui.backend:cocoa-objc-class "NSThread") "callStackSymbols"))
+  (lui.backend:cocoa-message lui.backend:cocoa-object (lui.backend:cocoa-objc-class "NSThread") "callStackSymbols"))
 
 (fn trace-count ((count integer) &optional null-p)
   (sb-alien:alien-funcall
-   (sb-alien:extern-alien "test_trace"
-     (function sb-alien:void sb-alien:unsigned-long sb-alien:int))
+   (sb-alien:extern-alien "test_trace" (function sb-alien:void sb-alien:unsigned-long sb-alien:int))
    count (if null-p 1 0)))
 
 (fn restored-p ()
-  (= 1 (sb-alien:alien-funcall
-        (sb-alien:extern-alien "test_restored" (function sb-alien:int)))))
+  (= 1 (sb-alien:alien-funcall (sb-alien:extern-alien "test_restored" (function sb-alien:int)))))
 
 (fn drains ()
-  (sb-alien:alien-funcall
-   (sb-alien:extern-alien "test_drains" (function sb-alien:int))))
+  (sb-alien:alien-funcall (sb-alien:extern-alien "test_drains" (function sb-alien:int))))
 
 (fn check-cleanup ((before integer))
   (assert (restored-p))
@@ -35,30 +31,25 @@
   (let ((before (drains))
         (*error-output* (make-string-output-stream)))
     (trace-count 0)
-    (assert (zerop (lui.backend:cocoa-message sb-alien:unsigned-long
-                                     (trace-value) "count")))
+    (assert (zerop (lui.backend:cocoa-message sb-alien:unsigned-long (trace-value) "count")))
     (assert (eq :returned
                 (lui.backend:cocoa-call-with-stacktrace-guard
                  (lambda ()
                    (dolist (null-p '(nil t nil))
                      (trace-count 0 null-p)
-                     (assert (= 1 (lui.backend:cocoa-message sb-alien:unsigned-long
-                                                     (trace-value) "count"))))
+                     (assert (= 1 (lui.backend:cocoa-message sb-alien:unsigned-long (trace-value) "count"))))
                    (assert lui.backend:*cocoa-stacktrace-reported-p*)
                    (trace-count 5)
                    (let ((trace (trace-value)))
-                     (assert (= 5 (lui.backend:cocoa-message sb-alien:unsigned-long
-                                                     trace "count")))
+                     (assert (= 5 (lui.backend:cocoa-message sb-alien:unsigned-long trace "count")))
                      (assert (= (sb-sys:sap-int trace)
                                 (sb-sys:sap-int
                                  (sb-alien:alien-funcall
-                                  (sb-alien:extern-alien "test_original"
-                                    (function lui.backend:cocoa-object)))))))
+                                  (sb-alien:extern-alien "test_original" (function lui.backend:cocoa-object)))))))
                    (let ((entered nil))
                      (assert (eq :blocked
                                  (handler-case
-                                     (lui.backend:cocoa-call-with-stacktrace-guard
-                                      (lambda () (setf entered t)))
+                                     (lui.backend:cocoa-call-with-stacktrace-guard (lambda () (setf entered t)))
                                    (error () :blocked))))
                      (assert (null entered)))
                    :returned))))
@@ -89,45 +80,34 @@
     (unwind-protect
          (sb-alien:with-alien-callable
              ((observe sb-alien:int ()
-                       (assert (null (intersection
-                                      traps (getf
-                                             (sb-int:get-floating-point-modes)
-                                             :traps))))
+                       (assert (null (intersection traps (getf (sb-int:get-floating-point-modes) :traps))))
                        (incf observed)
                        (sb-int:set-floating-point-modes :rounding-mode :zero)
                        1))
            (sb-alien:alien-funcall
-            (sb-alien:extern-alien "test_observer"
-              (function sb-alien:void lui.backend:cocoa-object))
+            (sb-alien:extern-alien "test_observer" (function sb-alien:void lui.backend:cocoa-object))
             (sb-alien:alien-sap observe))
-           (sb-int:set-floating-point-modes
-            :traps traps :current-exceptions nil :accrued-exceptions nil)
+           (sb-int:set-floating-point-modes :traps traps :current-exceptions nil :accrued-exceptions nil)
            (let ((before (sb-int:get-floating-point-modes)))
              (trace-count 3)
-             (lui.backend:cocoa-call-with-stacktrace-guard
-              (lambda () (trace-value)))
+             (lui.backend:cocoa-call-with-stacktrace-guard (lambda () (trace-value)))
              (assert (= observed 1))
              (assert (equal before (sb-int:get-floating-point-modes)))))
       (sb-alien:alien-funcall
-       (sb-alien:extern-alien "test_observer"
-         (function sb-alien:void lui.backend:cocoa-object)) (sb-sys:int-sap 0))
+       (sb-alien:extern-alien "test_observer" (function sb-alien:void lui.backend:cocoa-object)) (sb-sys:int-sap 0))
       (apply #'sb-int:set-floating-point-modes original))))
 
 (fn counter ((which integer))
-  (sb-alien:alien-funcall
-   (sb-alien:extern-alien "test_counter"
-     (function sb-alien:int sb-alien:int)) which))
+  (sb-alien:alien-funcall (sb-alien:extern-alien "test_counter" (function sb-alien:int sb-alien:int)) which))
 
 (fn last-fill ()
-  (sb-alien:alien-funcall
-   (sb-alien:extern-alien "test_last_fill" (function lui.backend:cocoa-object))))
+  (sb-alien:alien-funcall (sb-alien:extern-alien "test_last_fill" (function lui.backend:cocoa-object))))
 
 (fn test-selector-cache ()
   (let ((before (counter 0)))
     (let ((lui.backend:*cocoa-selectors* (make-hash-table :test 'equal)))
       (let ((first (lui.backend:cocoa-selector "fixtureCacheSelector")))
-        (assert (lui.backend:cocoa-same-object-p
-                 first (lui.backend:cocoa-selector (copy-seq "fixtureCacheSelector"))))
+        (assert (lui.backend:cocoa-same-object-p first (lui.backend:cocoa-selector (copy-seq "fixtureCacheSelector"))))
         (assert (= (1+ before) (counter 0)))))
     (let ((lui.backend:*cocoa-selectors* (make-hash-table :test 'equal)))
       (lui.backend:cocoa-selector "fixtureCacheSelector")
@@ -166,17 +146,14 @@
                     (setf (font-size font) (+ size 4))
                     (lui.backend:cocoa-text font "AV" 0 0 "#000000"))
                (setf (font-size font) size)))
-           (lui.backend:cocoa-text
-            (font-face font :monospace :bold) "AV" 0 0 "#000000")
+           (lui.backend:cocoa-text (font-face font :monospace :bold) "AV" 0 0 "#000000")
            (assert (= (+ builds 3) (counter 1)))
            (let ((text (copy-seq "Mutable")))
              (lui.backend:cocoa-text font text 0 0 "#000000")
              (setf (char text 0) #\m)
              (lui.backend:cocoa-text font text 0 0 "#000000")
-             (assert (gethash (list font (font-size font) "Mutable")
-                              cache))
-             (assert (gethash (list font (font-size font) "mutable")
-                              cache)))
+             (assert (gethash (list font (font-size font) "Mutable") cache))
+             (assert (gethash (list font (font-size font) "mutable") cache)))
            (assert (= (+ builds 5) (counter 1)))
            ;; Both Lisp error and nonlocal exit restore native graphics state.
            (dolist (exit '(:error :throw))
@@ -214,8 +191,7 @@
     (unwind-protect
          (progn
            (dotimes (i 256)
-             (lui.backend:cocoa-text font (format nil "Text ~D" i)
-                                    0 0 "#000000"))
+             (lui.backend:cocoa-text font (format nil "Text ~D" i) 0 0 "#000000"))
            (assert (= 256 (hash-table-count cache)))
            (assert (= releases (counter 3)))
            (lui.backend:cocoa-text font "Next" 0 0 "#000000")
@@ -240,15 +216,13 @@
          (let ((path (lui.backend:cocoa-cached-shape contours)))
            (dotimes (frame 100)
              (assert (lui.backend:cocoa-same-object-p
-                      path (lui.backend:cocoa-cached-shape
-                       (map 'contours #'copy-seq contours)))))
+                      path (lui.backend:cocoa-cached-shape (map 'contours #'copy-seq contours)))))
            (assert (= (1+ builds) (counter 1)))
            (assert (= (1+ retains) (counter 2)))
            (assert (= releases (counter 3))))
       (lui.backend:cocoa-clear-paths cache))
     (assert (= (1+ releases) (counter 3)))
-    (assert (zerop (hash-table-count
-                    (lui.backend:cocoa-app-shape-paths lui.backend:*cocoa-app*))))
+    (assert (zerop (hash-table-count (lui.backend:cocoa-app-shape-paths lui.backend:*cocoa-app*))))
     (lui.backend:cocoa-clear-paths cache)
     (assert (= (1+ releases) (counter 3)))))
 

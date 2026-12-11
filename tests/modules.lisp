@@ -6,8 +6,7 @@
 
 ;; Key symbols remain isolated from CL and are not protocol reexports.
 (assert (member (find-package :cl) (package-use-list :lui.key)))
-(dolist (key '(lui.key:quote lui.key:equal lui.key:t
-               lui.key:space lui.key:delete))
+(dolist (key '(lui.key:quote lui.key:equal lui.key:t lui.key:space lui.key:delete))
   (assert (eq key (symbol-value key)))
   (assert (not (eq key (find-symbol (symbol-name key) :cl)))))
 (assert (eq #\t (lui.key:key->char lui.key:t)))
@@ -38,10 +37,8 @@
 (assert *closed*)
 
 (let* ((allow-close nil)
-       (backend (lui.protocols:backend-create :raw nil
-                  :on-close (lambda () allow-close))))
-  (lui.protocols:backend-update backend 100 80
-    (lambda () (lui.protocols:backend-request-close backend)))
+       (backend (lui.protocols:backend-create :raw nil :on-close (lambda () allow-close))))
+  (lui.protocols:backend-update backend 100 80 (lambda () (lui.protocols:backend-request-close backend)))
   (lui.protocols:backend-draw backend nil)
   (assert (not (lui.protocols:backend-close-p backend)))
   (setf allow-close t)
@@ -57,8 +54,7 @@
 (asdf:load-system "lui/retained")
 ;; Custom loops may never create shared backend state; RUN still validates rates.
 (assert (handler-case
-            (progn (lui:run (lambda () (error "Must not run"))
-                           :backend :test-engine :min-fps 0) nil)
+            (progn (lui:run (lambda () (error "Must not run")) :backend :test-engine :min-fps 0) nil)
           (lui.protocols:configuration-error () t)))
 (assert (null (find-package "LUI.BACKEND")))
 ;; Contexts share the same state and deadline implementation as raw backends.
@@ -74,8 +70,7 @@
 ;; Readiness means a completed frame, including direct WITH-FRAME users.
 (let ((context (lui:make-context)))
   (assert (not (lui.protocols:backend-ready-p context)))
-  (lui:call-with-frame context 20 10
-    (lambda () (assert (not (lui.protocols:backend-ready-p context)))))
+  (lui:call-with-frame context 20 10 (lambda () (assert (not (lui.protocols:backend-ready-p context)))))
   (assert (lui.protocols:backend-ready-p context))
   (handler-case
       (lui:call-with-frame context 20 10 (lambda () (error "Aborted frame")))

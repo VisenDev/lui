@@ -5,33 +5,27 @@
 
 (defun nodes (context predicate)
   (let ((result nil))
-    (walk-elements
-     (context-root context)
-     (lambda (node) (when (funcall predicate node) (push node result))))
+    (walk-elements (context-root context) (lambda (node) (when (funcall predicate node) (push node result))))
     (nreverse result)))
 
 (defun has-label (context text)
   (nodes context
          (lambda (node)
            (let ((widget (element-content node)))
-             (and (widget-p widget) (eq (widget-kind widget) :label)
-                  (string= text (widget-text widget)))))))
+             (and (widget-p widget) (eq (widget-kind widget) :label) (string= text (widget-text widget)))))))
 
 (defun frame (context draw &rest events)
   (with-frame (context 100 40 :events events) (funcall draw)))
 
 (defun node-with-id (context id)
-  (first (nodes context (lambda (node) (equal id (widget-key (element-id
-                node)))))))
+  (first (nodes context (lambda (node) (equal id (widget-key (element-id node)))))))
 
 (defun test-live-widgets ()
   (let* ((lui.protocols:*unit* 1) (context (make-test-context))
          (draw (%lui.docs:make-docs)) (other (%lui.docs:make-docs))
          (second (make-test-context)))
-    (labels ((widget (id)
-               (element-content (node-with-id context id)))
-             (activate (id)
-               (frame context draw (lui.protocols:event-make :kind :activate :id id))))
+    (labels ((widget (id) (element-content (node-with-id context id)))
+             (activate (id) (frame context draw (lui.protocols:event-make :kind :activate :id id))))
       (frame context draw)
       (assert (has-label context "FPS: measuring… · Layout: measuring…"))
       ;; Cadence includes waits; layout time averages only measured work.
@@ -57,25 +51,20 @@
       (activate '(:docs-guide :positioning))
       (assert (has-label context "Manual positioning"))
       (activate '(:docs-guide :previews))
-      (dolist (kind '(:label :button :tab :checkbox :slider :text-field
-                     :cell :list-item :gauge :canvas :panel))
+      (dolist (kind '(:label :button :tab :checkbox :slider :text-field :cell :list-item :gauge :canvas :panel))
         (assert (nodes context
                        (lambda (node)
                          (let ((widget (element-content node)))
-                           (and (widget-p widget)
-                                (eq kind (widget-kind widget))))))))
+                           (and (widget-p widget) (eq kind (widget-kind widget))))))))
       (assert (has-label context "First child"))
       (assert (has-label context "Center"))
       (activate :docs-preview-button)
       (assert (has-label context "Button clicks: 1"))
       (activate :docs-preview-checkbox)
       (assert (null (widget-value (widget :docs-preview-checkbox))))
-      (frame context draw (lui.protocols:event-make :kind :change :id :docs-preview-slider
-                                      :value 0.8))
-      (assert (< (abs (- 0.8 (widget-value (widget :docs-preview-gauge))))
-                 0.00001))
-      (frame context draw (lui.protocols:event-make :kind :change :id :docs-preview-text
-                                      :value "Changed"))
+      (frame context draw (lui.protocols:event-make :kind :change :id :docs-preview-slider :value 0.8))
+      (assert (< (abs (- 0.8 (widget-value (widget :docs-preview-gauge)))) 0.00001))
+      (frame context draw (lui.protocols:event-make :kind :change :id :docs-preview-text :value "Changed"))
       (assert (equal "Changed" (widget-value (widget :docs-preview-text))))
       (activate '(:docs-preview-tab :two))
       (frame context draw)
@@ -89,26 +78,20 @@
       (activate :docs-preview-panel)
       (assert (has-label context "Panel actions: 1"))
       ;; The same live declarations follow every selected toolkit.
-      (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
-        lui.toolkit:macos lui.toolkit:qt))
+      (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet lui.toolkit:macos lui.toolkit:qt))
         (activate :docs-toolkit)
         (frame context draw)
         (assert (eq style (widget-style (widget :docs-preview-checkbox)))))
       (dolist (palette '(:light :dark :ocean :forest :default))
         (activate :docs-palette)
         (frame context draw)
-        (assert (has-label context (format nil "Palette: ~A"
-                (string-capitalize (symbol-name palette)))))
-        (assert (string= "Changed" (widget-value (widget
-                  :docs-preview-text)))))
+        (assert (has-label context (format nil "Palette: ~A" (string-capitalize (symbol-name palette)))))
+        (assert (string= "Changed" (widget-value (widget :docs-preview-text)))))
       (frame second other)
-      (frame second other (lui.protocols:event-make :kind :activate
-                                      :id '(:docs-guide :previews)))
+      (frame second other (lui.protocols:event-make :kind :activate :id '(:docs-guide :previews)))
       (assert (has-label second "Button clicks: 0"))
       (assert (string= "Edit this example"
-                       (widget-value
-                        (element-content
-                         (node-with-id second :docs-preview-text))))))))
+                       (widget-value (element-content (node-with-id second :docs-preview-text))))))))
 
 (defun test-narrow-reference ()
   (let* ((lui.protocols:*unit* 1) (context (make-test-context))
@@ -123,8 +106,7 @@
       (assert (node-with-id context :docs-detail))
       (narrow (lui.protocols:event-make :kind :activate :id '(:docs-package "lui")))
       (assert (null (node-with-id context :docs-detail)))
-      (assert (> (lui.protocols:box-height
-                  (element-box (node-with-id context :docs-entries))) 20))
+      (assert (> (lui.protocols:box-height (element-box (node-with-id context :docs-entries))) 20))
       (narrow (lui.protocols:event-make :kind :activate :id '(:docs-entry 0)))
       (assert (node-with-id context :docs-preview-button))
       (narrow)
@@ -137,10 +119,8 @@
       (assert (null (node-with-id context :docs-detail))))))
 
 (defun test-symbol-wrapping ()
-  (assert (equal (format nil "lui:AVAILABLE-~%BACKENDS")
-                 (%lui.docs::wrap-symbol "lui:AVAILABLE-BACKENDS" 18)))
-  (assert (equal (format nil "abcdef~%ghij")
-                 (%lui.docs::wrap-symbol "abcdefghij" 6)))
+  (assert (equal (format nil "lui:AVAILABLE-~%BACKENDS") (%lui.docs::wrap-symbol "lui:AVAILABLE-BACKENDS" 18)))
+  (assert (equal (format nil "abcdef~%ghij") (%lui.docs::wrap-symbol "abcdefghij" 6)))
   (let* ((lui.protocols:*unit* 8)
          (title "lui:AN-EXCEPTIONALLY-LONG-PUBLIC-SYMBOL-WITHOUT-TRUNCATION")
          (draw (%lui.docs:make-docs
@@ -152,19 +132,14 @@
             :measure
             (lambda (widget width)
               (let* ((extra (if (eq (widget-kind widget) :label) 0 24))
-                     (lines (test-lines (widget-text widget)
-                                        (when width
-                                          (/ (max 1 (- width extra)) 8)))))
-                (values (+ extra (* 8 (reduce #'max lines :key #'length)))
-                        (+ extra (* 16 (length lines))))))))
+                     (lines (test-lines (widget-text widget) (when width (/ (max 1 (- width extra)) 8)))))
+                (values (+ extra (* 8 (reduce #'max lines :key #'length))) (+ extra (* 16 (length lines))))))))
          (previous nil))
     (dolist (width '(720 1000 520 720))
       (with-frame (context width 600) (funcall draw))
       (when (< width 640)
         (with-frame (context width 600
-                             :events (list (lui.protocols:event-make
-                                            :kind :activate
-                                            :id '(:docs-package nil))))
+                             :events (list (lui.protocols:event-make :kind :activate :id '(:docs-package nil))))
           (funcall draw)))
       (let* ((row (node-with-id context '(:docs-entry 0)))
              (caption (widget-text (element-content row)))
@@ -174,11 +149,9 @@
         ;; Include both DOM padding and the narrower native text insets.
         (assert (<= (+ 24 (* 8 (reduce #'max lines :key #'length)))
                     (+ 0.001 (lui.protocols:box-width (element-box row)))))
-        (assert (>= (lui.protocols:box-height (element-box row))
-                    (+ 12 (* 16 (length lines)))))
+        (assert (>= (lui.protocols:box-height (element-box row)) (+ 12 (* 16 (length lines)))))
       (let ((pane (node-with-id context :docs-entries)))
-        (when (and previous (= width 1000))
-          (assert (> (lui.protocols:box-width (element-box pane)) previous)))
+        (when (and previous (= width 1000)) (assert (> (lui.protocols:box-width (element-box pane)) previous)))
         (setf previous (lui.protocols:box-width (element-box pane))))))))
 
 (defun test-scrolled-selection ()
@@ -186,8 +159,7 @@
          (draw (%lui.docs:make-docs
                 :entries
                 (loop :for i :below 100
-                      :collect (list :package "lui" :name (format nil "ROW~D"
-                  i)
+                      :collect (list :package "lui" :name (format nil "ROW~D" i)
                                      :kind :function :signature "()"
                                      :documentation "An entry.")))))
     (frame context draw)
@@ -214,11 +186,8 @@
          (other (make-test-context))
          (draw (%lui.docs:make-docs)) (second (%lui.docs:make-docs)))
     (frame context draw)
-    (assert (string= "Show Debugger"
-                     (widget-text
-                      (element-content (node-with-id context :docs-debug)))))
-    (frame context draw
-           (lui.protocols:event-make :kind :activate :id '(:docs-guide :debug)))
+    (assert (string= "Show Debugger" (widget-text (element-content (node-with-id context :docs-debug)))))
+    (frame context draw (lui.protocols:event-make :kind :activate :id '(:docs-guide :debug)))
     (assert (has-label context "Debugger"))
     (assert (node-with-id context :docs-open-debug))
     (assert (not (debugger-enabled-p context)))
@@ -227,8 +196,7 @@
     (assert (node-with-id context '(:lui.debug :debugger nil)))
     (frame other second)
     (assert (not (debugger-enabled-p other)))
-    (frame context draw
-           (lui.protocols:event-make :kind :activate :id '(:lui.debug :close nil)))
+    (frame context draw (lui.protocols:event-make :kind :activate :id '(:lui.debug :close nil)))
     (assert (not (debugger-enabled-p context)))
     (frame context draw (lui.protocols:event-make :kind :activate :id :docs-debug))
     (assert (debugger-enabled-p context))
@@ -244,8 +212,7 @@
     (frame context draw)
     (assert (has-label context "LUI feature gallery"))
     (dolist (page '(:controls :editing :layout :scroll :styles :menus :seven))
-      (frame context draw
-             (lui.protocols:event-make :kind :activate :id (list :page page)))
+      (frame context draw (lui.protocols:event-make :kind :activate :id (list :page page)))
       (frame context draw)
       (assert (node-with-id context (list :body page))))
     (frame context draw (lui.protocols:event-make :kind :activate :id :docs-back))
@@ -268,8 +235,7 @@
                        :signature (format nil "(entry~D value)" index)
                        :documentation
                        (if (zerop index)
-                           (format nil "~{~A ~}"
-                                   (make-list 1000 :initial-element "Long"))
+                           (format nil "~{~A ~}" (make-list 1000 :initial-element "Long"))
                            (format nil "Documentation ~D" index)))))
          (draw (%lui.docs:make-docs :entries entries))
          (other (%lui.docs:make-docs :entries entries))
@@ -278,30 +244,22 @@
     (frame context draw)
     (frame second other)
     (assert (has-label context "Getting started"))
-    (frame context draw
-           (lui.protocols:event-make :kind :activate :id '(:docs-package "alpha")))
+    (frame context draw (lui.protocols:event-make :kind :activate :id '(:docs-package "alpha")))
     (assert (has-label context "200 API entries"))
     (assert (has-label context "alpha:ENTRY0"))
     (assert (plusp (element-scroll-limit-y
-                   (first (nodes context
-                                 (lambda (node)
-                                (eq :docs-detail (widget-key
-                                                   (element-id node)))))))))
+                   (first (nodes context (lambda (node) (eq :docs-detail (widget-key (element-id node)))))))))
     (let ((rows (nodes context
                        (lambda (node)
                     (let ((id (widget-key (element-id node))))
                            (and (consp id) (eq (first id) :docs-entry)))))))
       ;; A large reference declares only a viewport of actual control rows.
       (assert (< 0 (length rows) 20))
-      (assert (every (lambda (node) (evenp (second (widget-key
-                                                     (element-id node)))))
-                     rows)))
-    (frame context draw (lui.protocols:event-make :kind :change :id :docs-search
-                                    :value "Documentation 198"))
+      (assert (every (lambda (node) (evenp (second (widget-key (element-id node))))) rows)))
+    (frame context draw (lui.protocols:event-make :kind :change :id :docs-search :value "Documentation 198"))
     (assert (has-label context "1 API entries"))
     (assert (has-label context "alpha:ENTRY198"))
-    (frame context draw
-           (lui.protocols:event-make :kind :change :id :docs-search :value "absent"))
+    (frame context draw (lui.protocols:event-make :kind :change :id :docs-search :value "absent"))
     (assert (has-label context "No matching entries."))
     (frame second other)
     (assert (has-label second "Getting started"))
@@ -309,8 +267,7 @@
   (let ((lui.protocols:*unit* 1) (context (make-test-context))
         (draw (%lui.docs:make-docs :entries nil)))
     (frame context draw)
-    (frame context draw (lui.protocols:event-make :kind :activate
-                                    :id '(:docs-package nil)))
+    (frame context draw (lui.protocols:event-make :kind :activate :id '(:docs-package nil)))
     (assert (has-label context "0 API entries"))
     (assert (has-label context "No matching entries."))
     (assert (has-label context "Choose an API entry from the list.")))

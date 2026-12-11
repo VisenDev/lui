@@ -40,8 +40,7 @@
         ;; else
         (when (and (%toolkit-parent entry)
                    (or (not (eq key :native-labels))
-                       (and (eq (%toolkit-paint entry) :inherit)
-                            (eq (%toolkit-geometry entry) :inherit))))
+                       (and (eq (%toolkit-paint entry) :inherit) (eq (%toolkit-geometry entry) :inherit))))
           (rendering-option (%toolkit-parent entry) key)))))
 
 (fn (toolkit-paint (or null function)) ((name symbol))
@@ -57,12 +56,9 @@
   (not (null (rendering-option name :native-labels))))
 
 (fn (register-toolkit-rendering symbol)
-    ((name symbol) &key ((paint (or null function)) nil
-                               paint-p)
-                     ((geometry (or null function)) nil
-                               geometry-p)
-                     ((native-labels boolean) nil
-                                    labels-p))
+    ((name symbol) &key ((paint (or null function)) nil paint-p)
+                     ((geometry (or null function)) nil geometry-p)
+                     ((native-labels boolean) nil labels-p))
   "Set graphical callbacks for registered NAME. Omitted keys retain their
 settings or inherit from :PARENT; explicit NIL disables the inherited setting."
   (let ((entry (%find-toolkit name)))
@@ -70,10 +66,7 @@ settings or inherit from :PARENT; explicit NIL disables the inherited setting."
     (when geometry-p (check-type geometry (or null function)))
     (when paint-p (setf (%toolkit-paint entry) paint))
     (when geometry-p (setf (%toolkit-geometry entry) geometry))
-    (when labels-p (setf (%toolkit-native-labels entry)
-                     (not
-                       (null
-                         native-labels))))
+    (when labels-p (setf (%toolkit-native-labels entry) (not (null native-labels))))
     (incf %*toolkit-revision*))
   name)
 
@@ -150,13 +143,11 @@ For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
       (list* :palette palette
              :foreground (palette-color palette :foreground)
              :background
-             (or (when (member kind '(:button :tab :text-field))
-                   (palette-color palette :control-background))
+             (or (when (member kind '(:button :tab :text-field)) (palette-color palette :control-background))
                  (palette-color palette :background))
              :accent (palette-color palette :accent)
              (loop :for (key value) :on defaults :by #'cddr
-                   :unless (member key
-                                   '(:panel-options :menu-bar-options :palette))
+                   :unless (member key '(:panel-options :menu-bar-options :palette))
                      :append (list key value))))
      palette)))
 
@@ -168,8 +159,7 @@ For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
 
 (fn (control t) ((kind symbol) &rest (arguments list))
   "Invoke a user-defined control from the current toolkit or its ancestors."
-  (apply (or (%override kind (or %*toolkit-definition*
-                                (%find-toolkit %*toolkit*)))
+  (apply (or (%override kind (or %*toolkit-definition* (%find-toolkit %*toolkit*)))
              (error 'configuration-error
                     :setting :control :value kind
                     :operation :control

@@ -8,9 +8,7 @@
 
 (defmacro with-functions (bindings &body body)
   (let ((saved (gensym "SAVED")))
-    `(let ((,saved (mapcar (lambda (symbol)
-                            (cons symbol (symbol-function symbol)))
-                          ',(mapcar #'first bindings))))
+    `(let ((,saved (mapcar (lambda (symbol) (cons symbol (symbol-function symbol))) ',(mapcar #'first bindings))))
        (unwind-protect
             (progn
               ,@(loop :for (symbol function) :in bindings
@@ -38,23 +36,15 @@
           (lambda (window property)
             (declare (ignore property))
             (cffi:with-foreign-string ((bytes size) chunk :encoding :utf-8)
-              (lui.backend:x11-clipboard-chunk
-               window bytes (if incremental 2 1) 8
-               (1- size) 0)))))
+              (lui.backend:x11-clipboard-chunk window bytes (if incremental 2 1) 8 (1- size) 0)))))
       (cffi:with-foreign-object (event :long 24)
         (setf (cffi:mem-ref event :int) 31
-              (cffi:foreign-slot-value
-               event '(:struct lui.backend:selection-notify)
-               'lui.backend:property) 3)
-        (labels ((request (id)
-                   (lui.backend:x11-paste-clipboard
-                    window (lambda (text) (push (list id text) delivered))))
+              (cffi:foreign-slot-value event '(:struct lui.backend:selection-notify) 'lui.backend:property) 3)
+        (labels ((request (id) (lui.backend:x11-paste-clipboard window (lambda (text) (push (list id text) delivered))))
                  (reply ()
                    (if (lui.backend:x11-x-window-paste-incremental-p window)
                        (setf (cffi:mem-ref event :int) 28
-                             (cffi:foreign-slot-value
-                              event '(:struct lui.backend:property-notify)
-                              'lui.backend:atom) 3
+                             (cffi:foreign-slot-value event '(:struct lui.backend:property-notify) 'lui.backend:atom) 3
                              (cffi:foreign-slot-value
                               event '(:struct lui.backend:property-notify)
                               'lui.backend:state) 0)
@@ -83,18 +73,13 @@
           (reply)
           (assert (= requests 4))
           (setf chunk "E"
-                (cffi:foreign-slot-value
-                 event '(:struct lui.backend:selection-notify)
-                 'lui.backend:property) 3)
+                (cffi:foreign-slot-value event '(:struct lui.backend:selection-notify) 'lui.backend:property) 3)
           (reply)
-          (assert (equal (reverse delivered)
-                         '((1 "A") (2 "B") (3 "CD") (4 "E"))))
+          (assert (equal (reverse delivered) '((1 "A") (2 "B") (3 "CD") (4 "E"))))
           ;; A refused conversion must not strand the next request.
           (request 5)
           (request 6)
-          (setf (cffi:foreign-slot-value
-                 event '(:struct lui.backend:selection-notify)
-                 'lui.backend:property) 0)
+          (setf (cffi:foreign-slot-value event '(:struct lui.backend:selection-notify) 'lui.backend:property) 0)
           (reply)
           (assert (= requests 6)))))))
 
@@ -104,25 +89,19 @@
         (writer nil)
         (delivered nil))
     (setf (lui.backend:wayland-wl-window-clipboard-incoming window)
-          (lui.backend:wayland-make-clipboard-offer
-           :mime "text/plain;charset=utf-8"))
+          (lui.backend:wayland-make-clipboard-offer :mime "text/plain;charset=utf-8"))
     (with-functions
         ((lui.backend:wl-request
           (lambda (proxy opcode interface args &rest rest)
             (declare (ignore proxy opcode interface rest))
             (incf requests)
-            (setf writer (cffi:foreign-funcall
-                          "dup" :int (cdr (second args)) :int)))))
+            (setf writer (cffi:foreign-funcall "dup" :int (cdr (second args)) :int)))))
       (unwind-protect
            (labels ((request (id)
-                      (lui.backend:wayland-paste-clipboard
-                       window (lambda (text) (push (list id text) delivered))))
+                      (lui.backend:wayland-paste-clipboard window (lambda (text) (push (list id text) delivered))))
                     (reply (text)
                       (cffi:with-foreign-string ((bytes size) text :encoding :utf-8)
-                        (cffi:foreign-funcall
-                         "write" :int writer :pointer bytes :size
-                         (1- size)
-                         :long))
+                        (cffi:foreign-funcall "write" :int writer :pointer bytes :size (1- size) :long))
                       (cffi:foreign-funcall "close" :int writer :int)
                       (setf writer nil)
                       (lui.backend:wayland-poll-paste window)))
@@ -144,8 +123,7 @@
              (lui.backend:wayland-poll-paste window)
              (assert (= requests 4))
              (reply "δ")
-             (assert (equal (reverse delivered)
-                            '((1 "α") (2 "β") (4 "δ")))))
+             (assert (equal (reverse delivered) '((1 "α") (2 "β") (4 "δ")))))
         (when writer (cffi:foreign-funcall "close" :int writer :int))
         (lui.backend:wayland-close-paste window)))))
 

@@ -33,42 +33,25 @@
     (event-mask :long) (propagate :long) (override :int) (colormap :ulong)
     (cursor :ulong))
 
-(x11-binding ("glXChooseVisual" choose-visual) :pointer
-         (display :pointer) (screen :int) (attributes :pointer))
+(x11-binding ("glXChooseVisual" choose-visual) :pointer (display :pointer) (screen :int) (attributes :pointer))
 (x11-binding ("glXCreateContext" %create-glx) :pointer
          (display :pointer) (visual :pointer) (share :pointer) (direct :int))
-(x11-binding ("glXMakeCurrent" %make-current) :int
-         (display :pointer) (window :ulong) (context :pointer))
-(x11-binding ("glXSwapBuffers" swap-buffers) :void
-         (display :pointer) (window :ulong))
-(x11-binding ("glXDestroyContext" destroy-glx) :void
-         (display :pointer) (context :pointer))
+(x11-binding ("glXMakeCurrent" %make-current) :int (display :pointer) (window :ulong) (context :pointer))
+(x11-binding ("glXSwapBuffers" swap-buffers) :void (display :pointer) (window :ulong))
+(x11-binding ("glXDestroyContext" destroy-glx) :void (display :pointer) (context :pointer))
 (x11-binding ("XCreateColormap" create-colormap) :ulong
          (display :pointer) (window :ulong) (visual :pointer) (alloc :int))
-(x11-binding ("XFreeColormap" free-colormap) :int
-         (display :pointer) (colormap :ulong))
+(x11-binding ("XFreeColormap" free-colormap) :int (display :pointer) (colormap :ulong))
 (x11-binding ("XCreateWindow" create-window) :ulong
          (display :pointer) (parent :ulong) (x :int) (y :int)
-         (width :uint) (height :uint) (border :uint) (depth :int) (class
-                                                                   :uint)
+         (width :uint) (height :uint) (border :uint) (depth :int) (class :uint)
          (visual :pointer) (mask :ulong) (attributes :pointer))
 
-(x11-binding ("XDestroyWindow" destroy-window)
-         :int
-         (display :pointer)
-         (window :ulong))
+(x11-binding ("XDestroyWindow" destroy-window) :int (display :pointer) (window :ulong))
 
-(x11-binding ("XStoreName" store-name)
-         :int
-         (display :pointer)
-         (window :ulong)
-         (name :string))
+(x11-binding ("XStoreName" store-name) :int (display :pointer) (window :ulong) (name :string))
 
-(x11-binding ("XSelectInput" select-input)
-         :int
-         (display :pointer)
-         (window :ulong)
-         (mask :long))
+(x11-binding ("XSelectInput" select-input) :int (display :pointer) (window :ulong) (mask :long))
 
 (x11-binding ("XMapWindow" map-window) :int (display :pointer) (window :ulong))
 
@@ -80,18 +63,9 @@
 
 (x11-binding ("XSync" sync-display) :int (display :pointer) (discard :int))
 
-(x11-binding ("XInternAtom" intern-atom)
-         :ulong
-         (display :pointer)
-         (name :string)
-         (only :int))
+(x11-binding ("XInternAtom" intern-atom) :ulong (display :pointer) (name :string) (only :int))
 
-(x11-binding ("XSetWMProtocols" set-protocols)
-         :int
-         (display :pointer)
-         (window :ulong)
-         (atoms :pointer)
-         (count :int))
+(x11-binding ("XSetWMProtocols" set-protocols) :int (display :pointer) (window :ulong) (atoms :pointer) (count :int))
 
 (x11-binding ("XLookupString" lookup-string)
          :int
@@ -106,24 +80,20 @@
 (x11-binding ("Xutf8LookupString" x11-utf8-lookup) :int
   (context :pointer) (event :pointer) (buffer :pointer) (size :int)
   (keysym :pointer) (status :pointer))
-(x11-binding ("XFilterEvent" x11-filter-event) :int
-  (event :pointer) (window :ulong))
+(x11-binding ("XFilterEvent" x11-filter-event) :int (event :pointer) (window :ulong))
 (x11-binding ("XSetICFocus" x11-set-input-focus) :void (context :pointer))
 (x11-binding ("XUnsetICFocus" x11-unset-input-focus) :void (context :pointer))
 (x11-binding ("XDestroyIC" x11-destroy-input-context) :void (context :pointer))
 (x11-binding ("XCloseIM" x11-close-input-method) :int (method :pointer))
 
-(x11-binding ("XCreateFontCursor" create-font-cursor) :ulong
-         (display :pointer) (shape :uint))
-(x11-binding ("XDefineCursor" define-cursor) :int
-         (display :pointer) (window :ulong) (cursor :ulong))
+(x11-binding ("XCreateFontCursor" create-font-cursor) :ulong (display :pointer) (shape :uint))
+(x11-binding ("XDefineCursor" define-cursor) :int (display :pointer) (window :ulong) (cursor :ulong))
 (x11-binding ("XFreeCursor" free-cursor) :int (display :pointer) (cursor :ulong))
 
 (x11-binding ("XConvertSelection" convert-selection) :int
          (display :pointer) (selection :ulong) (target :ulong)
          (property :ulong) (requestor :ulong) (time :ulong))
-(x11-binding ("XDeleteProperty" delete-property) :int
-         (display :pointer) (window :ulong) (property :ulong))
+(x11-binding ("XDeleteProperty" delete-property) :int (display :pointer) (window :ulong) (property :ulong))
 (x11-binding ("XGetWindowProperty" get-property) :int
          (display :pointer) (window :ulong) (property :ulong)
          (offset :long) (length :long) (delete :int) (requested-type :ulong)
@@ -222,11 +192,9 @@
   (input-event-mask 0 :type integer)
   (window 0 :type integer) (colormap 0 :type integer)
   (paste-receiver nil :type (or null function))
-  (pending-pastes (make-array 0 :element-type 'function)
-                  :type (vector function))
+  (pending-pastes (make-array 0 :element-type 'function) :type (vector function))
   (paste-incremental-p nil :type boolean)
-  (paste-bytes (make-array 0 :element-type '(unsigned-byte 8)
-                            :adjustable t :fill-pointer 0)
+  (paste-bytes (make-array 0 :element-type '(unsigned-byte 8) :adjustable t :fill-pointer 0)
                :type (vector (unsigned-byte 8)))
   (clipboard 0 :type integer) (clipboard-text nil :type (or null string))
   (width 720 :type integer) (height 520 :type integer)
@@ -256,8 +224,7 @@
                    :pointer (x11-x-window-input-context window)
                    :string "filterEvents" :pointer mask
                    :pointer (cffi:null-pointer) :pointer))
-            (setf (x11-x-window-input-event-mask window)
-                  (cffi:mem-ref mask :long)))))))
+            (setf (x11-x-window-input-event-mask window) (cffi:mem-ref mask :long)))))))
   (values))
 
 (fn (x11-lookup-key (values string integer))
@@ -269,11 +236,9 @@
         (setf (cffi:mem-ref symbol :ulong) 0)
         (let* ((legacy (cffi:null-pointer-p input-context))
                (count (if legacy
-                          (lookup-string event buffer size symbol
-                                         (cffi:null-pointer))
+                          (lookup-string event buffer size symbol (cffi:null-pointer))
                           ;; else
-                          (x11-utf8-lookup input-context event buffer size
-                                           symbol status)))
+                          (x11-utf8-lookup input-context event buffer size symbol status)))
                (result (if legacy 4 (cffi:mem-ref status :int))))
           (if (= result -1)
               (setf size (max (1+ size) count))
@@ -281,26 +246,22 @@
               (return-from x11-lookup-key
                 (values
                  (if (and (member result '(2 4)) (plusp count))
-                     (cffi:foreign-string-to-lisp buffer :count count
-                       :encoding (if legacy :iso-8859-1 :utf-8))
+                     (cffi:foreign-string-to-lisp buffer :count count :encoding (if legacy :iso-8859-1 :utf-8))
                      ;; else
                      "")
-                 (if (member result '(3 4))
-                     (cffi:mem-ref symbol :ulong) 0)))))))))
+                 (if (member result '(3 4)) (cffi:mem-ref symbol :ulong) 0)))))))))
 
 (fn (x11-copy-clipboard integer) ((window x11-x-window) (text string))
   "Retain TEXT and claim the X clipboard selection for WINDOW."
   (setf (x11-x-window-clipboard-text window) (copy-seq text))
-  (set-selection-owner (x11-x-window-display window) (x11-x-window-clipboard window)
-                       (x11-x-window-window window) 0)
+  (set-selection-owner (x11-x-window-display window) (x11-x-window-clipboard window) (x11-x-window-window window) 0)
   (flush-display (x11-x-window-display window)))
 
 (fn (x11-paste-clipboard (values)) ((window x11-x-window) (receive function))
   "Request UTF-8 clipboard text asynchronously from the X selection owner."
   (when (x11-x-window-paste-receiver window)
     (setf (x11-x-window-pending-pastes window)
-          (concatenate '(vector function) (x11-x-window-pending-pastes window)
-                       (vector receive)))
+          (concatenate '(vector function) (x11-x-window-pending-pastes window) (vector receive)))
     (return-from x11-paste-clipboard (values)))
   (setf (x11-x-window-paste-receiver window) receive
         (x11-x-window-paste-incremental-p window) nil
@@ -314,26 +275,22 @@
 
 (fn (x11-start-pending-paste (values)) ((window x11-x-window))
   "Start queued clipboard requests in order after the active transfer ends."
-  (loop :while (and (null (x11-x-window-paste-receiver window))
-                    (plusp (length (x11-x-window-pending-pastes window))))
+  (loop :while (and (null (x11-x-window-paste-receiver window)) (plusp (length (x11-x-window-pending-pastes window))))
         :do (let ((receive (aref (x11-x-window-pending-pastes window) 0)))
-              (setf (x11-x-window-pending-pastes window)
-                    (subseq (x11-x-window-pending-pastes window) 1))
+              (setf (x11-x-window-pending-pastes window) (subseq (x11-x-window-pending-pastes window) 1))
               (x11-paste-clipboard window receive)))
   (values))
 
 (fn (x11-finish-paste (values)) ((window x11-x-window))
   "Decode a complete UTF-8 transfer once, including split multibyte characters."
   (let ((receive (shiftf (x11-x-window-paste-receiver window) nil))
-        (bytes (coerce (x11-x-window-paste-bytes window)
-                       '(simple-array (unsigned-byte 8) (*)))))
+        (bytes (coerce (x11-x-window-paste-bytes window) '(simple-array (unsigned-byte 8) (*)))))
     (setf (x11-x-window-paste-incremental-p window) nil
           (fill-pointer (x11-x-window-paste-bytes window)) 0)
     (when receive
       (handler-case
           (cffi:with-pointer-to-vector-data (pointer bytes)
-            (funcall receive (cffi:foreign-string-to-lisp
-                              pointer :count (length bytes) :encoding :utf-8)))
+            (funcall receive (cffi:foreign-string-to-lisp pointer :count (length bytes) :encoding :utf-8)))
         (error () nil))))
   (values))
 
@@ -342,16 +299,13 @@
      (format integer) (count integer) (remaining integer))
   "Accept direct text or an INCR chunk, bounding accumulated data to sixteen MiB."
   (cond
-    ((= type (intern-atom (x11-x-window-display window) "INCR" 0))
-     (setf (x11-x-window-paste-incremental-p window) t))
+    ((= type (intern-atom (x11-x-window-display window) "INCR" 0)) (setf (x11-x-window-paste-incremental-p window) t))
     ((and (= type (intern-atom (x11-x-window-display window) "UTF8_STRING" 0))
           (= format 8) (zerop remaining)
           (<= (+ count (length (x11-x-window-paste-bytes window))) #x1000000))
      (dotimes (i count)
-       (vector-push-extend (cffi:mem-aref pointer :uint8 i)
-                           (x11-x-window-paste-bytes window)))
-     (when (or (zerop count) (not (x11-x-window-paste-incremental-p window)))
-       (x11-finish-paste window)))
+       (vector-push-extend (cffi:mem-aref pointer :uint8 i) (x11-x-window-paste-bytes window)))
+     (when (or (zerop count) (not (x11-x-window-paste-incremental-p window))) (x11-finish-paste window)))
     (t (setf (x11-x-window-paste-receiver window) nil
              (x11-x-window-paste-incremental-p window) nil
              (fill-pointer (x11-x-window-paste-bytes window)) 0)))
@@ -360,8 +314,7 @@
 (fn (x11-read-clipboard-property (values))
     ((window x11-x-window) (property integer))
   "Read and delete a clipboard property to acknowledge direct or INCR delivery."
-  (cffi:with-foreign-objects ((type :ulong) (format :int) (items :ulong)
-                              (remaining :ulong) (data :pointer))
+  (cffi:with-foreign-objects ((type :ulong) (format :int) (items :ulong) (remaining :ulong) (data :pointer))
     (when (zerop (get-property (x11-x-window-display window)
                               (x11-x-window-window window) property
                               0 #x400000 1 0 type format items remaining data))
@@ -372,8 +325,7 @@
                               (cffi:mem-ref items :ulong)
                               (cffi:mem-ref remaining :ulong))
           (unless (cffi:null-pointer-p pointer) (free-memory pointer))
-          (delete-property (x11-x-window-display window)
-                           (x11-x-window-window window) property)))))
+          (delete-property (x11-x-window-display window) (x11-x-window-window window) property)))))
   (values))
 
 (fn (x11-receive-clipboard (values))
@@ -381,44 +333,32 @@
   "Start a matching selection reply or read its next incremental text chunk."
   (let* ((incremental (= (cffi:mem-ref event :int) 28))
          (property (if incremental
-                       (cffi:foreign-slot-value event '(:struct property-notify)
-                                                'atom)
+                       (cffi:foreign-slot-value event '(:struct property-notify) 'atom)
                        ;; else
-                       (cffi:foreign-slot-value event '(:struct selection-notify)
-                                                'property))))
-    (when (and (not incremental) (zerop property))
-      (setf (x11-x-window-paste-receiver window) nil))
+                       (cffi:foreign-slot-value event '(:struct selection-notify) 'property))))
+    (when (and (not incremental) (zerop property)) (setf (x11-x-window-paste-receiver window) nil))
     (when (and (x11-x-window-paste-receiver window)
                (= property (intern-atom (x11-x-window-display window) "LUI_PASTE" 0))
                (or (not incremental)
                    (and (x11-x-window-paste-incremental-p window)
-                        (zerop (cffi:foreign-slot-value
-                                event '(:struct property-notify) 'state)))))
+                        (zerop (cffi:foreign-slot-value event '(:struct property-notify) 'state)))))
       (x11-read-clipboard-property window property)))
   (x11-start-pending-paste window)
   (values))
 
 (fn (x11-notify-selection integer)
-    (display (requestor integer) (selection integer) (target integer)
-     (result integer) (time integer))
+    (display (requestor integer) (selection integer) (target integer) (result integer) (time integer))
   "Send the X selection notification, using a zero property to indicate failure."
   (cffi:with-foreign-object (reply :long 24)
     (dotimes (index 24) (setf (cffi:mem-aref reply :long index) 0))
     (setf
-     (cffi:foreign-slot-value reply '(:struct selection-notify)
-                              'type) 31
-     (cffi:foreign-slot-value reply '(:struct selection-notify)
-                              'display) display
-     (cffi:foreign-slot-value reply '(:struct selection-notify)
-                              'requestor) requestor
-     (cffi:foreign-slot-value reply '(:struct selection-notify)
-                              'selection) selection
-     (cffi:foreign-slot-value reply '(:struct selection-notify)
-                              'target) target
-     (cffi:foreign-slot-value reply '(:struct selection-notify)
-                              'property) result
-     (cffi:foreign-slot-value reply '(:struct selection-notify)
-                              'time) time)
+     (cffi:foreign-slot-value reply '(:struct selection-notify) 'type) 31
+     (cffi:foreign-slot-value reply '(:struct selection-notify) 'display) display
+     (cffi:foreign-slot-value reply '(:struct selection-notify) 'requestor) requestor
+     (cffi:foreign-slot-value reply '(:struct selection-notify) 'selection) selection
+     (cffi:foreign-slot-value reply '(:struct selection-notify) 'target) target
+     (cffi:foreign-slot-value reply '(:struct selection-notify) 'property) result
+     (cffi:foreign-slot-value reply '(:struct selection-notify) 'time) time)
     (send-event display requestor 0 0 reply)
     (flush-display display)))
 
@@ -431,8 +371,7 @@
          (text (x11-x-window-clipboard-text window))
          (result 0))
     (cffi:with-foreign-slots
-        ((requestor selection target property time) event
-         (:struct x11-selection-request))
+        ((requestor selection target property time) event (:struct x11-selection-request))
       (let ((destination (if (zerop property) target property)))
 
         ;; Serve only the clipboard selection currently owned by this window.
@@ -454,18 +393,14 @@
                (cffi:with-foreign-string
                    ((bytes byte-size)
                     (if legacy
-                        (map 'string (lambda (char)
-                                       (if (< (char-code char) 256) char #\?))
-                             text)
+                        (map 'string (lambda (char) (if (< (char-code char) 256) char #\?)) text)
 
                         ;; else
                         text)
                     :encoding (if legacy :iso-8859-1 :utf-8))
                  ;; Refuse an oversized direct transfer without an X error.
                  (when (< byte-size (- (* 4 (max-request-size display)) 64))
-                   (change-property display requestor destination
-                                    (if legacy 31 utf8) 8 0
-                                    bytes (1- byte-size))
+                   (change-property display requestor destination (if legacy 31 utf8) 8 0 bytes (1- byte-size))
                    (setf result destination)))))))
 
         ;; Notify the requestor even when the target or transfer was rejected.
@@ -486,47 +421,34 @@
            (control (logtest state 4))
            (alt (logtest state 8))
            (shift (logtest state 1))
-           (*event-modifiers* (modifier-mask shift control alt
-                                               (logtest state 64)))
+           (*event-modifiers* (modifier-mask shift control alt (logtest state 64)))
            (text-p (and context (backend-text-input-p context)))
            (key (cdr (assoc code
                             '((#xff51 . lui.key:left) (#xff53 . lui.key:right)
                               (#xff52 . lui.key:up) (#xff54 . lui.key:down)
                               (#xff50 . lui.key:home) (#xff57 . lui.key:end)
-                              (#xff08 . lui.key:backspace) (#xffff .
-                                                            lui.key:delete)
+                              (#xff08 . lui.key:backspace) (#xffff . lui.key:delete)
                               (#xff1b . lui.key:escape)
                               (#xff67 . lui.key:kb-menu)
                               (#xffc7 . lui.key:f10)))))
            (name (x11-key-name code))
            (shortcut (modified-character-key name *event-modifiers*))
            (clipboard (clipboard-shortcut-key name *event-modifiers*))
-           (command (when text-p
-                      (readline-key name :control control
-                                                :alt alt :shift shift))))
+           (command (when text-p (readline-key name :control control :alt alt :shift shift))))
 
       ;; Clipboard and editor commands take precedence over ordinary key input.
       (cond (clipboard (event-make :kind :key :key clipboard))
-            ((or command shortcut)
-             (event-make :kind :key :key (or command shortcut)))
+            ((or command shortcut) (event-make :kind :key :key (or command shortcut)))
 
             ;; Tab, activation, and navigation stay separate from text insertion.
             ((member code '(#xff09 #xfe20))
-             (event-make :kind :tab
-                         :key (when (or shift (= code #xfe20))
-                                 lui.key:backward)))
-            ((and (= code 32) context
-                  (backend-activation-p context))
-             (event-make :kind :activate))
+             (event-make :kind :tab :key (when (or shift (= code #xfe20)) lui.key:backward)))
+            ((and (= code 32) context (backend-activation-p context)) (event-make :kind :activate))
             ((= code #xff0d) (event-make :kind :activate :key lui.key:enter))
-            (key (event-make :kind :key
-                             :key
-                             (horizontal-selection-key key
-                               (and text-p shift))))
+            (key (event-make :kind :key :key (horizontal-selection-key key (and text-p shift))))
 
             ;; Unmodified printable input becomes text only after command routing.
-            ((and (plusp (length text))
-                  (or (and (not control) (not alt)) (and control alt)))
+            ((and (plusp (length text)) (or (and (not control) (not alt)) (and control alt)))
              (event-make :kind :text :value text))))))
 
 (fn (x11-cursor-for integer) ((window x11-x-window) (kind symbol))
@@ -534,8 +456,7 @@
   (or (gethash kind (x11-x-window-cursors window))
       (setf (gethash kind (x11-x-window-cursors window))
             (let ((cursor
-                   (if (cffi:foreign-symbol-pointer
-                        "XcursorLibraryLoadCursor")
+                   (if (cffi:foreign-symbol-pointer "XcursorLibraryLoadCursor")
                        (cffi:foreign-funcall
                         "XcursorLibraryLoadCursor"
                         :pointer (x11-x-window-display window)
@@ -574,8 +495,7 @@
 
 (fn (x11-pointer-buttons integer) ((state integer))
   "Translate X button-state bits to LUI's pointer button mask."
-  (logior (if (logtest state #x100) 1 0)
-          (if (logtest state #x400) 2 0)))
+  (logior (if (logtest state #x100) 1 0) (if (logtest state #x400) 2 0)))
 
 (fn (x11-pointer-input-events list)
     ((window x11-x-window) event (events list))
@@ -584,9 +504,7 @@
       ((type x y code state) event (:struct key-event))
     (cond
       ((and (= type 4) (member code '(4 5)))
-       (push (event-make :kind :scroll :x x :y y
-                         :value (if (= code 4) -32 32))
-             events))
+       (push (event-make :kind :scroll :x x :y y :value (if (= code 4) -32 32)) events))
       ((or (member type '(6 7)) (member code '(1 3)))
        (setf (x11-x-window-pointer-x window) x
              (x11-x-window-pointer-y window) y)
@@ -595,8 +513,7 @@
                       (4 :press)
                       (5 :release)
                       (otherwise :move))
-              :button (if (and (member type '(4 5))
-                               (= code 3))
+              :button (if (and (member type '(4 5)) (= code 3))
                           :secondary
                           ;; else
                           :primary)
@@ -618,9 +535,7 @@
   (let* ((context (x11-x-window-context window))
          (predicted
           (when context
-            (backend-pending-input
-             context events (x11-x-window-width window)
-             (x11-x-window-height window)))))
+            (backend-pending-input context events (x11-x-window-width window) (x11-x-window-height window)))))
     (x11-key-input event predicted (x11-x-window-input-context window))))
 
 (fn (x11-read-events (values (vector event) boolean))
@@ -634,8 +549,7 @@
       ;; Drain the native queue once, preserving arrival order for the frame.
       (loop :while (plusp (pending display))
             :do (next-event display event)
-            :unless (and (not (cffi:null-pointer-p
-                              (x11-x-window-input-context window)))
+            :unless (and (not (cffi:null-pointer-p (x11-x-window-input-context window)))
                          (not (zerop (x11-filter-event event 0))))
             :do
             (case (cffi:mem-ref event :int)
@@ -655,8 +569,7 @@
               (2
                (let ((input (x11-pending-key-input window event events)))
                  (when input (push input events))))
-              ((4 5 6 7)
-               (setf events (x11-pointer-input-events window event events)))
+              ((4 5 6 7) (setf events (x11-pointer-input-events window event events)))
 
               ;; Resize, clipboard ownership, and close requests update window state.
               (22
@@ -668,11 +581,7 @@
               (30 (x11-selection-request window event))
               ((28 31) (x11-receive-clipboard window event))
               (33
-               (when (= (cffi:mem-ref
-                         (cffi:foreign-slot-pointer
-                          event '(:struct client-event) 'data)
-                         :long)
-                        delete)
+               (when (= (cffi:mem-ref (cffi:foreign-slot-pointer event '(:struct client-event) 'data) :long) delete)
                  (setf quit t)))
               (otherwise nil))))
 
@@ -699,14 +608,11 @@
 (fn (x11-open-window integer) ((window x11-x-window) info parent)
   "Create an X window, colormap, and GLX context with cleanup on initialization failure."
   (let ((display (x11-x-window-display window))
-        (visual (cffi:foreign-slot-value
-                 info '(:struct visual-info) 'visual))
+        (visual (cffi:foreign-slot-value info '(:struct visual-info) 'visual))
         (depth (cffi:foreign-slot-value info '(:struct visual-info) 'depth)))
-    (setf (x11-x-window-colormap window)
-          (create-colormap display parent visual 0))
+    (setf (x11-x-window-colormap window) (create-colormap display parent visual 0))
     (cffi:with-foreign-object (attrs '(:struct window-attributes))
-      (cffi:with-foreign-slots ((colormap border) attrs
-                                (:struct window-attributes))
+      (cffi:with-foreign-slots ((colormap border) attrs (:struct window-attributes))
         (setf colormap (x11-x-window-colormap window) border 0))
       (setf (x11-x-window-window window)
             (create-window display parent 0 0
@@ -720,17 +626,11 @@
   (when (zerop (pending display))
     (cffi:with-foreign-object (p '(:struct poll-fd))
       (cffi:with-foreign-slots ((fd events) p (:struct poll-fd))
-        (setf fd (cffi:foreign-funcall "XConnectionNumber"
-                                       :pointer display :int)
+        (setf fd (cffi:foreign-funcall "XConnectionNumber" :pointer display :int)
               events 1))
       (cffi:foreign-funcall "poll" :pointer p :ulong 1
                             :int
-        (ceiling (* 1000
-                                             (backend-wait
-                                              context
-                                               (plusp
-                                                 (length
-                                                   events))))) :int)))
+        (ceiling (* 1000 (backend-wait context (plusp (length events))))) :int)))
   (backend-limit-rate context)
   (values))
 
@@ -741,16 +641,11 @@
         (display (x11-x-window-display window)))
     (unless (= interval (gl-gpu-swap-interval gpu))
       (let* ((extensions
-               (cffi:foreign-funcall "glXQueryExtensionsString"
-                                    :pointer display
-                                    :int (default-screen display) :string))
+               (cffi:foreign-funcall "glXQueryExtensionsString" :pointer display :int (default-screen display) :string))
              (ext (search "GLX_EXT_swap_control" extensions))
              (name (cond (ext "glXSwapIntervalEXT")
-                         ((search "GLX_MESA_swap_control" extensions)
-                          "glXSwapIntervalMESA")))
-             (entry (when name
-                      (cffi:foreign-funcall "glXGetProcAddress"
-                                           :string name :pointer))))
+                         ((search "GLX_MESA_swap_control" extensions) "glXSwapIntervalMESA")))
+             (entry (when name (cffi:foreign-funcall "glXGetProcAddress" :string name :pointer))))
         (when (and entry (not (cffi:null-pointer-p entry)))
           (if ext
               (cffi:foreign-funcall-pointer entry () :pointer display
@@ -791,9 +686,7 @@
              (gl-gpu-logical-width gl-gpu) w (gl-gpu-logical-height gl-gpu) h)
        (backend-update context w h draw :events events))
      (x11-update-cursor window)
-     (gl-begin-gpu-frame gl-gpu
-                         (if (eq *backend-kind* :immediate)
-                             (x11-buffer-age window gl-gpu) 0))
+     (gl-begin-gpu-frame gl-gpu (if (eq *backend-kind* :immediate) (x11-buffer-age window gl-gpu) 0))
      (backend-draw context (gl-gpu-renderer gl-gpu))
      (x11-set-swap-pacing window gl-gpu (not (null (backend-max-fps context))))
      (swap-buffers (x11-x-window-display window) (x11-x-window-window window))
@@ -817,15 +710,12 @@
   (maphash (lambda (kind cursor)
              (declare (ignore kind)) (free-cursor display cursor))
            (x11-x-window-cursors window))
-  (when (plusp (x11-x-window-window window))
-    (destroy-window display (x11-x-window-window window)))
-  (when (plusp (x11-x-window-colormap window))
-    (free-colormap display (x11-x-window-colormap window)))
+  (when (plusp (x11-x-window-window window)) (destroy-window display (x11-x-window-window window)))
+  (when (plusp (x11-x-window-colormap window)) (free-colormap display (x11-x-window-colormap window)))
   (close-display display)
   (values))
 
-(defmethod backend-run ((name (eql :x11)) draw
-                        &key title width height (interactive t))
+(defmethod backend-run ((name (eql :x11)) draw &key title width height (interactive t))
   "Run DRAW in an Xlib window using the shared OpenGL renderer via GLX."
   (let* ((display (open-display (cffi:null-pointer)))
          (w (or width 720))
@@ -850,9 +740,7 @@
                   (x11-open-window window info (root-window display screen))
                   (setf glx (x11-create-glx display info (cffi:null-pointer) 1)))
              (free-memory info))
-           (when (or (cffi:null-pointer-p glx)
-                     (zerop (x11-make-current display (x11-x-window-window window)
-                                          glx)))
+           (when (or (cffi:null-pointer-p glx) (zerop (x11-make-current display (x11-x-window-window window) glx)))
              (error 'backend-error
                     :backend :x11
                     :operation :run-x11

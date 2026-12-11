@@ -35,8 +35,7 @@
     (choose session :save-as nil)
     (assert (string= (namestring path) (session-path session)))
     ;; A file cannot also be the parent directory of the new project.
-    (choose session :save-as
-            (merge-pathnames "project with spaces.lisp/child.lisp" directory))
+    (choose session :save-as (merge-pathnames "project with spaces.lisp/child.lisp" directory))
     (assert (session-dirty-p session))
     (assert (string= (namestring path) (session-path session)))
     (assert (not (string= "Project saved." (session-status session))))))
@@ -121,10 +120,8 @@
                      path)))
     (request-file-action session :save)
     (assert (probe-file (make-pathname :type "lisp" :defaults path))))
-  (assert (string= "\"a\\\"b\\\\c\""
-                   (%lui.example.daw-files:apple-string "a\"b\\c")))
-  (let ((script (%lui.example.daw-files:macos-script
-                 nil "Save" (merge-pathnames "a b.lisp" directory) "lisp")))
+  (assert (string= "\"a\\\"b\\\\c\"" (%lui.example.daw-files:apple-string "a\"b\\c")))
+  (let ((script (%lui.example.daw-files:macos-script nil "Save" (merge-pathnames "a b.lisp" directory) "lisp")))
     (assert (search "choose file name" script))
     (assert (search "on error number -128" script))))
 
@@ -152,8 +149,7 @@
   (let ((directory
           (loop :for index :from 0
                 :for path := (merge-pathnames
-                              (format nil "build/daw-files-~D-~D/"
-                                      (get-universal-time) index)
+                              (format nil "build/daw-files-~D-~D/" (get-universal-time) index)
                               (uiop:getcwd))
                 :unless (probe-file path) :return path)))
     (ensure-directories-exist directory)

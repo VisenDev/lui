@@ -5,14 +5,10 @@
 
 (load "scripts/setup.lisp")
 
-(defparameter *platform*
-  (string-downcase (or (uiop:getenv "PLATFORM") "core")))
-(unless (member *platform*
-                '("core" "terminal" "gl" "x11" "wayland" "win32" "cocoa")
-                :test #'string=)
+(defparameter *platform* (string-downcase (or (uiop:getenv "PLATFORM") "core")))
+(unless (member *platform* '("core" "terminal" "gl" "x11" "wayland" "win32" "cocoa") :test #'string=)
   (error "Unsupported Lisp benchmark platform ~S." *platform*))
-(asdf:load-system (if (string= *platform* "core") "lui/core"
-                     (concatenate 'string "lui/" *platform*)))
+(asdf:load-system (if (string= *platform* "core") "lui/core" (concatenate 'string "lui/" *platform*)))
 (asdf:load-system "lui/demo")
 (cond ((string= *platform* "terminal") (asdf:load-system "lui/terminal-ui"))
       ((not (string= *platform* "core")) (asdf:load-system "lui/graphics")))
@@ -38,36 +34,27 @@
                          *cases*))
     (unless *cases* (error "Unknown BENCH_CASE ~S." name))))
 
-(defparameter *frames*
-  (parse-integer (or (uiop:getenv "BENCH_FRAMES") "240")))
+(defparameter *frames* (parse-integer (or (uiop:getenv "BENCH_FRAMES") "240")))
 (defparameter *warmup* (parse-integer (or (uiop:getenv "WARMUP") "30")))
 (defparameter *samples* (make-hash-table :test 'equal))
 (defparameter *allocations* (make-hash-table :test 'equal))
 (defstruct allocation bytes gc-time)
 (defparameter *width*
   (parse-integer (or (uiop:getenv "BENCH_WIDTH")
-                     (if (member *platform* '("core" "terminal")
-                                 :test #'string=)
-                         "100" "720"))))
+                     (if (member *platform* '("core" "terminal") :test #'string=) "100" "720"))))
 (defparameter *height*
   (parse-integer (or (uiop:getenv "BENCH_HEIGHT")
-                     (if (member *platform* '("core" "terminal")
-                                 :test #'string=)
-                         "40" "520"))))
+                     (if (member *platform* '("core" "terminal") :test #'string=) "40" "520"))))
 (assert (and (plusp *width*) (plusp *height*)))
 
 (defun counters ()
   #+sbcl (values (sb-ext:get-bytes-consed) sb-ext:*gc-run-time*)
   #-sbcl (values nil nil))
 
-(assert (>= *frames* (length *cases*)) ()
-        "BENCH_FRAMES must be at least ~D to cover every case."
-        (length *cases*))
+(assert (>= *frames* (length *cases*)) () "BENCH_FRAMES must be at least ~D to cover every case." (length *cases*))
 (assert (>= *warmup* 0))
 
-(defconstant +timer-hz+
-  #+(and sbcl unix) 1000000000
-  #-(and sbcl unix) internal-time-units-per-second)
+(defconstant +timer-hz+ #+(and sbcl unix) 1000000000 #-(and sbcl unix) internal-time-units-per-second)
 
 (defun ticks ()
   ;; SBCL's portable real-time clock can have millisecond resolution. Use its
@@ -76,8 +63,7 @@
   (multiple-value-bind (seconds nanos)
       (sb-unix:clock-gettime sb-unix:clock-monotonic)
     (+ (* seconds +timer-hz+) nanos))
-  #-(and sbcl unix)
-  (get-internal-real-time))
+  #-(and sbcl unix) (get-internal-real-time))
 
 (defun call (package name &rest arguments)
   (apply #'uiop:symbol-call package name arguments))
@@ -85,15 +71,11 @@
 (defun select-case (index)
   (let ((case (nth (if (< index *warmup*)
                        (mod index (length *cases*))
-                       (floor (* (- index *warmup*) (length *cases*))
-                              *frames*))
+                       (floor (* (- index *warmup*) (length *cases*)) *frames*))
                    *cases*)))
     (setf (%lui.example.demo::gallery-toolkit *gallery*) (first case)
           (%lui.example.demo::gallery-page *gallery*) (second case))
-    (when (third case)
-      (setf (%lui.example.seven:state-task
-             (%lui.example.demo::gallery-seven *gallery*))
-            (third case)))
+    (when (third case) (setf (%lui.example.seven:state-task (%lui.example.demo::gallery-seven *gallery*)) (third case)))
     case))
 
 (defun sample-since (case duration bytes gc-time)
@@ -101,8 +83,7 @@
   (multiple-value-bind (end-bytes end-gc-time) (counters)
     (push duration (gethash case *samples*))
     (when bytes
-      (push (make-allocation :bytes (- end-bytes bytes)
-                             :gc-time (- end-gc-time gc-time))
+      (push (make-allocation :bytes (- end-bytes bytes) :gc-time (- end-gc-time gc-time))
             (gethash case *allocations*)))))
 
 (defun benchmark-window ()
@@ -112,8 +93,7 @@
       (lui:run
        (lambda ()
          (let ((now (ticks)))
-           (when previous
-             (sample-since previous (- now started) bytes gc-time))
+           (when previous (sample-since previous (- now started) bytes gc-time))
            (when (= index (+ *warmup* *frames*)) (throw 'complete nil))
            (let ((case (select-case index)))
              (setf previous (when (>= index *warmup*) case)
@@ -136,8 +116,7 @@
            (started (ticks)))
       (multiple-value-bind (bytes gc-time) (counters)
         (funcall frame)
-        (when (>= index *warmup*)
-          (sample-since case (- (ticks) started) bytes gc-time))))))
+        (when (>= index *warmup*) (sample-since case (- (ticks) started) bytes gc-time))))))
 
 (lui.protocols:fn benchmark-core ()
   (let ((context
@@ -149,10 +128,8 @@
                            (lui:widget-terminal-text widget) width
                            (lambda (text start end)
                              (declare (ignore text)) (- end start)))))
-               (values (max (if (eq (lui:widget-kind widget) :slider)
-                      12 0)
-                            (loop for line across lines maximize (length
-                        line)))
+               (values (max (if (eq (lui:widget-kind widget) :slider) 12 0)
+                            (loop for line across lines maximize (length line)))
                        (length lines))))))
         (lui.protocols:*unit* 1))
     (benchmark-loop
@@ -177,14 +154,9 @@
            (let* ((renderer (call :lui.backend :gl-gpu-renderer gpu))
                   (context
                     (lui:make-context
-                     :measure (lambda (widget width)
-                                (call :lui :%measure-widget
-                                      renderer widget width))))
+                     :measure (lambda (widget width) (call :lui :%measure-widget renderer widget width))))
                   ;; Compile CFFI only on the GL path; CORE stays dependency-free.
-                  (finish (compile nil
-                            `(lambda ()
-                               (,(find-symbol "FOREIGN-FUNCALL" "CFFI")
-                                "glFinish" :void)))))
+                  (finish (compile nil `(lambda () (,(find-symbol "FOREIGN-FUNCALL" "CFFI") "glFinish" :void)))))
              (benchmark-loop
               (lambda ()
                 (lui:with-frame (context *width* *height*)
@@ -207,14 +179,11 @@
     (assert (plusp count) () "No samples for ~A/~A." toolkit page)
     (when (string= *platform* "cocoa")
       (format t "BUDGET toolkit=~(~A~) page=~(~A~) target_fps=170 missed=~D frames=~D~%"
-              toolkit page (count-if (lambda (ticks)
-                                       (> (* 170 ticks) +timer-hz+))
-                                     samples)
+              toolkit page (count-if (lambda (ticks) (> (* 170 ticks) +timer-hz+)) samples)
               count))
     (format t "RESULT toolkit=~(~A~) page=~(~A~) frames=~D elapsed_s=~,6F fps=~A mean_ms=~,3F p50_ms=~,3F p95_ms=~,3F max_ms=~,3F~%"
             toolkit page count elapsed
-            (if (plusp elapsed) (format nil "~,2F" (/ count elapsed))
-                "unresolved")
+            (if (plusp elapsed) (format nil "~,2F" (/ count elapsed)) "unresolved")
             (/ (* elapsed 1000) count)
             (* ms (percentile sorted 0.5d0))
             (* ms (percentile sorted 0.95d0)) (* ms (car (last sorted))))))
@@ -226,18 +195,13 @@
         (format t "ALLOC toolkit=~(~A~) page=~(~A~) frames=~D bytes_total=~D bytes_mean=~,2F bytes_p95=~D gc_count=unsupported gc_cpu_ms=~,3F~%"
                 toolkit page (length bytes) total (/ total (length bytes))
                 (percentile bytes 0.95d0)
-                (* (/ 1000.0d0 internal-time-units-per-second)
-                   (reduce #'+ records :key #'allocation-gc-time))))
-      (format t "ALLOC toolkit=~(~A~) page=~(~A~) status=unsupported~%"
-              toolkit page)))
+                (* (/ 1000.0d0 internal-time-units-per-second) (reduce #'+ records :key #'allocation-gc-time))))
+      (format t "ALLOC toolkit=~(~A~) page=~(~A~) status=unsupported~%" toolkit page)))
 
 (defun run-benchmarks ()
-  (let ((mode (cond ((string= *platform* "core")
-                     "layout only with character-count text metrics")
-                    ((string= *platform* "terminal")
-                     "layout+terminal-render microbenchmark")
-                    ((string= *platform* "gl")
-                     "offscreen pipeline + glFinish")
+  (let ((mode (cond ((string= *platform* "core") "layout only with character-count text metrics")
+                    ((string= *platform* "terminal") "layout+terminal-render microbenchmark")
+                    ((string= *platform* "gl") "offscreen pipeline + glFinish")
                     (*uncapped* "uncapped window loop; compositor may throttle")
                     (t "paced window loop; not raw GPU speed"))))
     (format t "BENCH backend=~A mode=~S frames=~D warmup=~D requested_size=~A timer_hz=~D~%"
@@ -265,8 +229,7 @@
                (loop :for values :being :the :hash-values :of *allocations*
                      :sum (length values))))
     (dolist (case *cases*)
-      (let ((page (if (third case) (format nil "seven/~A" (third case))
-                      (second case))))
+      (let ((page (if (third case) (format nil "seven/~A" (third case)) (second case))))
         (report-row (first case) page (gethash case *samples*))
         (report-allocation (first case) page (gethash case *allocations*))))
     (report-row :all :all

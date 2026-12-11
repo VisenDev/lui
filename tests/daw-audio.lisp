@@ -27,8 +27,7 @@
     (add-note track 60 0 2 100)
     (add-note track 67 1/3 1/2 90)
     (vector-push-extend track (song-tracks song))
-    (let* ((expected (%lui.example.daw-model:render-dry-track
-                      track 137 count rate 0))
+    (let* ((expected (%lui.example.daw-model:render-dry-track track 137 count rate 0))
            (player (prepare-player song 0 4 nil nil :rate rate))
            (actual (make-array count :element-type 'single-float)))
       ;; Editing after Play must not mutate the captured note data.
@@ -36,8 +35,7 @@
       (loop :for offset :from 0 :below count :by 1024
             :for block := (mix-block player song (min 1024 (- count offset)))
             :do (replace actual block :start1 offset))
-      (assert (every (lambda (a b) (< (abs (- a b)) 0.000001))
-                     expected actual)))))
+      (assert (every (lambda (a b) (< (abs (- a b)) 0.000001)) expected actual)))))
 
 (defun test-streamed-seek-rounding ()
   "Seeking to an odd frame preserves half-frame note rounding exactly."
@@ -48,10 +46,8 @@
          (offset 11025))
     (add-note track 69 3/2 1 100)
     (vector-push-extend track (song-tracks song))
-    (let ((full (%lui.example.daw-model:render-dry-track
-                 track 120 (+ offset count) rate 0))
-          (block (mix-block (prepare-player song 1 4 nil nil :rate rate)
-                            song count)))
+    (let ((full (%lui.example.daw-model:render-dry-track track 120 (+ offset count) rate 0))
+          (block (mix-block (prepare-player song 1 4 nil nil :rate rate) song count)))
       (assert (equalp block (subseq full offset))))))
 
 (defun test-note-preview ()
@@ -83,12 +79,10 @@
     (let ((original (energy (mix-block player song 4410))))
       (setf (track-volume (aref (song-tracks song) 0)) 0)
       (mix-block player song 4410)
-      (assert (< (abs (- (/ (energy (mix-block player song 4410)) original) 0.5))
-                 0.001))
+      (assert (< (abs (- (/ (energy (mix-block player song 4410)) original) 0.5)) 0.001))
       (setf (song-master-volume song) 0.5)
       (mix-block player song 4410)
-      (assert (< (abs (- (/ (energy (mix-block player song 4410)) original) 0.125))
-                 0.001))
+      (assert (< (abs (- (/ (energy (mix-block player song 4410)) original) 0.125)) 0.001))
       (setf (song-master-volume song) 0)
       (mix-block player song 4410)
       (assert (every #'zerop (mix-block player song 4410)))
@@ -143,8 +137,7 @@
 (defun test-mix-ui ()
   "Route live slider input while the same real SDL dummy device keeps playing."
   (let* ((song (tone-song))
-         (session (%lui.example.daw-state:make-session :song song :cycle-p t
-                                                      :cycle-end 4))
+         (session (%lui.example.daw-state:make-session :song song :cycle-p t :cycle-end 4))
          (context (%lui.tests.support:make-test-context)))
     (setf (lui:context-text-mode-p context) nil)
     (unwind-protect
@@ -180,8 +173,7 @@
              (assert (not (active-p player)))
              (%lui.example.daw-state:undo-edit session)
              (%lui.example.daw-state:undo-edit session)
-             (assert (= 1 (song-master-volume
-                            (%lui.example.daw-state:session-song session))))))
+             (assert (= 1 (song-master-volume (%lui.example.daw-state:session-song session))))))
       (%lui.example.daw-demo:close-session session))))
 
 (defun test-effect-persistence-and-export ()
@@ -211,8 +203,7 @@
     (render-wav song "build/daw-zero.wav")
     (assert (every #'zerop (%lui.tests.daw:read-pcm "build/daw-zero.wav" 44)))
     (with-open-file (out "build/daw-v1.lisp" :direction :output :if-exists :supersede)
-      (write '(:lui-daw 1 120 4 (("Old" :sine 0.7 nil nil ((60 0 1 100)))))
-             :stream out))
+      (write '(:lui-daw 1 120 4 (("Old" :sine 0.7 nil nil ((60 0 1 100))))) :stream out))
     (let ((old (load-song "build/daw-v1.lisp")))
       (assert (= 1 (song-master-volume old)))
       (assert (= 0 (track-reverb (aref (song-tracks old) 0)))))))
@@ -228,11 +219,9 @@
     (%lui.example.daw-drums:toggle-step session 46 14)
     (%lui.example.daw-drums:toggle-step session 46 15)
     (assert (= 16 (length (track-notes track))))
-    (assert (every (lambda (note) (<= (+ (note-start note) (note-duration note)) 4))
-                   (track-notes track)))
+    (assert (every (lambda (note) (<= (+ (note-start note) (note-duration note)) 4)) (track-notes track)))
     (save-song song "build/daw-drums.lisp")
-    (assert (= 16 (length (track-notes (aref (song-tracks
-                                             (load-song "build/daw-drums.lisp")) 0)))))
+    (assert (= 16 (length (track-notes (aref (song-tracks (load-song "build/daw-drums.lisp")) 0)))))
     (render-wav song "build/daw-drums.wav")
     (assert (> (energy (%lui.tests.daw:read-pcm "build/daw-drums.wav" 44)) 100))
     (%lui.example.daw-drums:toggle-step session 46 15)
@@ -244,9 +233,7 @@
   "Route Add Drums and Basic Beat and fit the expanded editor at small widths."
   (let* ((font (lui.protocols:font-open))
          (renderer (lui.protocols:renderer-make :font font))
-         (context (lui:make-context
-                   :measure (lambda (widget width)
-                              (lui:%measure-widget renderer widget width))))
+         (context (lui:make-context :measure (lambda (widget width) (lui:%measure-widget renderer widget width))))
          (session (%lui.example.daw-state:make-session))
          (lui.protocols:*unit* 8))
     (unwind-protect
@@ -255,17 +242,14 @@
              (%lui.example.daw-demo:draw session))
            (lui:with-frame
                (context 1200 1400 :events
-                        (list (lui.protocols:event-make
-                               :kind :activate :id (lui:widget-id :add-drums context))))
+                        (list (lui.protocols:event-make :kind :activate :id (lui:widget-id :add-drums context))))
              (%lui.example.daw-demo:draw session))
            (assert (%lui.example.daw-drums:drum-track-p session))
            (lui:with-frame
                (context 1200 1400 :events
-                        (list (lui.protocols:event-make
-                               :kind :activate :id (lui:widget-id :basic-beat context))))
+                        (list (lui.protocols:event-make :kind :activate :id (lui:widget-id :basic-beat context))))
              (%lui.example.daw-demo:draw session))
-           (assert (= 14 (length (track-notes
-                                  (%lui.example.daw-state:current-track session)))))
+           (assert (= 14 (length (track-notes (%lui.example.daw-state:current-track session)))))
            (setf (%lui.example.daw-state:session-effects-p session) t)
            (dolist (width '(320 640 1200))
              (lui:with-frame (context width 480)
@@ -274,27 +258,21 @@
               (lui:context-root context)
               (lambda (node)
                 (let ((box (lui:element-box node)))
-                  (when (eq :close-editor
-                            (lui:widget-key (lui:element-id node)))
+                  (when (eq :close-editor (lui:widget-key (lui:element-id node)))
                     (let* ((widget (lui:element-content node))
                            (area (lui:text-box widget box))
                            (font (lui:widget-font renderer widget)))
                       ;; A forced width smaller than the padded glyph makes
                       ;; centered painting clamp to the left text inset.
-                      (assert (>= (lui.protocols:box-width area)
-                                  (lui.protocols:font-text-width font "×")))
-                      (assert (= (+ (lui.protocols:box-x area)
-                                    (/ (lui.protocols:box-width area) 2))
-                                 (+ (lui.protocols:box-x box)
-                                    (/ (lui.protocols:box-width box) 2))))))
-                  (assert (<= (+ (lui.protocols:box-x box) (lui.protocols:box-width box))
-                              (+ width 0.01))))))))
+                      (assert (>= (lui.protocols:box-width area) (lui.protocols:font-text-width font "×")))
+                      (assert (= (+ (lui.protocols:box-x area) (/ (lui.protocols:box-width area) 2))
+                                 (+ (lui.protocols:box-x box) (/ (lui.protocols:box-width box) 2))))))
+                  (assert (<= (+ (lui.protocols:box-x box) (lui.protocols:box-width box)) (+ width 0.01))))))))
       (lui.protocols:font-close font))))
 
 (defun test-live-cycle-exit ()
   "Cycle can be disabled through its live checkbox and finish at the song end."
-  (let* ((session (%lui.example.daw-state:make-session :song (tone-song)
-                                                      :cycle-p t :cycle-end 1))
+  (let* ((session (%lui.example.daw-state:make-session :song (tone-song) :cycle-p t :cycle-end 1))
          (context (%lui.tests.support:make-test-context)))
     (unwind-protect
          (progn
@@ -308,9 +286,7 @@
              (assert (> (player-sent player) 11025))
              (lui:with-frame
                  (context 1200 880 :events
-                          (list (lui.protocols:event-make
-                                 :kind :change :value nil
-                                 :id (lui:widget-id :cycle context))))
+                          (list (lui.protocols:event-make :kind :change :value nil :id (lui:widget-id :cycle context))))
                (%lui.example.daw-demo:draw session))
              (assert (not (%lui.example.daw-state:session-cycle-p session)))
              (assert (eq player (%lui.example.daw-state:session-player session)))
@@ -331,8 +307,7 @@
     (lui:with-frame (context 1200 880) (%lui.example.daw-demo:draw session))
     (lui:with-frame
         (context 1200 880 :events
-                 (list (lui.protocols:event-make
-                        :kind :activate :id (lui:widget-id :close-editor context))))
+                 (list (lui.protocols:event-make :kind :activate :id (lui:widget-id :close-editor context))))
       (%lui.example.daw-demo:draw session))
     (lui:with-frame (context 1200 880) (%lui.example.daw-demo:draw session))
     (assert (not (%lui.example.daw-state:session-editor-p session)))
@@ -364,9 +339,7 @@
   (let ((box nil))
     (lui:walk-elements
      (lui:context-root context)
-     (lambda (node)
-       (when (equal key (lui:widget-key (lui:element-id node)))
-         (setf box (lui:element-box node)))))
+     (lambda (node) (when (equal key (lui:widget-key (lui:element-id node))) (setf box (lui:element-box node)))))
     (assert box)
     box))
 
@@ -377,23 +350,20 @@
            (context (%lui.tests.support:make-test-context))
            (caption (if (eq wave :drums) "Drums / Bar" "Bar")))
       (setf (lui:context-text-mode-p context) nil
-            (%lui.example.daw-model:track-wave
-             (%lui.example.daw-state:current-track session)) wave
+            (%lui.example.daw-model:track-wave (%lui.example.daw-state:current-track session)) wave
             (%lui.example.daw-state:session-page session) 8)
       (labels ((frame (&optional events)
                  (lui:with-frame (context 1200 1400 :events events)
                    (%lui.example.daw-demo:draw session)))
                (check (page)
                  (assert (= page (%lui.example.daw-state:session-page session)))
-                 (assert (%lui.tests.support:visible-text-p
-                          context (format nil "~A ~D" caption (1+ page)))))
+                 (assert (%lui.tests.support:visible-text-p context (format nil "~A ~D" caption (1+ page)))))
                (pointer (key kind &optional outside)
                  (let ((box (control-box context key)))
                    (frame (list (lui.protocols:event-make
                                  :kind kind :button :primary
                                  :buttons (if (eq kind :release) 0 1)
-                                 :x (if outside -10
-                                        (+ (lui.protocols:box-x box) (/ (lui.protocols:box-width box) 2)))
+                                 :x (if outside -10 (+ (lui.protocols:box-x box) (/ (lui.protocols:box-width box) 2)))
                                  :y (+ (lui.protocols:box-y box) (/ (lui.protocols:box-height box) 2))))))))
         (frame)
         (pointer :next-bar :press)
@@ -427,15 +397,12 @@
         (lui.protocols:*unit* 8))
     (setf (lui:context-text-mode-p context) nil)
     (lui:with-frame (context 640 1000)
-      (lui:column (:width (lui:grow) :gap (lui:units 0.5f0))
-        (%lui.example.daw-drums:draw session)))
+      (lui:column (:width (lui:grow) :gap (lui:units 0.5f0)) (%lui.example.daw-drums:draw session)))
     (let* ((first (control-box context '(:drum 36 0)))
            (second (control-box context '(:drum 36 1)))
            (below (control-box context '(:drum 36 8)))
-           (horizontal (- (lui.protocols:box-x second)
-                          (+ (lui.protocols:box-x first) (lui.protocols:box-width first))))
-           (vertical (- (lui.protocols:box-y below)
-                        (+ (lui.protocols:box-y first) (lui.protocols:box-height first)))))
+           (horizontal (- (lui.protocols:box-x second) (+ (lui.protocols:box-x first) (lui.protocols:box-width first))))
+           (vertical (- (lui.protocols:box-y below) (+ (lui.protocols:box-y first) (lui.protocols:box-height first)))))
       (assert (plusp horizontal))
       (assert (= horizontal vertical)))))
 

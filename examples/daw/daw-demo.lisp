@@ -13,16 +13,14 @@
 
 (defun elapsed (session)
   "Seconds since the transport's monotonic start."
-  (/ (- (get-internal-real-time) (session-started session))
-     internal-time-units-per-second))
+  (/ (- (get-internal-real-time) (session-started session)) internal-time-units-per-second))
 
 (defun output-path (session type)
   "Choose a project/export extension without shell interpolation."
   (make-pathname :type type
                  :defaults (if (plusp (length (session-path session)))
                                (pathname (session-path session))
-                               (merge-pathnames "Untitled.lisp"
-                                                (user-homedir-pathname)))))
+                               (merge-pathnames "Untitled.lisp" (user-homedir-pathname)))))
 
 #-lui-web
 (defun scratch-path (session)
@@ -35,15 +33,12 @@
   "Report file/device failures without losing the current project."
   (declare (values))
   (handler-case (funcall function)
-    (error (condition)
-      (setf (session-status session) (format nil "~A" condition))))
+    (error (condition) (setf (session-status session) (format nil "~A" condition))))
   (values))
 
 (defun transport-position (session)
   "Read consumed audio frames, with device-buffer latency still approximate."
-  (if (playing-p session)
-      (%lui.example.daw-audio:position-beat (session-player session))
-      (session-playhead session)))
+  (if (playing-p session) (%lui.example.daw-audio:position-beat (session-player session)) (session-playhead session)))
 
 (defun stop-player (session)
   "Pause at the consumed position and release the native audio device."
@@ -59,10 +54,8 @@
   (declare (values))
   (stop-player session)
   (let* ((loop-p (and (session-cycle-p session) (not (recording-p session))))
-         (end (if loop-p (session-cycle-end session)
-                  (song-beats (session-song session))))
-         (start (if loop-p (session-cycle-start session)
-                    (session-playhead session))))
+         (end (if loop-p (session-cycle-end session) (song-beats (session-song session))))
+         (start (if loop-p (session-cycle-start session) (session-playhead session))))
     (when (>= start end) (setf start 0))
     (launch-playback session start end loop-p)
     (setf (session-status session) "Playing. Volume and effects are live; note edits apply on the next Play."))
@@ -72,8 +65,7 @@
   "Open a native stem mixer and establish the shared transport clock."
   (declare (values))
   (setf (session-player session)
-        (%lui.example.daw-audio:open-player
-         (session-song session) start end loop-p (session-metronome-p session))
+        (%lui.example.daw-audio:open-player (session-song session) start end loop-p (session-metronome-p session))
         (session-play-start session) start (session-play-end session) end
         (session-play-loop-p session) loop-p
         (session-playhead session) start
@@ -104,14 +96,11 @@
   "Record an undoable take on the selected track, starting at the cursor."
   (declare (values))
   (stop-player session)
-  (when (>= (session-playhead session) (song-beats (session-song session)))
-    (setf (session-playhead session) 0))
+  (when (>= (session-playhead session) (song-beats (session-song session))) (setf (session-playhead session) 0))
   ;; Prepare audio before opening MIDI; synthesis must not shift event timing.
-  (launch-playback session (session-playhead session)
-                   (song-beats (session-song session)) nil)
+  (launch-playback session (session-playhead session) (song-beats (session-song session)) nil)
   (let ((input (handler-case
-                   (%lui.example.daw-midi:open-input
-                    (parse-integer (session-port session)))
+                   (%lui.example.daw-midi:open-input (parse-integer (session-port session)))
                  (error (condition) (stop-player session) (error condition)))))
     (checkpoint session)
     (setf (session-midi session) input
@@ -142,8 +131,7 @@
   (when (session-midi session)
     (unwind-protect (drain-midi session)
       (%lui.example.daw-midi:close-input (session-midi session))
-      (finish-recording (session-recorder session)
-                        (max (session-last-time session) (elapsed session)))
+      (finish-recording (session-recorder session) (max (session-last-time session) (elapsed session)))
       (setf (session-midi session) nil (session-recorder session) nil)
       (stop-player session)))
   (values))
@@ -155,8 +143,7 @@
     (stop-player session)
     (%lui.example.daw-state:stop-preview session)
     (when (session-scratch session)
-      (when (probe-file (session-scratch session))
-        (delete-file (session-scratch session)))))
+      (when (probe-file (session-scratch session)) (delete-file (session-scratch session)))))
   (values))
 
 (defun update-transport (session)
@@ -165,13 +152,11 @@
   (when (playing-p session)
     (setf (session-playhead session) (transport-position session))
     (handler-case
-        (unless (%lui.example.daw-audio:pump (session-player session)
-                                             (session-song session))
+        (unless (%lui.example.daw-audio:pump (session-player session) (session-song session))
           (stop-player session)
           (setf (session-status session) "Playback finished."))
       (error (condition)
-        (when (recording-p session)
-          (ignore-errors (stop-recording session)))
+        (when (recording-p session) (ignore-errors (stop-recording session)))
         (stop-player session)
         (error condition))))
   (when (recording-p session)
@@ -180,24 +165,18 @@
           (drain-midi session)
           (setf (session-playhead session)
                 (min (song-beats (session-song session))
-                     (+ (session-play-start session)
-                        (* (elapsed session)
-                           (/ (song-tempo (session-song session)) 60)))))
+                     (+ (session-play-start session) (* (elapsed session) (/ (song-tempo (session-song session)) 60)))))
           (when (>= (session-playhead session) (song-beats (session-song session)))
             (stop-recording session)
             (setf (session-status session) "Recording finished.")))
-      (error (condition)
-        (ignore-errors (stop-recording session))
-        (error condition))))
+      (error (condition) (ignore-errors (stop-recording session)) (error condition))))
   (values))
 
 (defun toggle-play (session)
   "Space and the transport button share pause/resume behavior."
   (declare (values))
   (unless (recording-p session)
-    (run-action session
-      (lambda () (if (playing-p session) (stop-player session)
-                     (play-song session)))))
+    (run-action session (lambda () (if (playing-p session) (stop-player session) (play-song session)))))
   (values))
 
 (defun paint-toolbar (renderer node)
@@ -207,8 +186,7 @@
 
 (defmacro responsive-bar ((minimum) &body body)
   "Stack a stable group below MINIMUM text units without changing identities."
-  `(let ((stacked (< (lui:frame-width)
-                     (lui:resolve-units (lui:units ,minimum)))))
+  `(let ((stacked (< (lui:frame-width) (lui:resolve-units (lui:units ,minimum)))))
      (lui:panel (:direction (if stacked :column :row)
                             :width (if stacked (lui:grow) (lui:fit))
                   :padding 0 :gap (lui:units 0.5f0)
@@ -220,8 +198,7 @@
   "Allow cycle exit during playback without stopping or replacing the device."
   (declare (values))
   (let* ((old (session-cycle-p session))
-         (new (lui:checkbox "Cycle" :id :cycle :value old
-                             :disabled-p (recording-p session))))
+         (new (lui:checkbox "Cycle" :id :cycle :value old :disabled-p (recording-p session))))
     (unless (eql old new)
       (setf (session-cycle-p session) new)
       (when (playing-p session)
@@ -236,8 +213,7 @@
 (defun request-track-removal (session track)
   "Capture the intended track and ask before deleting any notes."
   (declare (values))
-  (when (and (editable-p session)
-             (> (length (song-tracks (session-song session))) 1))
+  (when (and (editable-p session) (> (length (song-tracks (session-song session))) 1))
     (cancel-gesture session)
     (setf (%lui.example.daw-state:session-pending-track session) track
           (session-pending session) :remove-track))
@@ -251,8 +227,7 @@
     (when (and (eq answer :confirm) (find track tracks) (> (length tracks) 1))
       (checkpoint session)
       (setf (song-tracks (session-song session)) (delete track tracks))
-      (select-track session (min (session-track session)
-                                 (1- (length (song-tracks (session-song session)))))))
+      (select-track session (min (session-track session) (1- (length (song-tracks (session-song session)))))))
     (setf (session-pending session) nil
           (%lui.example.daw-state:session-pending-track session) nil))
   (values))
@@ -275,11 +250,9 @@
     (responsive-bar (140)
       (responsive-bar (70)
         (lui:label "POCKET STUDIO" :font-weight :bold)
-        (when (lui:button "|<" :accessible-name "Return to start"
-                          :disabled-p (recording-p session))
+        (when (lui:button "|<" :accessible-name "Return to start" :disabled-p (recording-p session))
           (stop-player session) (setf (session-playhead session) 0))
-        (when (lui:button (if (playing-p session) "Pause" "Play")
-                          :id :play :disabled-p (recording-p session))
+        (when (lui:button (if (playing-p session) "Pause" "Play") :id :play :disabled-p (recording-p session))
           (toggle-play session))
         (when (lui:button "Stop" :id :stop)
           (run-action session (lambda () (stop-recording session)
@@ -301,8 +274,7 @@
           (lui:label (format nil "~D BPM" value)))
         (cycle-control session)
       (setf (session-metronome-p session)
-              (lui:checkbox "Click" :value (session-metronome-p session)
-                            :disabled-p busy)))))
+              (lui:checkbox "Click" :value (session-metronome-p session) :disabled-p busy)))))
   (values))
 
 (defun history-controls (session)
@@ -313,24 +285,19 @@
     (responsive-bar (115)
       (responsive-bar (65)
         (when (lui:button "Undo" :id :undo :disabled-p
-                          (or disabled (playing-p session)
-                              (zerop (length (session-undo session)))))
+                          (or disabled (playing-p session) (zerop (length (session-undo session)))))
           (undo-edit session))
         (when (lui:button "Redo" :id :redo :disabled-p
-                          (or disabled (playing-p session)
-                              (zerop (length (session-redo session)))))
+                          (or disabled (playing-p session) (zerop (length (session-redo session)))))
           (redo-edit session))
         (when (lui:button "All" :disabled-p disabled)
           (select-notes session (copy-seq (track-notes (current-track session)))))
         (when (lui:button "Copy" :disabled-p empty) (copy-selected session))
         (when (lui:button "Paste at cursor" :disabled-p disabled) (paste-notes session)))
       (responsive-bar (65)
-        (when (lui:button "Duplicate" :disabled-p (or disabled empty))
-          (duplicate-selected session))
-        (when (lui:button "Quantize" :disabled-p (or disabled empty))
-          (quantize-selected session))
-        (when (lui:button "Delete" :id :delete-note :disabled-p (or disabled empty))
-          (delete-selected session))
+        (when (lui:button "Duplicate" :disabled-p (or disabled empty)) (duplicate-selected session))
+        (when (lui:button "Quantize" :disabled-p (or disabled empty)) (quantize-selected session))
+        (when (lui:button "Delete" :id :delete-note :disabled-p (or disabled empty)) (delete-selected session))
         (lui:label (format nil "~D selected" (length (session-selection session)))))))
   (values))
 
@@ -340,12 +307,9 @@
   (dotimes (bar (/ (song-beats (session-song session)) 4))
     (let ((count (count-if
                   (lambda (note)
-                    (and (< (note-start note) (* 4 (1+ bar)))
-                         (> (+ (note-start note) (note-duration note))
-                            (* 4 bar))))
+                    (and (< (note-start note) (* 4 (1+ bar))) (> (+ (note-start note) (note-duration note)) (* 4 bar))))
                   (track-notes track))))
-      (when (lui:button (format nil "~D~A" (1+ bar)
-                               (if (plusp count) " +" ""))
+      (when (lui:button (format nil "~D~A" (1+ bar) (if (plusp count) " +" ""))
                         :id bar :width (lui:units 8)
                         :accessible-name
                         (format nil "Bar ~D, ~D notes" (1+ bar) count)
@@ -356,9 +320,7 @@
 
 (defun compact-name (name)
   "Keep track captions compact; the inspector retains the complete name."
-  (if (> (length name) 20)
-      (concatenate 'string (subseq name 0 19) "…")
-      name))
+  (if (> (length name) 20) (concatenate 'string (subseq name 0 19) "…") name))
 
 (defun duplicate-track (session track)
   "Copy the requested track as one undoable edit and select its copy."
@@ -367,8 +329,7 @@
     (when (and (editable-p session) (find track tracks) (< (length tracks) 32))
       (checkpoint session)
       (let ((copy (clone-track track)))
-        (setf (track-name copy)
-              (concatenate 'string (track-name track) " copy"))
+        (setf (track-name copy) (concatenate 'string (track-name track) " copy"))
         (vector-push-extend copy tracks)
         (select-track session (1- (length tracks))))))
   (values))
@@ -379,12 +340,10 @@
   (let* ((tracks (song-tracks (session-song session)))
          (index (position track tracks))
          (disabled (or (null index) (not (editable-p session)))))
-    (when (lui:menu-item "Open editor" :id :track-menu-edit
-                         :disabled-p disabled)
+    (when (lui:menu-item "Open editor" :id :track-menu-edit :disabled-p disabled)
       (select-track session index)
       (setf (%lui.example.daw-state:session-editor-p session) t))
-    (when (lui:menu-item "Duplicate track" :id :track-menu-duplicate
-                         :disabled-p (or disabled (>= (length tracks) 32)))
+    (when (lui:menu-item "Duplicate track" :id :track-menu-duplicate :disabled-p (or disabled (>= (length tracks) 32)))
       (duplicate-track session track))
     (lui:hr)
     (when (lui:menu-item (if (track-muted-p track) "Unmute track" "Mute track")
@@ -396,8 +355,7 @@
       (checkpoint session)
       (setf (track-solo-p track) (not (track-solo-p track))))
     (lui:hr)
-    (when (lui:menu-item "Remove track…" :id :track-menu-remove
-                         :disabled-p (or disabled (= (length tracks) 1)))
+    (when (lui:menu-item "Remove track…" :id :track-menu-remove :disabled-p (or disabled (= (length tracks) 1)))
       (request-track-removal session track)))
   (values))
 
@@ -410,26 +368,18 @@
     (when (lui:button (compact-name (track-name track)) :id :select-track
                       :accessible-name (track-name track)
                       :width (lui:grow)
-                      :background (if (= index (session-track session))
-                                      "#36586b" "#343e4b")
+                      :background (if (= index (session-track session)) "#36586b" "#343e4b")
                       :disabled-p (recording-p session))
       (select-track session index))
-    (lui:row (:width (lui:grow) :gap (lui:units 0.5f0)
-               :cross-align :center)
+    (lui:row (:width (lui:grow) :gap (lui:units 0.5f0) :cross-align :center)
       (let* ((busy (recording-p session))
-             (muted (lui:checkbox "M" :value (track-muted-p track)
-                                  :accessible-name "Mute track"
-                                  :disabled-p busy))
-             (solo (lui:checkbox "S" :value (track-solo-p track)
-                                 :accessible-name "Solo track"
-                                 :disabled-p busy)))
-        (unless (and (eql muted (track-muted-p track))
-                     (eql solo (track-solo-p track)))
+             (muted (lui:checkbox "M" :value (track-muted-p track) :accessible-name "Mute track" :disabled-p busy))
+             (solo (lui:checkbox "S" :value (track-solo-p track) :accessible-name "Solo track" :disabled-p busy)))
+        (unless (and (eql muted (track-muted-p track)) (eql solo (track-solo-p track)))
           (checkpoint session)
           (setf (track-muted-p track) muted (track-solo-p track) solo)))
       (lui:label
-       (if (and (or (playing-p session) (recording-p session))
-                (%lui.example.daw-roll:track-active-p session track))
+       (if (and (or (playing-p session) (recording-p session)) (%lui.example.daw-roll:track-active-p session track))
            "Playing" "")
        :width (lui:units 7) :foreground "#58c49c")))
   (values))
@@ -438,8 +388,7 @@
   "Align each grouped header with its full-song lane."
   (declare (values))
   (lui:with-key track
-    (lui:row (:id :track-strip :width (lui:grow) :gap 0
-               :cross-align :center)
+    (lui:row (:id :track-strip :width (lui:grow) :gap 0 :cross-align :center)
       (track-header session track index)
       (if (lui:text-mode-p)
           (terminal-track-bars session track index)
@@ -456,25 +405,19 @@
     (responsive-bar (125)
       (responsive-bar (65)
         (lui:label "ARRANGEMENT — full song")
-        (when (lui:button "+ Track" :id :add-track
-                          :disabled-p (or disabled (>= (length tracks) 32)))
+        (when (lui:button "+ Track" :id :add-track :disabled-p (or disabled (>= (length tracks) 32)))
           (checkpoint session)
-          (vector-push-extend
-           (make-track :name (format nil "Track ~D" (1+ (length tracks)))) tracks)
+          (vector-push-extend (make-track :name (format nil "Track ~D" (1+ (length tracks)))) tracks)
           (select-track session (1- (length tracks)))))
       (responsive-bar (65)
-        (when (lui:button "+ Drums" :id :add-drums
-                          :disabled-p (or disabled (>= (length tracks) 32)))
+        (when (lui:button "+ Drums" :id :add-drums :disabled-p (or disabled (>= (length tracks) 32)))
           (checkpoint session)
-          (vector-push-extend (make-track :name "Drums" :wave :drums :volume 0.7)
-                              tracks)
+          (vector-push-extend (make-track :name "Drums" :wave :drums :volume 0.7) tracks)
           (select-track session (1- (length tracks)))
           (setf (%lui.example.daw-state:session-editor-p session) t))
-        (when (lui:button "Duplicate track" :disabled-p
-                          (or disabled (>= (length tracks) 32)))
+        (when (lui:button "Duplicate track" :disabled-p (or disabled (>= (length tracks) 32)))
           (duplicate-track session track))
-        (when (lui:button "Remove track" :disabled-p
-                          (or disabled (= (length tracks) 1)))
+        (when (lui:button "Remove track" :disabled-p (or disabled (= (length tracks) 1)))
           (request-track-removal session track))
         (lui:label "Bars")
         (let ((bars (round (lui:slider :value (/ (song-beats (session-song session)) 4)
@@ -507,8 +450,7 @@
             (checkpoint session) (setf (track-volume track) volume))))
       (lui:row (:gap (lui:units 0.5) :cross-align :center)
         (lui:label (format nil "Master volume ~D%"
-                           (round (* 100 (%lui.example.daw-model:song-master-volume
-                                           (session-song session))))))
+                           (round (* 100 (%lui.example.daw-model:song-master-volume (session-song session))))))
         (let* ((song (session-song session))
                (old (%lui.example.daw-model:song-master-volume song))
                (volume (lui:slider :id :master-volume :value old
@@ -518,11 +460,9 @@
             (checkpoint session)
             (setf (%lui.example.daw-model:song-master-volume song) volume))))
       (multiple-value-bind (visible changed)
-          (lui:checkbox "Effects" :id :show-effects
-                        :value (%lui.example.daw-state:session-effects-p session))
+          (lui:checkbox "Effects" :id :show-effects :value (%lui.example.daw-state:session-effects-p session))
         (setf (%lui.example.daw-state:session-effects-p session) visible)
-        (when (and visible changed)
-          (setf (%lui.example.daw-state:session-editor-p session) t)))
+        (when (and visible changed) (setf (%lui.example.daw-state:session-editor-p session) t)))
       (when (lui:button (format nil "Sound: ~A" (string-capitalize (track-wave track)))
                         :disabled-p (or disabled (eq (track-wave track) :drums)))
         (checkpoint session)
@@ -546,8 +486,7 @@
                  (cutoff (eq kind :cutoff))
                  (value (if cutoff (/ (log (/ old 40)) (log 500)) old)))
             (lui:label (if cutoff (format nil "Cutoff ~D Hz" (round old))
-                           (format nil "~A ~D%" (string-capitalize kind)
-                                   (round (* old 100)))))
+                           (format nil "~A ~D%" (string-capitalize kind) (round (* old 100)))))
             (multiple-value-bind (new changed)
                 (lui:slider :id kind :value value :minimum 0 :maximum 1
                              :step 0.01 :width (lui:units 18) :disabled-p disabled)
@@ -555,8 +494,7 @@
                 (checkpoint session)
                 (ecase kind
                   (:distortion (setf (%lui.example.daw-model:track-distortion track) new))
-                  (:cutoff (setf (%lui.example.daw-model:track-cutoff track)
-                                 (min 20000 (* 40 (expt 500 new)))))
+                  (:cutoff (setf (%lui.example.daw-model:track-cutoff track) (min 20000 (* 40 (expt 500 new)))))
                   (:resonance (setf (%lui.example.daw-model:track-resonance track) new))
                   (:reverb (setf (%lui.example.daw-model:track-reverb track) new))))))))))
   (values))
@@ -568,8 +506,7 @@
     (responsive-bar (65)
       (lui:label "PIANO ROLL")
       (dolist (tool '(:draw :select :erase))
-        (when (lui:button (format nil "~A~A" (if (eq tool (session-tool session)) "> " "")
-                                  (string-capitalize tool))
+        (when (lui:button (format nil "~A~A" (if (eq tool (session-tool session)) "> " "") (string-capitalize tool))
                           :id tool :disabled-p (not (editable-p session)))
           (cancel-gesture session) (setf (session-tool session) tool))))
     (responsive-bar (65)
@@ -581,12 +518,9 @@
               (case (session-view-bars session) (1 2) (2 4) (t 1))))
       (%lui.example.daw-drums:bar-navigation session "Bar"))
     (responsive-bar (65)
-      (when (lui:button "Oct -" :disabled-p (= -1 (session-octave session)))
-        (decf (session-octave session)))
-      (when (lui:button "Oct +" :disabled-p (= 8 (session-octave session)))
-        (incf (session-octave session)))
-      (when (lui:button "Loop view" :disabled-p
-                        (or (playing-p session) (recording-p session)))
+      (when (lui:button "Oct -" :disabled-p (= -1 (session-octave session))) (decf (session-octave session)))
+      (when (lui:button "Oct +" :disabled-p (= 8 (session-octave session))) (incf (session-octave session)))
+      (when (lui:button "Loop view" :disabled-p (or (playing-p session) (recording-p session)))
         (setf (session-cycle-p session) t
               (session-cycle-start session) (* 4 (session-page session))
               (session-cycle-end session)
@@ -603,25 +537,20 @@
       (responsive-bar (55)
         (lui:label (if note "NOTE" "NEW NOTE"))
         (lui:label "Length")
-        (let ((duration (lui:slider :value (if note (note-duration note)
-                                               (session-duration session))
-                                    :minimum (if note (min (session-snap session)
-                                                           (note-duration note))
+        (let ((duration (lui:slider :value (if note (note-duration note) (session-duration session))
+                                    :minimum (if note (min (session-snap session) (note-duration note))
                                                  (session-snap session))
                                     :maximum (if note (song-beats (session-song session)) 4)
                                     :step (session-snap session) :width (lui:units 14)
                                     :disabled-p disabled)))
-          (if note (set-note-property session :duration duration)
-              (setf (session-duration session) duration))
+          (if note (set-note-property session :duration duration) (setf (session-duration session) duration))
           (lui:label (format nil "~,2F beats" duration))))
       (responsive-bar (55)
         (lui:label "Velocity")
-        (let ((velocity (round (lui:slider :value (if note (note-velocity note)
-                                                      (session-velocity session))
+        (let ((velocity (round (lui:slider :value (if note (note-velocity note) (session-velocity session))
                                            :minimum 1 :maximum 127 :step 1
                                            :width (lui:units 12) :disabled-p disabled))))
-          (if note (set-note-property session :velocity velocity)
-              (setf (session-velocity session) velocity)))
+          (if note (set-note-property session :velocity velocity) (setf (session-velocity session) velocity)))
         (when note
           (lui:label (%lui.example.daw-roll:pitch-name (note-pitch note)))
           (lui:label (format nil "Start ~,2F" (note-start note)))))))
@@ -632,8 +561,7 @@
   (declare (values))
   (ecase action
     (:new (reset-session-song session (make-song))
-          (vector-push-extend (make-track :name "Keys")
-                              (song-tracks (session-song session)))
+          (vector-push-extend (make-track :name "Keys") (song-tracks (session-song session)))
           (setf (session-path session) ""
                 (session-status session) "New project."))
     (:load (let ((song (load-song path)))
@@ -643,8 +571,7 @@
     ((:save :save-as)
      (let ((path (or path
                     (let ((current (pathname (session-path session))))
-                      (if (pathname-type current) current
-                          (output-path session "lisp"))))))
+                      (if (pathname-type current) current (output-path session "lisp"))))))
        (save-song (session-song session) path)
        (%lui.example.daw-files:publish-file path)
        (setf (session-path session) (namestring path)
@@ -652,8 +579,7 @@
              (session-status session) "Project saved.")))
     (:wav (export-song session "wav" path))
     (:mp3 (export-song session "mp3" path)))
-  (when (and (member action '(:save :save-as))
-             (session-close-after-save-p session))
+  (when (and (member action '(:save :save-as)) (session-close-after-save-p session))
     (setf (session-close-after-save-p session) nil)
     (lui:request-close))
   (values))
@@ -662,16 +588,12 @@
   "Choose a path asynchronously and confirm destructive changes before I/O."
   (declare (values))
   (labels ((receive (path)
-             (when (eq (session-pending session) :file-picker)
-               (setf (session-pending session) nil))
+             (when (eq (session-pending session) :file-picker) (setf (session-pending session) nil))
              (run-action session
                (lambda ()
                  (cond
-                   ((and (not (eq action :new)) (null path))
-                    (setf (session-close-after-save-p session) nil))
-                   ((if (member action '(:new :load))
-                        (session-dirty-p session)
-                        (probe-file path))
+                   ((and (not (eq action :new)) (null path)) (setf (session-close-after-save-p session) nil))
+                   ((if (member action '(:new :load)) (session-dirty-p session) (probe-file path))
                     (setf (session-pending session) action
                           (session-pending-path session) path))
                    (t (perform-file-action session action path)))))))
@@ -683,8 +605,7 @@
                         (:save-as "Save project as") (:wav "Export WAV")
                         (:mp3 "Export MP3"))))
           (if (eq lui:*backend* :terminal)
-              (receive (make-pathname :type type
-                                     :defaults (session-file-input session)))
+              (receive (make-pathname :type type :defaults (session-file-input session)))
               ;; else
               (progn
                 (setf (session-pending session) :file-picker)
@@ -692,9 +613,7 @@
                     (%lui.example.daw-files:request-file
                      (eq action :load) title (output-path session type) type
                      #'receive)
-                  (error (condition)
-                    (setf (session-pending session) nil)
-                    (error condition))))))))
+                  (error (condition) (setf (session-pending session) nil) (error condition))))))))
   (values))
 
 (defun request-file-action (session action)
@@ -715,8 +634,7 @@
         (path (session-pending-path session)))
     (setf (session-pending session) nil (session-pending-path session) nil)
     (if (eq answer :confirm)
-        (run-action session
-          (lambda () (perform-file-action session action path)))
+        (run-action session (lambda () (perform-file-action session action path)))
         ;; else
         (setf (session-close-after-save-p session) nil)))
   (when (session-close-after-save-p session)
@@ -750,8 +668,7 @@
      (setf (session-pending session) nil
            (session-close-after-save-p session) t)
      (request-file-action session :save)
-     (when (and (session-close-after-save-p session)
-                (null (session-pending session)))
+     (when (and (session-close-after-save-p session) (null (session-pending session)))
        (setf (session-pending session) :close))))
   (values))
 
@@ -772,14 +689,11 @@
   (lui:column (:width (lui:grow) :gap (lui:units 0.5))
     (lui:label (format nil "~A — ~A"
                        (if (session-dirty-p session) "UNSAVED" "PROJECT")
-                       (if (plusp (length (session-path session)))
-                           (session-path session) "Untitled project"))
+                       (if (plusp (length (session-path session))) (session-path session) "Untitled project"))
                :width (lui:grow))
     (when (eq lui:*backend* :terminal)
       (setf (session-file-input session)
-            (lui:text-field :id :file-destination
-                            :value (session-file-input session)
-                            :width (lui:units 30))))
+            (lui:text-field :id :file-destination :value (session-file-input session) :width (lui:units 30))))
     (responsive-bar (95)
       (dolist (action '(:new :load :save :save-as :wav #-lui-web :mp3))
         (when (lui:button (ecase action (:new "New") (:load "Open…")
@@ -788,16 +702,13 @@
                           :id action :disabled-p
                           (or (playing-p session) (recording-p session)))
           (request-file-action session action)))))
-  (when (and (session-pending session)
-             (member (session-pending session) '(:new :load :save :save-as :wav :mp3)))
+  (when (and (session-pending session) (member (session-pending session) '(:new :load :save :save-as :wav :mp3)))
     (let ((result (lui:confirm
                    (if (member (session-pending session) '(:new :load))
                        "Discard unsaved changes to this project?"
-                       (format nil "Replace the existing file?~%~A"
-                               (session-pending-path session)))
+                       (format nil "Replace the existing file?~%~A" (session-pending-path session)))
                    :confirm-label "Continue" :cancel-label "Cancel")))
-      (when result
-        (resolve-file-confirmation session result))))
+      (when result (resolve-file-confirmation session result))))
   (values))
 
 (defun midi-controls (session)
@@ -828,14 +739,12 @@
                   (lui:text-field :value (session-port session) :width (lui:units 4)
                                   :disabled-p (recording-p session)))))
       ))
-  (lui:label "Record selected track from cursor. Native RtMidi; no live monitoring."
-             :width (lui:grow))
+  (lui:label "Record selected track from cursor. Native RtMidi; no live monitoring." :width (lui:grow))
   (values))
 
 (defun save-shortcut-p (session)
   "Remember Save before fields consume input; perform it after model updates."
-  (and (not (or (session-pending session) (playing-p session)
-                (recording-p session)))
+  (and (not (or (session-pending session) (playing-p session) (recording-p session)))
        (loop :for event :across (lui:events-for (lui:focused-widget))
              :thereis (lui:event-shortcut-p event lui.key:s :primary t))))
 
@@ -844,22 +753,15 @@
   (declare (values))
   (let ((details nil))
     (lui:row (:width (lui:grow) :gap (lui:units 0.5f0) :cross-align :center)
-      (setf details (lui:checkbox #+lui-web "Help" #-lui-web "MIDI & Help"
-                                 :id :daw-details))
+      (setf details (lui:checkbox #+lui-web "Help" #-lui-web "MIDI & Help" :id :daw-details))
       (lui:label (session-status session) :width (lui:grow)))
     (when details
-      (lui:label
-       "Click a track lane to open its editor. × closes it. Gold line: playhead."
-       :width (lui:grow))
+      (lui:label "Click a track lane to open its editor. × closes it. Gold line: playhead." :width (lui:grow))
       (lui:label
        "Draw notes in empty space. Drag to move; drag the edge to resize. Right-click deletes."
        :width (lui:grow))
-      (lui:label
-       "Roll: Space, Delete, arrows, Q. Ctrl/Cmd+A/C/V/D; Z undo, Shift+Z redo."
-       :width (lui:grow))
-      (lui:label
-       "Ctrl/Cmd+S saves. Closing asks about unsaved changes."
-       :width (lui:grow))
+      (lui:label "Roll: Space, Delete, arrows, Q. Ctrl/Cmd+A/C/V/D; Z undo, Shift+Z redo." :width (lui:grow))
+      (lui:label "Ctrl/Cmd+S saves. Closing asks about unsaved changes." :width (lui:grow))
       #-lui-web (midi-controls session)
       #+lui-web
       (progn
@@ -872,9 +774,7 @@
 (defun draw (session)
   "Draw an arrangement overview and direct-manipulation piano-roll editor."
   (declare (values))
-  (run-action session
-    (lambda ()
-      (when (%lui.example.daw-files:poll-files) (lui:request-frame 0.1))))
+  (run-action session (lambda () (when (%lui.example.daw-files:poll-files) (lui:request-frame 0.1))))
   (let ((save-p (save-shortcut-p session)))
     (%lui.example.daw-state:update-preview session)
     (run-action session (lambda () (update-transport session)))
@@ -888,8 +788,7 @@
           (lui:row (:width (lui:grow) :gap (lui:units 0.5f0) :cross-align :start)
             (history-controls session)
             (lui:spacer :width (lui:grow))
-            (when (lui:button "×" :id :close-editor
-                              :accessible-name "Close note editor")
+            (when (lui:button "×" :id :close-editor :accessible-name "Close note editor")
               (%lui.example.daw-state:cancel-gesture session)
               (setf (%lui.example.daw-state:session-editor-p session) nil)))
           (if (%lui.example.daw-drums:drum-track-p session)
@@ -899,20 +798,16 @@
                 (roll-toolbar session)
                 (when (%lui.example.daw-roll:draw session) (toggle-play session))
                 (note-editor session)))
-          (when (%lui.example.daw-state:session-effects-p session)
-            (effect-controls session)))
+          (when (%lui.example.daw-state:session-effects-p session) (effect-controls session)))
           (file-controls session)
           (session-footer session))))
     (when save-p
       (request-file-action session :save)
       (lui:request-frame)))
-  (when (eq (session-pending session) :close)
-    (close-confirmation session))
-  (when (eq (session-pending session) :remove-track)
-    (track-removal-confirmation session))
+  (when (eq (session-pending session) :close) (close-confirmation session))
+  (when (eq (session-pending session) :remove-track) (track-removal-confirmation session))
   (when (plusp (length (lui:activated-ids))) (lui:request-frame))
-  (when (or (playing-p session) (recording-p session)
-            (%lui.example.daw-state:session-preview session))
+  (when (or (playing-p session) (recording-p session) (%lui.example.daw-state:session-preview session))
     (lui:request-frame 0.03))
   (values))
 

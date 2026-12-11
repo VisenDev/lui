@@ -10,8 +10,7 @@
    (list (merge-pathnames
           "fonts/"
           (uiop:ensure-directory-pathname
-           (or (uiop:getenvp "XDG_DATA_HOME")
-               (merge-pathnames ".local/share/" (user-homedir-pathname)))))
+           (or (uiop:getenvp "XDG_DATA_HOME") (merge-pathnames ".local/share/" (user-homedir-pathname)))))
          (merge-pathnames ".fonts/" (user-homedir-pathname))
          (pathname "/usr/local/share/fonts/")
          (pathname "/usr/share/fonts/")
@@ -23,10 +22,7 @@
         :thereis (loop :for directory :in directories
                        :thereis
                        (handler-case
-                           (probe-file
-                            (merge-pathnames
-                             name
-                             (uiop:ensure-directory-pathname directory)))
+                           (probe-file (merge-pathnames name (uiop:ensure-directory-pathname directory)))
                          (file-error () nil)))))
 
 (fn (native-font-subdirectories list) ((directories list))
@@ -76,13 +72,10 @@
   ;; Upstream 1.0.0 retains foreign handles but has no image restore hook.
   ;; Recreate backend instances without freeing addresses from the old process.
   (let ((backends (find-symbol "*BACKENDS*" :org.shirakumo.font-discovery)))
-    (set backends
-         (mapcar (lambda (backend) (make-instance (class-of backend)))
-                 (symbol-value backends))))
+    (set backends (mapcar (lambda (backend) (make-instance (class-of backend))) (symbol-value backends))))
   (values))
 
-#+(and linux (not darwin) sbcl)
-(pushnew 'native-restore-font-discovery sb-ext:*init-hooks*)
+#+(and linux (not darwin) sbcl) (pushnew 'native-restore-font-discovery sb-ext:*init-hooks*)
 
 (fn (native-resolve-face (or pathname string)) ((family symbol) (weight symbol))
   "Resolve overrides and filename searches before Linux system discovery."
@@ -91,10 +84,8 @@
          (directories (native-font-search-directories)))
     (or (cdr (assoc key *font-paths* :test #'equal))
         (native-find-font-file names directories)
-        (and names
-             (native-find-font-file names (native-font-subdirectories directories)))
-        #+(and linux (not darwin))
-        (native-discover-system-face family weight)
+        (and names (native-find-font-file names (native-font-subdirectories directories)))
+        #+(and linux (not darwin)) (native-discover-system-face family weight)
         (error 'font-error
                :backend :native :request key
                :operation :resolve-face
@@ -104,6 +95,5 @@
 
 (fn (native-default-font (or pathname string)) ()
   "Resolve the configured base font, then the environment and default face."
-  (or *font-path* (uiop:getenvp "LUI_FONT")
-      (native-resolve-face :sans-serif :normal)))
+  (or *font-path* (uiop:getenvp "LUI_FONT") (native-resolve-face :sans-serif :normal)))
 

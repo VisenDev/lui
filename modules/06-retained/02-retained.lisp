@@ -54,8 +54,7 @@ ID keys allow rebuilding."
   (interactive-p nil :type boolean)
   (keyboard-focus-p t :type boolean)
   (pointer-focus-p nil :type boolean)
-  (children (make-array 0 :element-type 'node)
-            :type (or node (vector node) list)))
+  (children (make-array 0 :element-type 'node) :type (or node (vector node) list)))
 
 (lui.protocols:fn (visible-p boolean) ((node node))
   "Read NODE's local visibility flag, initially T.
@@ -134,8 +133,7 @@ See DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
   (disabled-p nil :type boolean))
 
-(defstruct (slider (:include value-node
-                       (current-value 0)) (:constructor make-slider
+(defstruct (slider (:include value-node (current-value 0)) (:constructor make-slider
                  (&key id (visible-p t) (context-menu :default)
                   width height padding position offset-x offset-y
                   foreground background palette radius frost font-size
@@ -186,8 +184,7 @@ DRAW updates VALUE automatically before callbacks; see DRAW for ownership rules.
 See DRAW for mutation, identity and callback rules."
   (disabled-p nil :type boolean))
 
-(defstruct (searchable-combobox (:include value-node
-                       (current-value ""))
+(defstruct (searchable-combobox (:include value-node (current-value ""))
                        (:constructor make-searchable-combobox
                  (choices &key id (visible-p t) (context-menu :default)
                   width height padding position offset-x
@@ -439,23 +436,18 @@ new scoped state; this operation does not reset existing state."
                                           password-p selected-p))
                            t
                            'value)
-                  (setf options
-                        (list* ,key
-                               value
-                               options)))))
+                  (setf options (list* ,key value options)))))
      options))
 
 (lui.protocols:fn (required-argument t) ((value t) (node node))
   "Reject omitted positional control data before calling the immediate API."
-  (unless value
-    (invalid-tree node "Missing required control data slot."))
+  (unless value (invalid-tree node "Missing required control data slot."))
   value)
 
 (lui.protocols:fn (invoke-callback (values))
     ((callback (or function symbol)) (arguments list))
   "Resolve a symbol at dispatch time so redefinitions affect existing nodes."
-  (apply (if (symbolp callback) (symbol-function callback) callback)
-         arguments)
+  (apply (if (symbolp callback) (symbol-function callback) callback) arguments)
   (values))
 
 (lui.protocols:fn (value-options list) ((node value-node) (options list))
@@ -478,30 +470,22 @@ new scoped state; this operation does not reset existing state."
            (multiple-value-bind (value changed)
                (,(intern (symbol-name name) :lui)
                 ,@(mapcar (lambda (slot)
-                            (let ((reader
-                                    (intern (format nil "~A-~A" name slot))))
+                            (let ((reader (intern (format nil "~A-~A" name slot))))
                               (if (member slot '(choice commands))
                                   `(,reader node)
                                   ;; else
                                   `(required-argument (,reader node) node))))
                           arguments)
                 :options ,(if (member 'value groups)
-                              `(value-options
-                                node (collect-options node ,name ,groups
-                                                      ,@options))
+                              `(value-options node (collect-options node ,name ,groups ,@options))
                               ;; else
                               `(collect-options node ,name ,groups ,@options)))
              (declare (ignorable value changed))
              ,@(when (member 'value groups) '((sync-value node value)))
              ,(when event
-                `(let ((callback
-                         (,(intern (format nil "~A-~A" name event)) node)))
-                   (when (and callback ,(if (eq event 'on-change)
-                                           'changed 'value))
-                     (push (lambda ()
-                             (invoke-callback
-                              callback ,(when (eq event 'on-change)
-                                          '(list value))))
+                `(let ((callback (,(intern (format nil "~A-~A" name event)) node)))
+                   (when (and callback ,(if (eq event 'on-change) 'changed 'value))
+                     (push (lambda () (invoke-callback callback ,(when (eq event 'on-change) '(list value))))
                            *callbacks*))))))))
 
 (defmacro define-container (name groups &rest options)
@@ -515,9 +499,7 @@ new scoped state; this operation does not reset existing state."
                                (when callback (list :clickable-p t))
                                (collect-options node ,name ,groups ,@options)))
                     (draw-children (children node)))
-               (when callback
-                 (push (lambda () (invoke-callback callback nil))
-                       *callbacks*)))))))
+               (when callback (push (lambda () (invoke-callback callback nil)) *callbacks*)))))))
 
 (lui.protocols:fn (draw-node (values)) ((node node))
   "Validate identity and ancestry, then declare one retained node."
@@ -527,16 +509,13 @@ new scoped state; this operation does not reset existing state."
          (namespace (if (node-id node) :explicit :object))
          (previous (gethash key seen)))
     (unless renderer (invalid-tree node "Unknown retained control kind."))
-    (when (member node *ancestors* :test #'eq)
-      (invalid-tree node "Container children must not contain an ancestor."))
+    (when (member node *ancestors* :test #'eq) (invalid-tree node "Container children must not contain an ancestor."))
     ;; An explicit key may itself be an unkeyed sibling's node object.
     ;; Track both namespaces without allocating a tagged key per declaration.
-    (when (or (eq previous namespace) (eq previous :both))
-      (invalid-tree node "Duplicate sibling identity."))
+    (when (or (eq previous namespace) (eq previous :both)) (invalid-tree node "Duplicate sibling identity."))
     (setf (gethash key seen) (if previous :both namespace))
     ;; Keep sibling identity validation, but do not declare hidden subtrees.
-    (unless (node-visible-p node)
-      (return-from draw-node (values)))
+    (unless (node-visible-p node) (return-from draw-node (values)))
     (let ((*ancestors* (cons node *ancestors*)))
       (if (node-id node)
           ;; Explicit IDs already inherit their parent's identity in core.
@@ -550,8 +529,7 @@ new scoped state; this operation does not reset existing state."
   (when (or (node-p children) (plusp (length children)))
     (let ((*sibling-scope*
             (or (sibling-scope-children *sibling-scope*)
-                (setf (sibling-scope-children *sibling-scope*)
-                      (make-sibling-scope)))))
+                (setf (sibling-scope-children *sibling-scope*) (make-sibling-scope)))))
       (clrhash (sibling-scope-seen *sibling-scope*))
       (etypecase children
         (node (draw-node children))
@@ -592,8 +570,7 @@ new scoped state; this operation does not reset existing state."
 (define-container table-cell (placement container) gap column-span)
 
 (lui.protocols:fn (draw (values))
-    ((tree (or node (vector node) list))
-     &key ((id lui.protocols:object-id) :retained))
+    ((tree (or node (vector node) list)) &key ((id lui.protocols:object-id) :retained))
   "Declare a retained node, typed node vector or list inside the current frame.
 Create data with MAKE-LABEL, MAKE-BUTTON, MAKE-COLUMN and other constructors.
 Required arguments match the immediate control order; other slots are keywords.

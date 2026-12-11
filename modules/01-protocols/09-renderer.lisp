@@ -6,8 +6,7 @@
     (if (null elements)
         `(make-array 0 :element-type ',type)
         ;; else
-        `(let ((,result (make-array ,(length elements) :element-type ',type
-                                    :initial-element ,(first elements))))
+        `(let ((,result (make-array ,(length elements) :element-type ',type :initial-element ,(first elements))))
            ,@(loop :for element :in (rest elements) :for i :from 1
                    :collect `(setf (aref ,result ,i) ,element))
            ,result))))
@@ -58,8 +57,7 @@ are returned. On failure, the next complete frame must repaint everything."))
   (renderer-polygons renderer
     (if thickness
         (%typed-vector contour (rounded-polygon box radius)
-          (reverse (rounded-polygon (inset-box box thickness)
-                                    (max 0 (- radius thickness)))))
+          (reverse (rounded-polygon (inset-box box thickness) (max 0 (- radius thickness)))))
         ;; else
         (%typed-vector contour (rounded-polygon box radius))) color alpha))
 (defgeneric renderer-text (renderer font text x y color)
@@ -75,22 +73,18 @@ are returned. On failure, the next complete frame must repaint everything."))
           (map 'contours
             (lambda (points)
               (map 'contour
-                (lambda (point) (cons (+ cursor (* scale (car point)))
-                                      (- y (* scale (cdr point))))) points))
+                (lambda (point) (cons (+ cursor (* scale (car point))) (- y (* scale (cdr point))))) points))
             (font-glyph-polygons font char)) color 1)
         (incf cursor (* scale advance)))
       (setf previous char))))
 
 (fn (color-components (vector single-float 4))
-    ((color string) &optional
-                      ((alpha real) 1))
+    ((color string) &optional ((alpha real) 1))
   "Return normalized red, green, blue, and alpha in a four-float vector."
   (assert (and (= (length color) 7) (char= (char color 0) #\#)))
   (let ((rgba (make-array 4 :element-type 'single-float)))
     (dotimes (i 3)
-      (setf (aref rgba i) (/ (parse-integer color :start (1+ (* i 2))
-                                            :end (+ 3 (* i 2)) :radix 16)
-                             255.0f0)))
+      (setf (aref rgba i) (/ (parse-integer color :start (1+ (* i 2)) :end (+ 3 (* i 2)) :radix 16) 255.0f0)))
     (setf (aref rgba 3) (coerce (max 0 (min 1 alpha)) 'single-float))
     rgba))
 
@@ -103,8 +97,7 @@ are returned. On failure, the next complete frame must repaint everything."))
          (r (max 0 (min radius (/ w 2) (/ h 2)))))
     (when (zerop r)
       (return-from rounded-polygon
-        (%typed-vector point (cons (+ x w) y) (cons (+ x w) (+ y h))
-                      (cons x (+ y h)) (cons x y))))
+        (%typed-vector point (cons (+ x w) y) (cons (+ x w) (+ y h)) (cons x (+ y h)) (cons x y))))
     (make-array 36 :element-type 'point :initial-contents
                 (loop :for (cx cy base)
                       :in (list (list (+ x w (- r)) (+ y r) -90)
@@ -112,17 +105,13 @@ are returned. On failure, the next complete frame must repaint everything."))
                                 (list (+ x r) (+ y h (- r)) 90)
                                 (list (+ x r) (+ y r) 180))
                       :append (loop :for i :from 0 :to 8
-                                    :for angle := (* (+ base (* i 11.25f0))
-                                                     (/ pi 180))
+                                    :for angle := (* (+ base (* i 11.25f0)) (/ pi 180))
                                     :collect
-                                    (cons (+ cx (* r (cos angle)))
-                                          (+ cy (* r (sin angle)))))))))
+                                    (cons (+ cx (* r (cos angle))) (+ cy (* r (sin angle)))))))))
 
 (fn (%edge-x real) ((edge cons) (y real))
   "Interpolate the X coordinate of a nonhorizontal EDGE at Y."
-  (+ (caar edge)
-     (* (- y (cdar edge))
-        (/ (- (cadr edge) (caar edge)) (- (cddr edge) (cdar edge))))))
+  (+ (caar edge) (* (- y (cdar edge)) (/ (- (cadr edge) (caar edge)) (- (cddr edge) (cdar edge))))))
 
 (fn (%edge-crossing-y (or null real)) ((a cons) (b cons))
   "Return an interior crossing height, excluding parallel and touching edges."
@@ -131,8 +120,7 @@ are returned. On failure, the next complete frame must repaint everything."))
     (when (< top bottom)
       (let ((above (- (%edge-x a top) (%edge-x b top)))
             (below (- (%edge-x a bottom) (%edge-x b bottom))))
-        (when (minusp (* above below))
-          (+ top (* (- bottom top) (/ above (- above below)))))))))
+        (when (minusp (* above below)) (+ top (* (- bottom top) (/ above (- above below)))))))))
 
 (fn (%trapezoids (values)) ((contours contours) (emit function))
   "Convert contours into nonzero-winding trapezoids for native triangle APIs."
@@ -162,9 +150,7 @@ are returned. On failure, the next complete frame must repaint everything."))
                      (sort
                       ;; Each slab must retain the full original EDGES list.
                       (loop :for edge :in edges
-                            :when (< (min (cdar edge) (cddr edge))
-                                     middle
-                                     (max (cdar edge) (cddr edge)))
+                            :when (< (min (cdar edge) (cddr edge)) middle (max (cdar edge) (cddr edge)))
                             :collect edge)
                       #'< :key (lambda (edge) (%edge-x edge middle))))
                     (winding 0)
@@ -179,8 +165,7 @@ are returned. On failure, the next complete frame must repaint everything."))
                              (%typed-vector point (cons (%edge-x left top) top)
                                            (cons (%edge-x edge top) top)
                                            (cons (%edge-x edge bottom) bottom)
-                                           (cons (%edge-x left bottom)
-                                                 bottom))))))))
+                                           (cons (%edge-x left bottom) bottom))))))))
   (values))
 
 (fn (inset-box box) ((box box) (inset real))
@@ -189,13 +174,11 @@ are returned. On failure, the next complete frame must repaint everything."))
             :width (max 0 (- (box-width box) (* 2 inset)))
             :height (max 0 (- (box-height box) (* 2 inset)))))
 
-(fn (renderer-shape t) ((renderer renderer) (box box) (radius real)
-                        (color string) (alpha real))
+(fn (renderer-shape t) ((renderer renderer) (box box) (radius real) (color string) (alpha real))
   "Fill a rounded rectangle on RENDERER."
   (renderer-surface renderer box radius color alpha))
 
-(fn (renderer-outline t) ((renderer renderer) (box box) (radius real)
-                          (color string) (alpha real) (thickness real))
+(fn (renderer-outline t) ((renderer renderer) (box box) (radius real) (color string) (alpha real) (thickness real))
   "Stroke a rounded rectangle inside its bounds."
   (renderer-surface renderer box radius color alpha thickness))
 
@@ -205,12 +188,8 @@ are returned. On failure, the next complete frame must repaint everything."))
         (y (box-y box))
         (right (box-right box))
         (bottom (box-bottom box)))
-    (%typed-vector point (cons x y) (cons right y) (cons right bottom)
-                  (cons x
-                        bottom))))
+    (%typed-vector point (cons x y) (cons right y) (cons right bottom) (cons x bottom))))
 
-(fn (renderer-paint-text t) ((renderer renderer) (text string) (x real) (y real)
-                             (color string))
+(fn (renderer-paint-text t) ((renderer renderer) (text string) (x real) (y real) (color string))
   "Draw text using the renderer's current font."
-  (unless (zerop (length text))
-    (renderer-text renderer (renderer-font renderer) text x y color)))
+  (unless (zerop (length text)) (renderer-text renderer (renderer-font renderer) text x y color)))

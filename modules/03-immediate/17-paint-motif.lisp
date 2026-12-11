@@ -1,8 +1,7 @@
 (in-package #:lui)
 
 (fn (motif-bevel t)
-    ((renderer renderer) (widget widget) (box box) &optional
-     ((recessed boolean) nil) ((disabled boolean) nil))
+    ((renderer renderer) (widget widget) (box box) &optional ((recessed boolean) nil) ((disabled boolean) nil))
   "Paint a raised or recessed Motif bevel around a surface."
   (let* ((light (if disabled (widget-color widget :disabled-bevel-light)
                     ;; else
@@ -22,24 +21,19 @@
                                        (cons (+ x edge) (- bottom edge))
                                        (cons x bottom))) (if recessed dark light) 1)
     (renderer-polygons renderer (make-array 1 :element-type 'contour :initial-element
-                         (%typed-vector point (cons x bottom) (cons right
-                                                                   bottom)
-                                       (cons right y) (cons (- right edge)
-                                                            (+
-                                                             y edge))
+                         (%typed-vector point (cons x bottom) (cons right bottom)
+                                       (cons right y) (cons (- right edge) (+ y edge))
                                        (cons (- right edge) (- bottom edge))
                                        (cons (+ x edge) (- bottom edge)))) (if recessed light dark) 1)))
 
 (fn (paint-motif-scrollbar t) ((renderer renderer) (node element))
   "Paint a Motif scrollbar track and beveled thumb."
   (let* ((widget (element-content node))
-         (foreground (if (widget-disabled-p widget) (widget-color widget
-                                                                  :disabled)
+         (foreground (if (widget-disabled-p widget) (widget-color widget :disabled)
 
                          ;; else
                          (widget-foreground widget))))
     (renderer-shape renderer (element-box node) 0 foreground 0.15f0)
     (renderer-shape renderer (scrollbar-thumb node) 0 (widget-accent widget) 1)))
 
-(%register-standard-painter lui.toolkit:motif 0 #'paint-motif-scrollbar
-  #'motif-bevel)
+(%register-standard-painter lui.toolkit:motif 0 #'paint-motif-scrollbar #'motif-bevel)

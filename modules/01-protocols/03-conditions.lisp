@@ -10,9 +10,7 @@ and arguments retain the diagnostic message; ERROR-OPERATION identifies the
 operation. Catch a more specific subtype when recovery depends on the cause."))
 
 (define-condition configuration-error (lui-error)
-  ((setting :initarg :setting :reader error-setting
-            :documentation
-            "Configuration setting that could not be resolved.")
+  ((setting :initarg :setting :reader error-setting :documentation "Configuration setting that could not be resolved.")
    (value :initarg :value :initform nil :reader error-value
           :documentation
           "Requested value for the invalid or missing setting."))
@@ -25,9 +23,7 @@ Repeated control declarations signal this condition with operation :DECLARE-WIDG
 and setting :ID. Supply distinct :id keys or WITH-KEY scopes for instances."))
 
 (define-condition backend-error (lui-error)
-  ((backend :initarg :backend :reader error-backend
-            :documentation
-            "Backend keyword whose platform operation failed."))
+  ((backend :initarg :backend :reader error-backend :documentation "Backend keyword whose platform operation failed."))
   (:documentation
    "A platform operation failed during initialization, input, rendering, or cleanup.
 ERROR-BACKEND identifies the platform and ERROR-OPERATION names the failing

@@ -25,8 +25,7 @@
   (assert (> (temperature "1e308" :fahrenheit) 1.0d307))
   (assert (= 20000229 (parse-date "2000-02-29")))
   (assert (= 20240229 (parse-date "2024-02-29")))
-  (dolist (text '("1900-02-29" "2024-04-31" "2024-13-01" "0000-01-01"
-                  "2024-01-1" "01/01/2024" "20xx-01-01" nil))
+  (dolist (text '("1900-02-29" "2024-04-31" "2024-13-01" "0000-01-01" "2024-01-1" "01/01/2024" "20xx-01-01" nil))
     (assert (null (parse-date text))))
   (assert (flight-valid-p "2024-01-01" "invalid"))
   (assert (flight-valid-p "2024-01-01" "2024-01-01" t))
@@ -64,8 +63,7 @@
     (assert (crud-delete model (person-id first)))
     (assert (null (crud-selected model)))
     (assert (not (crud-delete model (person-id first))))
-    (assert (> (person-id (crud-create model "New" "Person"))
-               (person-id second)))))
+    (assert (> (person-id (crud-create model "New" "Person")) (person-id second)))))
 
 (fn test-circles ()
   (let* ((model (make-circles))
@@ -151,8 +149,7 @@
     (multiple-value-bind (ast dependencies problem)
         (parse-formula
          (concatenate 'string "="
-                      (apply #'concatenate 'string
-                             (make-list 65 :initial-element "sum("))
+                      (apply #'concatenate 'string (make-list 65 :initial-element "sum("))
                       "1" (make-string 65 :initial-element #\))))
       (declare (ignore ast dependencies))
       (assert (eq :parse problem)))
@@ -220,9 +217,7 @@
     ;; References run opposite row-major order to catch recursive evaluators
     ;; that overflow on a valid chain spanning every cell in the sheet.
     (loop :for index :downfrom 2599 :to 0
-          :do (sheet-set model index
-                         (if (= index 2599) "1"
-                             (format nil "=~A" (cell-address (1+ index))))))
+          :do (sheet-set model index (if (= index 2599) "1" (format nil "=~A" (cell-address (1+ index))))))
     (sheet-set model "Z99" "2")
     (assert (= 2600 (length (sheet-recomputed model))))
     (loop :for index :below 2600 :do (value-is model index 2))))

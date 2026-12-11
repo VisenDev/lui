@@ -13,17 +13,13 @@
     #((2 . 0) (0 . 1) (1 . 1) (2 . 1)))
   "The seven tetrominoes in their spawn orientation.")
 
-(defparameter *colors*
-  #("#172638" "#53d8ed" "#f5ce59" "#b88afa" "#6edb9a"
-    "#ef7d8e" "#7a9df5" "#eea766"))
+(defparameter *colors* #("#172638" "#53d8ed" "#f5ce59" "#b88afa" "#6edb9a" "#ef7d8e" "#7a9df5" "#eea766"))
 
 (defstruct (game (:constructor make-game-state))
   "Application-owned board, seven-piece bag, and gravity clock."
-  (board (make-array '(20 10) :element-type '(unsigned-byte 4)
-                             :initial-element 0)
+  (board (make-array '(20 10) :element-type '(unsigned-byte 4) :initial-element 0)
          :type (simple-array (unsigned-byte 4) (20 10)))
-  (bag (make-array 7 :element-type '(unsigned-byte 4)
-                    :initial-contents '(0 1 2 3 4 5 6))
+  (bag (make-array 7 :element-type '(unsigned-byte 4) :initial-contents '(0 1 2 3 4 5 6))
        :type (simple-array (unsigned-byte 4) (7)))
   (bag-index 7 :type (integer 0 7))
   (random-state (make-random-state t) :type random-state)
@@ -65,9 +61,7 @@
   "Allow cells above the board, but reject walls, floor and occupied cells."
   (block check
     (map-piece (lambda (column row)
-                 (unless (and (<= 0 column 9) (< row 20)
-                              (or (minusp row)
-                                  (zerop (aref (game-board game) row column))))
+                 (unless (and (<= 0 column 9) (< row 20) (or (minusp row) (zerop (aref (game-board game) row column))))
                    (return-from check nil)))
                (game-piece game) rotation x y)
     t))
@@ -101,15 +95,12 @@
                   ;; else
                   (progn
                     (dotimes (column 10)
-                      (setf (aref (game-board game) destination column)
-                            (aref (game-board game) row column)))
+                      (setf (aref (game-board game) destination column) (aref (game-board game) row column)))
                     (decf destination))))
     (loop :for row :from 0 :to destination
           :do (dotimes (column 10)
                 (setf (aref (game-board game) row column) 0)))
-    (incf (game-score game)
-          (* (aref #(0 100 300 500 800) cleared)
-             (1+ (floor (game-lines game) 10))))
+    (incf (game-score game) (* (aref #(0 100 300 500 800) cleared) (1+ (floor (game-lines game) 10))))
     (incf (game-lines game) cleared)
     cleared))
 
@@ -119,8 +110,7 @@
                (if (minusp y)
                    (setf (game-over-p game) t)
                    ;; else
-                   (setf (aref (game-board game) y x)
-                         (1+ (game-piece game)))))
+                   (setf (aref (game-board game) y x) (1+ (game-piece game)))))
              (game-piece game) (game-rotation game)
              (game-x game) (game-y game))
   (unless (game-over-p game)
@@ -130,8 +120,7 @@
 
 (defun move-piece (game dx dy)
   "Move only if all four destination cells are available."
-  (when (fits-p game (+ (game-x game) dx) (+ (game-y game) dy)
-                (game-rotation game))
+  (when (fits-p game (+ (game-x game) dx) (+ (game-y game) dy) (game-rotation game))
     (incf (game-x game) dx)
     (incf (game-y game) dy)
     t))
@@ -163,8 +152,7 @@
   "Advance gravity with a bounded delta so resuming never fast-forwards."
   (unless (or (game-paused-p game) (game-over-p game))
     (incf (game-elapsed game) (max 0 (min delta 0.25)))
-    (let ((interval (max 0.08 (* 0.65 (expt 0.85
-                                         (floor (game-lines game) 10))))))
+    (let ((interval (max 0.08 (* 0.65 (expt 0.85 (floor (game-lines game) 10))))))
       (loop :while (>= (game-elapsed game) interval)
             :do (decf (game-elapsed game) interval)
                 (unless (move-piece game 0 1)

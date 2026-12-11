@@ -10,8 +10,7 @@
               (probe-file
                (if (uiop:absolute-pathname-p name) name
                    ;; else
-                   (merge-pathnames
-                    name (uiop:ensure-directory-pathname directory))))
+                   (merge-pathnames name (uiop:ensure-directory-pathname directory))))
             (file-error () nil))))))
 
 (fn (host-preferred-backend (or null symbol)) ()
@@ -19,8 +18,7 @@
   (let ((backends (backend-names)))
     (flet ((available (name) (when (find name backends) name)))
       (or #+linux (and (host-wayland-session-p) (available :wayland))
-          #+(or linux (and bsd (not darwin)))
-          (and (uiop:getenvp "DISPLAY") (available :x11))
+          #+(or linux (and bsd (not darwin))) (and (uiop:getenvp "DISPLAY") (available :x11))
           #+windows (available :win32)
           #+(and darwin sbcl) (available :cocoa)
           (available :terminal)))))

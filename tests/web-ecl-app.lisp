@@ -28,15 +28,13 @@
   "Exercise checked readers in the application package as well as protocols."
   (lui:element-content object))
 
-(assert (eq :checked (checked-element-content
-                      (lui:make-element :content :checked))))
+(assert (eq :checked (checked-element-content (lui:make-element :content :checked))))
 (assert (handler-case (progn (checked-element-content "wrong structure") nil)
           (type-error () t)))
 
 (defun check-bridge-batches ()
   "Transport multiple chunks, long Unicode strings, and rooted Lisp values."
-  (let* ((text (concatenate 'string (make-string 2048 :initial-element #\é)
-                           (string (code-char 0)) "漢字 😀"))
+  (let* ((text (concatenate 'string (make-string 2048 :initial-element #\é) (string (code-char 0)) "漢字 😀"))
          (opaque (list :batched-object))
          (arguments (loop for i below 40 collect
                       (case (mod i 4)
@@ -49,43 +47,32 @@
 
 (defun check-bridge ()
   (let* ((lui.backend:*ecl-owner* (list :bridge-check))
-         (object (lui.backend:ecl-new (lui.backend:ecl-global
-              "Object")))
-         (nested (lui.backend:ecl-new (lui.backend:ecl-global
-              "Object")))
+         (object (lui.backend:ecl-new (lui.backend:ecl-global "Object")))
+         (nested (lui.backend:ecl-new (lui.backend:ecl-global "Object")))
          (opaque (list :lisp-object)))
     (unwind-protect
          (progn
            (check-bridge-batches)
            (dotimes (i 40)
              (declare (ignorable i))
-             (assert (= 1 (length (multiple-value-list
-                                  (lui.backend:ecl-global "window"))))))
-           (assert (eq (lui.backend:ecl-global "window")
-                       (lui.backend:ecl-global "window")))
+             (assert (= 1 (length (multiple-value-list (lui.backend:ecl-global "window"))))))
+           (assert (eq (lui.backend:ecl-global "window") (lui.backend:ecl-global "window")))
            (assert (eq :undefined (lui.backend:ecl-oget object "missing")))
            (setf (lui.backend:ecl-oget object "nested") nested
                  (lui.backend:ecl-oget object "opaque") opaque)
            (assert (eq opaque (lui.backend:ecl-oget object "opaque")))
-           (dolist (value (list 0 -42 1.25d0 :null :true :false :undefined
-                               "café 漢字 😀" (string (code-char 0))))
+           (dolist (value (list 0 -42 1.25d0 :null :true :false :undefined "café 漢字 😀" (string (code-char 0))))
              (setf (lui.backend:ecl-oget object "nested" "value") value)
-             (assert (equalp value
-                             (lui.backend:ecl-oget object "nested"
-                  "value"))))
+             (assert (equalp value (lui.backend:ecl-oget object "nested" "value"))))
            ;; A synchronous browser call reenters Lisp, which calls JS again.
            (setf (lui.backend:ecl-oget object "callback")
-                 (lambda (value)
-                   (setf (lui.backend:ecl-oget object "nested" "value")
-                value)))
+                 (lambda (value) (setf (lui.backend:ecl-oget object "nested" "value") value)))
            (lui.backend:ecl-invoke (lui.backend:ecl-oget object "callback") "nested")
-           (assert (equal "nested"
-                          (lui.backend:ecl-oget object "nested" "value")))
+           (assert (equal "nested" (lui.backend:ecl-oget object "nested" "value")))
            (assert (equal "123" (lui.backend:ecl-call-global "String" 123)))
            (assert (equal "SPAN"
                           (lui.backend:ecl-oget
-                           (lui.backend:ecl-call-global "document:createElement"
-                                                        "span") "tagName")))
+                           (lui.backend:ecl-call-global "document:createElement" "span") "tagName")))
            (assert (handler-case
                        (progn (lui.backend:ecl-call-global "missingFunction") nil)
                      (error () t)))
@@ -99,12 +86,7 @@
 (defun draw-fixture ()
   (lui:with-toolkit (lui.toolkit:qt)
     (lui:column (:width (lui:grow) :gap 8)
-      (let ((value
-            (lui:text-field
-              :id 0
-              :default-value "initial"
-              :width (lui:grow)
-              :accessible-name "Fixture text")))
+      (let ((value (lui:text-field :id 0 :default-value "initial" :width (lui:grow) :accessible-name "Fixture text")))
         (lui:label (format nil "Value: ~A" value)))
       (when (lui:button "Increment" :id :count) (incf *count*))
       (lui:label (format nil "Count: ~D" *count*))
@@ -113,8 +95,7 @@
         (setf (lui.backend:ecl-oget (lui.backend:ecl-global "window") "eclLiveRoots")
               (hash-table-count lui.backend:*ecl-roots*))))))
 
-(if (equal (lui.backend:ecl-oget (lui.backend:ecl-global "location") "search")
-           "?fixture")
+(if (equal (lui.backend:ecl-oget (lui.backend:ecl-global "location") "search") "?fixture")
     (progn
       (setf *app* (lui:run #'draw-fixture :width 500 :height 300))
       (setf (lui.backend:ecl-oget (lui.backend:ecl-global "window") "eclUnmount")
@@ -122,7 +103,6 @@
               (lui.backend:web-unmount *app*)
               (setf *app* nil)
               (ext:gc t)
-              (setf (lui.backend:ecl-oget (lui.backend:ecl-global "window")
-                                     "eclRemainingRoots")
+              (setf (lui.backend:ecl-oget (lui.backend:ecl-global "window") "eclRemainingRoots")
                     (hash-table-count lui.backend:*ecl-roots*)))))
     (%lui.example.demo:main))

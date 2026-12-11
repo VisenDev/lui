@@ -50,7 +50,7 @@ in `AGENTS.md` and application documentation in docstrings and
 - Access other modules through exported symbols. Keep local variables and
   structure slot names ordinary local symbols; qualify external APIs when the
   owning package is not used or imported.
-- Normally wrap Lisp code at 78 columns; use keyword LOOP clauses.
+- Normally wrap Lisp code at 120 columns; use keyword LOOP clauses.
 - Keep functions visually easy to scan: separate substantial conditional
   branches with blank lines and brief intent comments, and label major steps.
   Reduce nesting by moving shared local bindings to an enclosing scope where

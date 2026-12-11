@@ -8,8 +8,7 @@
   (let* ((lookup (find-symbol "X11-UTF8-LOOKUP" :lui.backend))
          (decode (find-symbol "X11-LOOKUP-KEY" :lui.backend))
          (original (symbol-function lookup))
-         (text (concatenate 'string (make-string 100 :initial-element #\λ)
-                            "日本語😀"))
+         (text (concatenate 'string (make-string 100 :initial-element #\λ) "日本語😀"))
          (calls 0)
          (result 2))
     (unwind-protect
@@ -19,16 +18,13 @@
                    (declare (ignore context event))
                    (incf calls)
                    (setf (cffi:mem-ref keysym :ulong) #xdeadbeef)
-                   (cffi:with-foreign-string ((bytes count) text
-                                             :encoding :utf-8)
+                   (cffi:with-foreign-string ((bytes count) text :encoding :utf-8)
                      (cond
-                       ((< size (1- count))
-                        (setf (cffi:mem-ref status :int) -1))
+                       ((< size (1- count)) (setf (cffi:mem-ref status :int) -1))
                        (t
                         (setf (cffi:mem-ref status :int) result)
                         (dotimes (index (1- count))
-                          (setf (cffi:mem-aref buffer :uint8 index)
-                                (cffi:mem-aref bytes :uint8 index)))))
+                          (setf (cffi:mem-aref buffer :uint8 index) (cffi:mem-aref bytes :uint8 index)))))
                      (1- count))))
            (multiple-value-bind (decoded symbol)
                (funcall decode (cffi:null-pointer) (cffi:make-pointer 1))

@@ -1,8 +1,7 @@
 ;; Run in a fresh process: built-in backends may only load shared protocols.
 (load "scripts/setup.lisp")
 (asdf:load-system "lui/backend")
-(dolist (name '("LUI" "%LUI.FRAME" "%LUI.LAYOUT" "%LUI.WIDGETS"
-                "LUI.TOOLKIT" "LUI.DRAW" "LUI.RETAINED"))
+(dolist (name '("LUI" "%LUI.FRAME" "%LUI.LAYOUT" "%LUI.WIDGETS" "LUI.TOOLKIT" "LUI.DRAW" "LUI.RETAINED"))
   (assert (null (find-package name))))
 
 (let ((updates 0)

@@ -11,9 +11,7 @@
         (format nil "FEFF~4,'0X" code)
         ;; else
         (let ((offset (- code #x10000)))
-          (format nil "FEFF~4,'0X~4,'0X"
-                  (+ #xd800 (ash offset -10))
-                  (+ #xdc00 (logand offset #x3ff)))))))
+          (format nil "FEFF~4,'0X~4,'0X" (+ #xd800 (ash offset -10)) (+ #xdc00 (logand offset #x3ff)))))))
 
 (fn (pdf-search-character (values))
     ((char character) (x real) (y real) (width real) (size real))
@@ -21,15 +19,13 @@
 cl-pdf has no public marked-content API; keep its stream access here only."
   ;; ActualText preserves supplementary characters which cl-pdf's native
   ;; Unicode font encoder cannot represent. Outlines remain the visible ink.
-  (format pdf::*page-stream* "/Span << /ActualText <~A> >> BDC~%"
-          (pdf-character-hex char))
+  (format pdf::*page-stream* "/Span << /ActualText <~A> >> BDC~%" (pdf-character-hex char))
   (unwind-protect
        (pdf:in-text-mode
          (pdf:set-font (pdf:get-font "Helvetica") size)
          (pdf:set-text-rendering-mode 3)
          (pdf:set-text-matrix 1 0 0 -1 x y)
-         (pdf:set-text-x-scale (* 100 (/ (max width 0.01f0)
-                                        (* size 0.5f0))))
+         (pdf:set-text-x-scale (* 100 (/ (max width 0.01f0) (* size 0.5f0))))
          (pdf:draw-text "x"))
     (write-line "EMC" pdf::*page-stream*))
   (values))
@@ -53,8 +49,7 @@ cl-pdf has no public marked-content API; keep its stream access here only."
                         (and (< cursor (box-right clip))
                              (> (+ cursor (max width 0.01f0)) (box-x clip))
                              (< (- y (font-baseline font)) (box-bottom clip))
-                             (> (+ y (- (font-line-height font)
-                                        (font-baseline font))) (box-y clip))))
+                             (> (+ y (- (font-line-height font) (font-baseline font))) (box-y clip))))
                 (pdf-search-character char cursor y width (font-size font)))
               (incf cursor width)))
           (setf previous char))))))
@@ -71,8 +66,7 @@ cl-pdf has no public marked-content API; keep its stream access here only."
                (pdf:end-path-no-op))
            (let ((rgba (color-components color alpha)))
              (pdf:set-rgb-fill (aref rgba 0) (aref rgba 1) (aref rgba 2))
-             (unless (= (aref rgba 3) 1)
-               (pdf:set-fill-transparency (aref rgba 3))))
+             (unless (= (aref rgba 3) 1) (pdf:set-fill-transparency (aref rgba 3))))
            (loop :for points :across contours :do
                  (when (plusp (length points))
                    (pdf:move-to (car (aref points 0)) (cdr (aref points 0)))
@@ -102,14 +96,11 @@ Text keeps its visible outlines and a searchable Unicode replacement layer."
              (backend-update context width height draw)
              (pdf:with-document (:title title)
                (pdf:with-page
-                   (:bounds (make-array 4 :element-type 'real
-                                         :initial-contents
-                                         (list 0 0 width height)))
+                   (:bounds (make-array 4 :element-type 'real :initial-contents (list 0 0 width height)))
                  (pdf:translate 0 height)
                  (pdf:scale 1 -1)
                  (let ((rgba (color-components background)))
-                   (pdf:set-rgb-fill
-                    (aref rgba 0) (aref rgba 1) (aref rgba 2)))
+                   (pdf:set-rgb-fill (aref rgba 0) (aref rgba 1) (aref rgba 2)))
                  (pdf:basic-rect 0 0 width height)
                  (pdf:fill-path)
                  (backend-draw context renderer))
@@ -117,11 +108,9 @@ Text keeps its visible outlines and a searchable Unicode replacement layer."
              (pathname pathname))
         (font-close font)))))
 
-(defmethod backend-run ((name (eql :pdf)) draw
-                        &key title width height (interactive t))
+(defmethod backend-run ((name (eql :pdf)) draw &key title width height (interactive t))
   "Run the application once through the PDF backend using its configured output path."
   (declare (ignore interactive))
-  (render-pdf draw *pdf-output* :title title :width (or width 612)
-              :height (or height 792)))
+  (render-pdf draw *pdf-output* :title title :width (or width 612) :height (or height 792)))
 
 (pushnew :pdf *backend-names*)

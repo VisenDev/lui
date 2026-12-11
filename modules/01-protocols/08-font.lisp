@@ -21,8 +21,7 @@
 (defgeneric font-wrap-text (font text width)
   (:documentation "Wrap TEXT into a string vector at WIDTH; NIL preserves newlines."))
 (defmethod font-wrap-text ((font font) text width)
-  (wrap-lines text width
-    (lambda (text start end) (font-text-width font (subseq text start end)))))
+  (wrap-lines text width (lambda (text start end) (font-text-width font (subseq text start end)))))
 (defgeneric font-glyph-polygons (font char)
   (:documentation "Return the provider's glyph outlines in font units."))
 (defgeneric font-face (font family weight)

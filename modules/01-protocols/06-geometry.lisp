@@ -28,12 +28,7 @@
   (let ((x (max (box-x a) (box-x b)))
         (y (max (box-y a) (box-y b))))
     (box-make :x x :y y
-              :width (max 0 (- (min (box-right a)
-                                    (box-right b))
-                               x))
-              :height (max 0 (- (min (box-bottom a)
-                                     (box-bottom b))
-                                y)))))
+              :width (max 0 (- (min (box-right a) (box-right b)) x))
+              :height (max 0 (- (min (box-bottom a) (box-bottom b)) y)))))
 
-(defvar *unit* 1
-  "Backend coordinates per spacing unit, bound while declaring a frame.")
+(defvar *unit* 1 "Backend coordinates per spacing unit, bound while declaring a frame.")

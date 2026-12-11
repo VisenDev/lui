@@ -52,8 +52,7 @@
      "KILL-START" "KILL-WORD" "KILL-WORD-FORWARD" "YANK" "TRANSPOSE"
      "BACKWARD" "PASTE" "KEY" "CHAR->KEY" "KEY->CHAR")
     ("lui.toolkit" "GLASS" "MOTIF" "GARNET" "MACOS" "QT")
-    ("lui.font"
-     "*FONT-PATH*" "*FONT-PATHS*" "*FONT-DIRECTORIES*" "*FONT-NAMES*" "*FONT-DISCOVERY-P*")
+    ("lui.font" "*FONT-PATH*" "*FONT-PATHS*" "*FONT-DIRECTORIES*" "*FONT-NAMES*" "*FONT-DISCOVERY-P*")
     ("lui"
      "LUI-ERROR" "CONFIGURATION-ERROR" "BACKEND-ERROR" "FONT-ERROR"
      "FRAME-STATE-ERROR" "ERROR-OPERATION" "ERROR-SETTING" "ERROR-VALUE"
@@ -279,9 +278,7 @@
 
 ;; Read syntax, never evaluate application forms or load foreign libraries.
 (defun token-end-p (character)
-  (or (null character)
-      (find character '(#\Space #\Tab #\Newline #\Return #\Page
-                        #\( #\) #\' #\` #\, #\" #\;))))
+  (or (null character) (find character '(#\Space #\Tab #\Newline #\Return #\Page #\( #\) #\' #\` #\, #\" #\;))))
 
 (defun neutral-source (text)
   "Escape package markers without changing strings, comments or characters."
@@ -301,9 +298,7 @@
                        :for c := (read-char input nil) :while c
                        :for next := (peek-char nil input nil)
                        :do (write-char c output)
-                           (cond ((and (char= c #\#) (eql next #\|))
-                                  (write-char (read-char input) output)
-                                  (incf depth))
+                           (cond ((and (char= c #\#) (eql next #\|)) (write-char (read-char input) output) (incf depth))
                                  ((and (char= c #\|) (eql next #\#))
                                   (write-char (read-char input) output)
                                   (when (zerop (decf depth)) (return))))))
@@ -317,8 +312,7 @@
                    (loop :for c :across token :for i :from 0
                          :do (when (and (char= c #\:) (> i 0)
                                         (not (char= (char token 0) #\:))
-                                        (not (and (= i 1)
-                                                  (char= first #\#))))
+                                        (not (and (= i 1) (char= first #\#))))
                                (write-char #\\ output))
                              (write-char c output)))))
         (loop :for c := (read-char input nil) :while c
@@ -329,11 +323,8 @@
                      (loop :for next := (read-char input nil) :while next
                            :do (write-char next output)
                            :when (char= next #\Newline) :do (return)))
-                    ((and (char= c #\#)
-                          (eql (peek-char nil input nil) #\|))
-                     (read-char input) (copy-block))
-                    ((and (char= c #\#)
-                          (eql (peek-char nil input nil) #\\))
+                    ((and (char= c #\#) (eql (peek-char nil input nil) #\|)) (read-char input) (copy-block))
+                    ((and (char= c #\#) (eql (peek-char nil input nil) #\\))
                      (write-string "#\\" output) (read-char input)
                      (let ((next (read-char input nil)))
                        (when next (write-char next output)))
@@ -368,8 +359,7 @@
 
 (defun reference-symbol-p (package name policy)
   (let ((symbols (cdr (assoc package policy :test #'string=))))
-    (or (eq symbols :all)
-        (member (local-name name) symbols :test #'string=))))
+    (or (eq symbols :all) (member (local-name name) symbols :test #'string=))))
 
 (defun named-p (symbol name)
   (and (symbolp symbol) (string= (local-name symbol) name)))
@@ -377,28 +367,23 @@
 (defun plain-form (form)
   (cond ((keywordp form) form)
         ((symbolp form) (intern (local-name form) :cl-user))
-        ((consp form) (cons (plain-form (car form))
-                            (plain-form (cdr form))))
+        ((consp form) (cons (plain-form (car form)) (plain-form (cdr form))))
         (t form)))
 
 (defun signature (name args)
   (let ((*package* (find-package :cl-user)) (*print-case* :downcase)
         (*print-pretty* nil) (*print-circle* nil))
     ;; Auxiliary constructor bindings are implementation details, not arguments.
-    (write-to-string
-     (cons (plain-form name)
-           (plain-form (subseq args 0 (position '&aux args)))))))
+    (write-to-string (cons (plain-form name) (plain-form (subseq args 0 (position '&aux args)))))))
 
 (defun typed-arguments (arguments)
   (let ((state :required))
     (mapcar (lambda (argument)
               (cond
-                ((member argument '(&optional &rest &key &aux))
-                 (setf state argument) argument)
+                ((member argument '(&optional &rest &key &aux)) (setf state argument) argument)
                 ((atom argument) argument)
                 ((eq state :required) (first argument))
-                ((consp (first argument))
-                 (cons (caar argument) (cdr argument)))
+                ((consp (first argument)) (cons (caar argument) (cdr argument)))
                 (t argument)))
             arguments)))
 
@@ -408,8 +393,7 @@
                  (char= #\. (char name 0))))
              (directory "modules/*/*.lisp")))
 
-(defun collect-entries (&optional (paths (source-files))
-                       (policy *public-api*))
+(defun collect-entries (&optional (paths (source-files)) (policy *public-api*))
   "Extract curated application/extension exports, resolving internal reexports.
 POLICY maps package names to symbol-name lists or :ALL. All source declarations
 are read for resolution; only explicitly selected exports enter the reference."
@@ -428,28 +412,21 @@ are read for resolution; only explicitly selected exports enter the reference."
                    (find-if
                     (lambda (option)
                       (and (eq (car option) :import-from)
-                           (find (local-name name) (cddr option)
-                                 :key #'local-name :test #'string=)))
+                           (find (local-name name) (cddr option) :key #'local-name :test #'string=)))
                     (gethash package packages))))
              (if (and import (not (member package seen :test #'equal)))
-                 (definition-package
-                  (string-downcase (string (second import))) name
-                  (cons package seen))
+                 (definition-package (string-downcase (string (second import))) name (cons package seen))
                  package)))
-         (definition-key (name)
-           (key (definition-package current name) name))
+         (definition-key (name) (key (definition-package current name) name))
          (record (name kind args documentation)
            (when (consp name)
-             (setf (gethash (definition-key (second name)) setters)
-                   (signature name args))
+             (setf (gethash (definition-key (second name)) setters) (signature name args))
              (return-from record nil))
            (let ((base name))
              (setf (gethash (definition-key base) definitions)
                    (list :package (definition-package current base)
                          :name (local-name base) :kind kind
-                         :signature (if (member kind '(:variable :constant
-                                                       :structure :type
-                                                       :condition))
+                         :signature (if (member kind '(:variable :constant :structure :type :condition))
                                         (string-downcase (local-name base))
                                         (signature name args))
                          :documentation (or documentation "")
@@ -466,64 +443,44 @@ are read for resolution; only explicitly selected exports enter the reference."
                (when parent
                  (setf slots
                        (append
-                        (loop :for slot :in (gethash (definition-key parent)
-                                                    structure-slots)
+                        (loop :for slot :in (gethash (definition-key parent) structure-slots)
                               :for name := (if (consp slot) (car slot) slot)
                               :for override := (assoc name (cddr include))
-                              :collect (if override
-                                           (list name (second override)) slot))
+                              :collect (if override (list name (second override)) slot))
                         slots))))
              (setf (gethash (definition-key name) structure-slots) slots)
              (record name :structure nil doc)
-             (let ((constructors
-                     (remove-if-not (lambda (x) (eq (car x) :constructor))
-                                    options)))
+             (let ((constructors (remove-if-not (lambda (x) (eq (car x) :constructor)) options)))
                (dolist (constructor
                         (or constructors
-                            (list (list :constructor
-                                        (intern (concatenate 'string "MAKE-"
-                                                 (string name)))))))
+                            (list (list :constructor (intern (concatenate 'string "MAKE-" (string name)))))))
                  (when (second constructor)
                    (record
                     (second constructor) :function
                     (if (cddr constructor) (third constructor)
                         (cons '&key
-                              (mapcar (lambda (slot)
-                                        (if (consp slot)
-                                            (list (first slot) (second slot))
-                                            slot)) slots)))
-                    (if (and (eq (second constructor) name) doc)
-                        doc (format nil "Construct a ~A." name))))))
-             (dolist (pair `((:predicate ,(concatenate 'string (string name)
-                                                       "-P") (object))
-                            (:copier ,(concatenate 'string "COPY-"
-                                                   (string name))
-                             (instance))))
+                              (mapcar (lambda (slot) (if (consp slot) (list (first slot) (second slot)) slot)) slots)))
+                    (if (and (eq (second constructor) name) doc) doc (format nil "Construct a ~A." name))))))
+             (dolist (pair `((:predicate ,(concatenate 'string (string name) "-P") (object))
+                            (:copier ,(concatenate 'string "COPY-" (string name)) (instance))))
                (let* ((option (assoc (first pair) options))
-                      (symbol (if option (second option)
-                                  (intern (second pair)))))
-                 (when symbol
-                   (record symbol :function (third pair)
-                           (format nil "~A for ~A." (first pair) name)))))
+                      (symbol (if option (second option) (intern (second pair)))))
+                 (when symbol (record symbol :function (third pair) (format nil "~A for ~A." (first pair) name)))))
              (let ((option (assoc :conc-name options)))
                (when option (setf prefix (or (second option) ""))))
              (dolist (slot slots)
                (let ((slot-name (if (consp slot) (car slot) slot)))
-                 (record (intern (concatenate 'string (string prefix)
-                                              (string slot-name)))
+                 (record (intern (concatenate 'string (string prefix) (string slot-name)))
                          :function '(instance)
                          (format nil "Read~A the ~A slot of ~A."
-                                 (if (and (consp slot)
-                                          (getf (cddr slot) :read-only))
-                                     "" " or set")
+                                 (if (and (consp slot) (getf (cddr slot) :read-only)) "" " or set")
                                  slot-name name))))))
          (widget-arguments (arguments groups keys)
            (let* ((shared (loop :for group :in groups
                                 :append (cdr (assoc group widget-option-groups))))
                   (keywords (append shared keys '(options))))
              (if (member '&body arguments)
-                 (append (remove '&body arguments)
-                         (list (cons '&key keywords) '&body 'body))
+                 (append (remove '&body arguments) (list (cons '&key keywords) '&body 'body))
                  (append arguments (cons '&key keywords)))))
          (walk (form)
            (when (consp form)
@@ -532,13 +489,10 @@ are read for resolution; only explicitly selected exports enter the reference."
                  ((string= head "DEFPACKAGE")
                   (let ((package (string-downcase (string (second form)))))
                     (setf (gethash package packages) (cddr form))))
-                 ((string= head "IN-PACKAGE")
-                  (setf current (string-downcase (string (second form)))))
+                 ((string= head "IN-PACKAGE") (setf current (string-downcase (string (second form)))))
                  ((member head '("PROGN" "EVAL-WHEN") :test #'string=)
-                  (mapc #'walk (if (string= head "PROGN") (cdr form)
-                                  (cddr form))))
-                 ((and (string= head "DEFPARAMETER")
-                       (named-p (second form) "*WIDGET-OPTION-GROUPS*"))
+                  (mapc #'walk (if (string= head "PROGN") (cdr form) (cddr form))))
+                 ((and (string= head "DEFPARAMETER") (named-p (second form) "*WIDGET-OPTION-GROUPS*"))
                   (setf widget-option-groups (second (third form))))
                  ((string= head "DEFINE-WIDGET-OPTIONS")
                   (destructuring-bind (operator name args groups keys doc &rest body)
@@ -548,56 +502,39 @@ are read for resolution; only explicitly selected exports enter the reference."
                  ((member head '("DEFINE-CONTROL" "DEFINE-WIDGET") :test #'string=)
                   (destructuring-bind (operator name args keys doc &rest body) form
                     (declare (ignore operator body))
-                    (let* ((value-p (find "VALUE" args :key #'local-name
-                                          :test #'string=))
+                    (let* ((value-p (find "VALUE" args :key #'local-name :test #'string=))
                            (positional (remove-if
-                                        (lambda (arg)
-                                          (member (local-name arg) '("ID" "VALUE")
-                                                  :test #'string=))
+                                        (lambda (arg) (member (local-name arg) '("ID" "VALUE") :test #'string=))
                                         args))
-                           (groups (list* 'placement 'appearance
-                                          (when value-p '(value)))))
-                      (when (string= head "DEFINE-CONTROL")
-                        (push 'disabled-p keys))
-                      (record name :macro
-                              (widget-arguments positional groups keys) doc))))
+                           (groups (list* 'placement 'appearance (when value-p '(value)))))
+                      (when (string= head "DEFINE-CONTROL") (push 'disabled-p keys))
+                      (record name :macro (widget-arguments positional groups keys) doc))))
                  ((string= head "DEFGENERIC")
-                  (record (second form) :function (third form)
-                          (second (assoc :documentation (cdddr form)))))
+                  (record (second form) :function (third form) (second (assoc :documentation (cdddr form)))))
                  ((member head '("DEFUN" "DEFMACRO" "FN") :test #'string=)
                   (let* ((name (second form)) (args (third form))
                          (kind (if (string= head "DEFMACRO") :macro :function)))
                     (when (string= head "FN")
                       (when (consp name) (setf name (car name)))
                       (setf args (typed-arguments args)))
-                    (record name kind args
-                            (when (stringp (fourth form)) (fourth form)))))
+                    (record name kind args (when (stringp (fourth form)) (fourth form)))))
                  ((string= head "DEFCFUN")
                   (let* ((spec (second form))
                          (name (if (consp spec) (second spec) spec))
                          (body (cdddr form)))
-                    (record name :function
-                            (mapcar #'first (remove-if #'stringp body))
-                            (find-if #'stringp body))))
+                    (record name :function (mapcar #'first (remove-if #'stringp body)) (find-if #'stringp body))))
                  ((string= head "DEFINE-CONDITION")
-                  (record (second form) :condition nil
-                          (second (assoc :documentation (cddddr form))))
+                  (record (second form) :condition nil (second (assoc :documentation (cddddr form))))
                   (dolist (slot (fourth form))
                     (let ((reader (getf (cdr slot) :reader)))
-                      (when reader
-                        (record reader :function '(condition)
-                                (getf (cdr slot) :documentation))))))
-                 ((member head '("DEFSTRUCT" "DEFSTRUCT*") :test #'string=)
-                  (structure form))
-                 ((member head '("DEFVAR" "DEFPARAMETER" "DEFCONSTANT")
-                          :test #'string=)
+                      (when reader (record reader :function '(condition) (getf (cdr slot) :documentation))))))
+                 ((member head '("DEFSTRUCT" "DEFSTRUCT*") :test #'string=) (structure form))
+                 ((member head '("DEFVAR" "DEFPARAMETER" "DEFCONSTANT") :test #'string=)
                   (record (second form)
-                          (if (string= head "DEFCONSTANT") :constant
-                              :variable)
+                          (if (string= head "DEFCONSTANT") :constant :variable)
                           nil (when (stringp (fourth form)) (fourth form))))
                  ((string= head "DEFTYPE")
-                  (record (second form) :type nil
-                          (when (stringp (fourth form)) (fourth form))))
+                  (record (second form) :type nil (when (stringp (fourth form)) (fourth form))))
                  ((string= head "SETF")
                   (loop :for (place value) :on (cdr form) :by #'cddr
                         :when (and (consp place)
@@ -605,13 +542,8 @@ are read for resolution; only explicitly selected exports enter the reference."
                                    (consp (second place))
                                    (named-p (car (second place)) "QUOTE")
                                    (stringp value))
-                          :do (let ((entry (gethash
-                                            (definition-key
-                                             (second (second place)))
-                                            definitions)))
-                                (when entry
-                                  (setf (getf entry :documentation)
-                                        value)))))
+                          :do (let ((entry (gethash (definition-key (second (second place))) definitions)))
+                                (when entry (setf (getf entry :documentation) value)))))
                  ((string= head "DEFINE-TOOLKIT")
                   ;; These package-qualified controls forward to the LUI API.
                   (dolist (binding (cdddr form))
@@ -622,18 +554,14 @@ are read for resolution; only explicitly selected exports enter the reference."
                  (loop :for option :in (gethash package packages)
                        :thereis
                        (and (eq (car option) :import-from)
-                            (find (local-name name) (cddr option)
-                                  :key #'local-name :test #'string=)
-                            (resolve (string-downcase
-                                      (string (second option)))
-                                     name (cons package seen))))
+                            (find (local-name name) (cddr option) :key #'local-name :test #'string=)
+                            (resolve (string-downcase (string (second option))) name (cons package seen))))
                  (loop :for option :in (gethash package packages)
                        :thereis
                        (and (eq (car option) :use)
                             (loop :for parent :in (cdr option)
                                   :thereis
-                                  (resolve (string-downcase (string parent))
-                                           name (cons package seen)))))))))
+                                  (resolve (string-downcase (string parent)) name (cons package seen)))))))))
       (let ((*package* (find-package :%lui.docs.data))
             (*readtable* (source-readtable)) (*read-eval* nil))
         (dolist (path (sort (copy-list paths) #'string< :key #'namestring))
@@ -653,27 +581,17 @@ are read for resolution; only explicitly selected exports enter the reference."
                (dolist (name (remove-if-not
                               (lambda (name)
                                 (and (reference-symbol-p package name policy)
-                                     (not (eq :shared-widget
-                                              (getf (resolve package name)
-                                                    :kind)))))
+                                     (not (eq :shared-widget (getf (resolve package name) :kind)))))
                               (cdr option)))
                  (let* ((definition (resolve package name))
                         (entry (copy-list definition)))
-                   (unless entry
-                     (error "No source definition for ~A:~A." package name))
-                   (let ((setter (gethash
-                                  (key (getf entry :package) name) setters)))
-                     (when setter
-                       (setf (getf entry :signature)
-                             (format nil "~A~%~A"
-                                     (getf entry :signature) setter))))
+                   (unless entry (error "No source definition for ~A:~A." package name))
+                   (let ((setter (gethash (key (getf entry :package) name) setters)))
+                     (when setter (setf (getf entry :signature) (format nil "~A~%~A" (getf entry :signature) setter))))
                    (setf (getf entry :package) package)
                    (push entry entries))))))
          packages)
-        (sort entries #'string<
-              :key (lambda (entry)
-                     (format nil "~A:~A" (getf entry :package)
-                             (getf entry :name))))))))
+        (sort entries #'string< :key (lambda (entry) (format nil "~A:~A" (getf entry :package) (getf entry :name))))))))
 
 (defun write-data (entries &optional (path "build/docs-data.lisp"))
   "Write deterministic Lisp data, loaded after EXAMPLES/DOCS.LISP."
@@ -691,7 +609,6 @@ are read for resolution; only explicitly selected exports enter the reference."
 (defun main ()
   (let ((entries (collect-entries)))
     (write-data entries)
-    (format t "Generated ~D public API entries in build/docs-data.lisp.~%"
-            (length entries))))
+    (format t "Generated ~D public API entries in build/docs-data.lisp.~%" (length entries))))
 
 (unless (uiop:getenv "LUI_DOCS_LIBRARY_ONLY") (main))

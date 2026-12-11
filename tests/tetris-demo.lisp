@@ -44,8 +44,7 @@
   (lock-piece game)
   (assert (= 4 (game-lines game)))
   (assert (= 800 (game-score game)))
-  (assert (loop :for i :below 200 :always (zerop (row-major-aref
-                                               (game-board game) i)))))
+  (assert (loop :for i :below 200 :always (zerop (row-major-aref (game-board game) i)))))
 
 (let* ((game (new-game))
        (backend (lui.protocols:backend-create :raw nil)))
@@ -69,10 +68,8 @@
   (spawn-piece game)
   (assert (game-over-p game)))
 
-(assert (eq lui.key:space
-            (event-command (lui.protocols:event-make :kind :text :value " "))))
-(assert (eq lui.key:r
-            (event-command (lui.protocols:event-make :kind :text :value "R"))))
+(assert (eq lui.key:space (event-command (lui.protocols:event-make :kind :text :value " "))))
+(assert (eq lui.key:r (event-command (lui.protocols:event-make :kind :text :value "R"))))
 
 (defstruct (recording-renderer (:include lui.protocols:renderer))
   (fills 0 :type integer)
@@ -91,14 +88,12 @@
   (lui.protocols:backend-update backend 720 520 (make-draw))
   (lui.protocols:backend-draw backend renderer)
   (assert (> (recording-renderer-fills renderer) 200))
-  (assert (member "TETRIS / RAW BACKEND" (recording-renderer-text renderer)
-                  :test #'equal))
+  (assert (member "TETRIS / RAW BACKEND" (recording-renderer-text renderer) :test #'equal))
   (assert (lui.protocols:backend-next-frame backend)))
 
 ;; Resizing below the board dimensions must clip rather than abort the loop.
 (dolist (size '((1 1) (20 8) (80 24)))
-  (paint-terminal-game (new-game)
-    (lui.backend:terminal-make-buffer (first size) (second size))))
+  (paint-terminal-game (new-game) (lui.backend:terminal-make-buffer (first size) (second size))))
 
 (let ((output (make-string-output-stream)))
   (let ((*standard-output* output))

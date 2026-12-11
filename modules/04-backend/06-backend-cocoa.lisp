@@ -9,17 +9,11 @@
     #+arm64 sb-alien:unsigned-char
     #-arm64 sb-alien:char)
 (sb-alien:define-alien-type point
-    (sb-alien:struct point
-                     (x sb-alien:double)
-                     (y sb-alien:double)))
+    (sb-alien:struct point (x sb-alien:double) (y sb-alien:double)))
 (sb-alien:define-alien-type cocoa-size
-    (sb-alien:struct cocoa-size
-                     (width sb-alien:double)
-                     (height sb-alien:double)))
+    (sb-alien:struct cocoa-size (width sb-alien:double) (height sb-alien:double)))
 (sb-alien:define-alien-type cocoa-rect
-    (sb-alien:struct cocoa-rect
-                     (origin point)
-                     (cocoa-size cocoa-size)))
+    (sb-alien:struct cocoa-rect (origin point) (cocoa-size cocoa-size)))
 
 (defvar *cocoa-selectors* nil)
 
@@ -28,18 +22,14 @@
   (or (and *cocoa-selectors* (gethash name *cocoa-selectors*))
       (let ((value
              (sb-alien:alien-funcall
-              (sb-alien:extern-alien "sel_registerName"
-                                     (function cocoa-object sb-alien:c-string))
+              (sb-alien:extern-alien "sel_registerName" (function cocoa-object sb-alien:c-string))
               name)))
         (when *cocoa-selectors* (setf (gethash name *cocoa-selectors*) value))
         value)))
 
 (fn (cocoa-objc-class sb-sys:system-area-pointer) ((name string))
   "Resolve an Objective-C class by name."
-  (sb-alien:alien-funcall
-   (sb-alien:extern-alien "objc_getClass"
-                          (function cocoa-object sb-alien:c-string))
-   name))
+  (sb-alien:alien-funcall (sb-alien:extern-alien "objc_getClass" (function cocoa-object sb-alien:c-string)) name))
 
 (fn (cocoa-call-with-cocoa-float-mode (values &rest t)) ((draw function))
   "Call DRAW with floating-point traps masked, restoring all caller modes."
@@ -57,8 +47,7 @@
 
 (defmacro cocoa-message (result receiver cocoa-selector &rest arguments)
   "Send an Objective-C message using the declared return and argument ABI types."
-  (assert (evenp (length arguments)) ()
-          "MESSAGE requires alternating foreign types and values.")
+  (assert (evenp (length arguments)) () "MESSAGE requires alternating foreign types and values.")
   (let ((function
          (if (and (eq result 'cocoa-rect) (member :x86-64 *features*))
              "objc_msgSend_stret"
@@ -70,8 +59,7 @@
     ;; SBCL supplies the hidden result pointer for a 32-byte return value.
     ;; Only x86-64's Objective-C dispatch needs the separate stret entry point.
     `(sb-alien:alien-funcall
-      (sb-alien:extern-alien ,function
-                             (function ,result cocoa-object cocoa-object ,@types))
+      (sb-alien:extern-alien ,function (function ,result cocoa-object cocoa-object ,@types))
       ,receiver (cocoa-selector ,cocoa-selector) ,@values)))
 
 (fn (cocoa-call-with-rect (values &rest t))
@@ -121,8 +109,7 @@
 
 (fn (cocoa-ns-string sb-sys:system-area-pointer) ((text string))
   "Create an autoreleased NSString containing the UTF-8 encoding of TEXT."
-  (cocoa-message cocoa-object (cocoa-objc-class "NSString") "stringWithUTF8String:"
-           cocoa-utf8-string text))
+  (cocoa-message cocoa-object (cocoa-objc-class "NSString") "stringWithUTF8String:" cocoa-utf8-string text))
 
 (fn (cocoa-make-path sb-sys:system-area-pointer) ((contours contours))
   "Build an NSBezierPath from filled polygon contours."
@@ -133,9 +120,7 @@
                 (sb-alien:with-alien ((p point))
                   (setf (sb-alien:slot p 'x) (float x 1.0d0)
                         (sb-alien:slot p 'y) (float y 1.0d0))
-                  (cocoa-message sb-alien:void path
-                           (if first "moveToPoint:" "lineToPoint:")
-                           point p)))
+                  (cocoa-message sb-alien:void path (if first "moveToPoint:" "lineToPoint:") point p)))
           (cocoa-message sb-alien:void path "closePath"))
     path))
 
@@ -160,8 +145,7 @@
         (let ((path (cocoa-make-path contours)))
           ;; Keep stable geometry when animation introduces additional shapes.
           (when (< (hash-table-count cache) 2048)
-            (setf (gethash contours cache)
-                  (cocoa-message cocoa-object path "retain")))
+            (setf (gethash contours cache) (cocoa-message cocoa-object path "retain")))
           path))))
 
 (fn (cocoa-clear-paths hash-table) ((cache hash-table))
@@ -178,8 +162,7 @@
   (values))
 
 (defstruct (cocoa-path-renderer (:include renderer) (:constructor cocoa-make-path-renderer) (:copier cocoa-copy-path-renderer))
-  (paths (make-array 0 :element-type 'contour :adjustable t :fill-pointer 0)
-         :type (vector contour)))
+  (paths (make-array 0 :element-type 'contour :adjustable t :fill-pointer 0) :type (vector contour)))
 (defmethod renderer-polygons ((renderer cocoa-path-renderer) paths color alpha)
   (declare (ignore color alpha))
   (loop :for path :across paths :do
@@ -200,20 +183,15 @@
          (graphics (cocoa-objc-class "NSGraphicsContext")))
     (unless path
       (when (>= (hash-table-count cache) 256) (cocoa-clear-paths cache))
-      (let ((contours (make-array 0 :element-type 'contour :adjustable t
-                                  :fill-pointer 0)))
+      (let ((contours (make-array 0 :element-type 'contour :adjustable t :fill-pointer 0)))
         ;; Reuse the font parser, kerning and geometry of the common renderer.
-        (renderer-paint-text
-         (cocoa-make-path-renderer :font font :paths contours)
-         text 0 0 color)
+        (renderer-paint-text (cocoa-make-path-renderer :font font :paths contours) text 0 0 color)
         (setf path (cocoa-message cocoa-object (cocoa-make-path contours) "retain")
               (gethash (list font (font-size font) (copy-seq text)) cache)
               path)))
     (cocoa-message sb-alien:void graphics "saveGraphicsState")
     (unwind-protect
-         (let ((transform
-                (cocoa-message cocoa-object (cocoa-objc-class "NSAffineTransform")
-                         "transform")))
+         (let ((transform (cocoa-message cocoa-object (cocoa-objc-class "NSAffineTransform") "transform")))
            (cocoa-message sb-alien:void transform "translateXBy:yBy:"
                     sb-alien:double (float x 1d0)
                     sb-alien:double (float y 1d0))
@@ -229,9 +207,7 @@
     (cocoa-message sb-alien:void graphics "restoreGraphicsState")
     (cocoa-message sb-alien:void graphics "saveGraphicsState")
     (cocoa-message sb-alien:void
-             (cocoa-cached-shape (make-array 1 :element-type 'contour
-                                       :initial-element (rounded-polygon box
-                                                                         0)))
+             (cocoa-cached-shape (make-array 1 :element-type 'contour :initial-element (rounded-polygon box 0)))
              "addClip"))
   (values))
 
@@ -242,8 +218,7 @@
 
 (sb-alien:define-alien-callable flipped cocoa-objc-bool
   ((view cocoa-object) (cocoa-selector cocoa-object))
-  (cocoa-with-cocoa-float-mode
-      (cocoa-callback-true view cocoa-selector)))
+  (cocoa-with-cocoa-float-mode (cocoa-callback-true view cocoa-selector)))
 
 (fn (cocoa-draw-cocoa-view t) (view cocoa-selector dirty)
   "Paint the active LUI frame from the native view's draw callback."
@@ -261,23 +236,18 @@
                      (cocoa-message sb-alien:void graphics "saveGraphicsState")
                      (unwind-protect
                           (backend-draw (cocoa-app-context *cocoa-app*) (cocoa-app-renderer *cocoa-app*))
-                       (cocoa-message sb-alien:void graphics
-                                "restoreGraphicsState"))))
-               (error (condition)
-                 (when *cocoa-app* (setf (cocoa-app-error *cocoa-app*) condition))))
+                       (cocoa-message sb-alien:void graphics "restoreGraphicsState"))))
+               (error (condition) (when *cocoa-app* (setf (cocoa-app-error *cocoa-app*) condition))))
            (setf completed t))
       (unless completed
         (when *cocoa-app*
           (setf (cocoa-app-error *cocoa-app*)
-                (make-condition 'simple-error
-                                :format-control
-                                "Nonlocal exit from a Cocoa draw callback.")))
+                (make-condition 'simple-error :format-control "Nonlocal exit from a Cocoa draw callback.")))
         (return-from cocoa-draw-cocoa-view nil)))))
 
 (sb-alien:define-alien-callable draw-view sb-alien:void
   ((view cocoa-object) (cocoa-selector cocoa-object) (dirty cocoa-rect))
-  (cocoa-with-cocoa-float-mode
-      (cocoa-draw-cocoa-view view cocoa-selector dirty)))
+  (cocoa-with-cocoa-float-mode (cocoa-draw-cocoa-view view cocoa-selector dirty)))
 
 (sb-alien:define-alien-callable window-should-close cocoa-objc-bool
   ((delegate cocoa-object) (cocoa-selector cocoa-object) (window cocoa-object))
@@ -294,8 +264,7 @@
   (when (zerop
          (sb-alien:alien-funcall
           (sb-alien:extern-alien "class_addMethod"
-                                 (function cocoa-objc-bool cocoa-object cocoa-object cocoa-object
-                                           sb-alien:c-string))
+                                 (function cocoa-objc-bool cocoa-object cocoa-object cocoa-object sb-alien:c-string))
           class (cocoa-selector name)
           (sb-alien:alien-sap (sb-alien:alien-callable-function function))
           signature))
@@ -315,8 +284,7 @@
             (cocoa-require-object
              (sb-alien:alien-funcall
               (sb-alien:extern-alien "objc_allocateClassPair"
-                                     (function cocoa-object cocoa-object sb-alien:c-string
-                                               sb-alien:unsigned-long))
+                                     (function cocoa-object cocoa-object sb-alien:c-string sb-alien:unsigned-long))
               (cocoa-objc-class (if accelerated "NSOpenGLView" "NSView"))
               name 0)
              "view class"))
@@ -325,29 +293,24 @@
         (unwind-protect
              (progn
                (cocoa-install-method class "isFlipped" 'flipped bool-signature)
-               (cocoa-install-method class "acceptsFirstResponder" 'flipped
-                               bool-signature)
+               (cocoa-install-method class "acceptsFirstResponder" 'flipped bool-signature)
                (cocoa-install-method class "windowShouldClose:" 'window-should-close
                                (concatenate 'string bool-signature "@"))
                (unless accelerated
-                 (cocoa-install-method class "drawRect:" 'draw-view
-                                 "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"))
+                 (cocoa-install-method class "drawRect:" 'draw-view "v@:{CGRect={CGPoint=dd}{CGSize=dd}}"))
                (sb-alien:alien-funcall
-                (sb-alien:extern-alien "objc_registerClassPair"
-                                       (function sb-alien:void cocoa-object))
+                (sb-alien:extern-alien "objc_registerClassPair" (function sb-alien:void cocoa-object))
                 class)
                (setf registered t))
           (unless registered
             (sb-alien:alien-funcall
-             (sb-alien:extern-alien "objc_disposeClassPair"
-                                    (function sb-alien:void cocoa-object))
+             (sb-alien:extern-alien "objc_disposeClassPair" (function sb-alien:void cocoa-object))
              class)))))
     class))
 
 (fn (cocoa-copy-text integer) ((text string))
   "Publish TEXT to the general macOS pasteboard."
-  (let ((pasteboard (cocoa-message cocoa-object (cocoa-objc-class "NSPasteboard")
-                             "generalPasteboard")))
+  (let ((pasteboard (cocoa-message cocoa-object (cocoa-objc-class "NSPasteboard") "generalPasteboard")))
     (cocoa-message sb-alien:long pasteboard "clearContents")
     (cocoa-message cocoa-objc-bool pasteboard "setString:forType:"
              cocoa-object (cocoa-ns-string text)
@@ -355,8 +318,7 @@
 
 (fn (cocoa-paste-text (values)) ((receive function))
   "Read a string from the general macOS pasteboard."
-  (let* ((pasteboard (cocoa-message cocoa-object (cocoa-objc-class "NSPasteboard")
-                             "generalPasteboard"))
+  (let* ((pasteboard (cocoa-message cocoa-object (cocoa-objc-class "NSPasteboard") "generalPasteboard"))
          (text (cocoa-message cocoa-object pasteboard "stringForType:"
                         cocoa-object (cocoa-ns-string "public.utf8-plain-text"))))
     (unless (zerop (sb-sys:sap-int text))
@@ -381,11 +343,8 @@
   "Translate a macOS key code and modifiers to LUI keyboard or text input."
   (let* ((command (logtest flags #x100000))
          (shift (logtest flags #x20000))
-         (*event-modifiers*
-          (modifier-mask shift (logtest flags #x40000)
-                         (logtest flags #x80000) command))
-         (shortcut (modified-character-key key-name
-                                            (logand *event-modifiers* 10)))
+         (*event-modifiers* (modifier-mask shift (logtest flags #x40000) (logtest flags #x80000) command))
+         (shortcut (modified-character-key key-name (logand *event-modifiers* 10)))
          (command-key (cocoa-editor-key code flags key-name text-p))
          (key (cdr (assoc code
                           '((123 . lui.key:left) (124 . lui.key:right)
@@ -394,27 +353,16 @@
                             (51 . lui.key:backspace) (117 . lui.key:delete)
                             (53 . lui.key:escape) (110 . lui.key:kb-menu)
                             (109 . lui.key:f10))))))
-    (cond ((and command (= code 9))
-           (event-make :kind :key :key lui.key:paste))
-          ((and command (= code 8))
-           (event-make :kind :key :key lui.key:copy))
-          ((and text-p command (= code 0))
-           (event-make :kind :key :key lui.key:select-all))
-          ((or command-key shortcut)
-           (event-make :kind :key :key (or command-key shortcut)))
+    (cond ((and command (= code 9)) (event-make :kind :key :key lui.key:paste))
+          ((and command (= code 8)) (event-make :kind :key :key lui.key:copy))
+          ((and text-p command (= code 0)) (event-make :kind :key :key lui.key:select-all))
+          ((or command-key shortcut) (event-make :kind :key :key (or command-key shortcut)))
           (command nil)
-          ((= code 48)
-           (event-make :kind :tab :key (when shift lui.key:backward)))
-          ((and (= code 49) activation-p
-                (not (logtest flags #xc0000)))
-           (event-make :kind :activate))
-          ((member code '(36 76))
-           (event-make :kind :activate :key lui.key:enter))
-          (key (event-make :kind :key
-                           :key (horizontal-selection-key
-                                 key (and text-p shift))))
-          ((and (plusp (length characters))
-                (every (lambda (char) (>= (char-code char) 32)) characters))
+          ((= code 48) (event-make :kind :tab :key (when shift lui.key:backward)))
+          ((and (= code 49) activation-p (not (logtest flags #xc0000))) (event-make :kind :activate))
+          ((member code '(36 76)) (event-make :kind :activate :key lui.key:enter))
+          (key (event-make :kind :key :key (horizontal-selection-key key (and text-p shift))))
+          ((and (plusp (length characters)) (every (lambda (char) (>= (char-code char) 32)) characters))
            (event-make :kind :text :value characters)))))
 
 (fn (cocoa-cursor-selector string) ((kind symbol))
@@ -434,17 +382,13 @@
              (<= 0 y) (< y (backend-height (cocoa-app-context *cocoa-app*))))
     (let ((cursor
            (cocoa-message cocoa-object (cocoa-objc-class "NSCursor")
-                    (cocoa-cursor-selector
-                     (backend-cursor
-                      (cocoa-app-context *cocoa-app*) x y)))))
+                    (cocoa-cursor-selector (backend-cursor (cocoa-app-context *cocoa-app*) x y)))))
       (cocoa-message sb-alien:void cursor "set")))
   (values))
 
 (fn (cocoa-input-for-window-p boolean) ((type integer) window target)
   "Test whether a native event is applicable to the LUI window."
-  (and (member type '(1 2 3 4 5 6 7 8 9 10 22))
-       (not (cocoa-null-object-p target))
-       (cocoa-same-object-p window target)))
+  (and (member type '(1 2 3 4 5 6 7 8 9 10 22)) (not (cocoa-null-object-p target)) (cocoa-same-object-p window target)))
 
 (fn (cocoa-pointer-buttons integer) ((type integer) (previous integer))
   "Update the primary button mask from a native mouse event type."
@@ -474,14 +418,12 @@
        (if (cocoa-null-object-p characters) ""
            ;; else
            (or (cocoa-message cocoa-utf8-string characters "UTF8String") ""))
-       (and *cocoa-app* (backend-text-input-p
-                   (cocoa-app-context *cocoa-app*)))
+       (and *cocoa-app* (backend-text-input-p (cocoa-app-context *cocoa-app*)))
        (let ((name (cocoa-message cocoa-object event "charactersIgnoringModifiers")))
          (if (cocoa-null-object-p name) ""
              ;; else
              (or (cocoa-message cocoa-utf8-string name "UTF8String") "")))
-       (and *cocoa-app* (backend-activation-p
-                   (cocoa-app-context *cocoa-app*)))))))
+       (and *cocoa-app* (backend-activation-p (cocoa-app-context *cocoa-app*)))))))
 
 (fn (cocoa-event (or null event)) (event view)
   "Translate a native event into LUI coordinates and input semantics."
@@ -496,21 +438,17 @@
     (when (= type 9)
       (setf (cocoa-app-pointer-x *cocoa-app*) -1 (cocoa-app-pointer-y *cocoa-app*) -1)
       (return-from cocoa-event
-        (when (zerop (cocoa-app-buttons *cocoa-app*))
-          (event-make :kind :move :x -1 :y -1 :buttons 0))))
-    (when (= type 10)
-      (return-from cocoa-event (cocoa-key-event event)))
+        (when (zerop (cocoa-app-buttons *cocoa-app*)) (event-make :kind :move :x -1 :y -1 :buttons 0))))
+    (when (= type 10) (return-from cocoa-event (cocoa-key-event event)))
 
     ;; Convert window coordinates before translating wheel or pointer input.
     (let* ((location (cocoa-message point event "locationInWindow"))
-           (local (cocoa-message point view "convertPoint:fromView:"
-                           point location cocoa-object (sb-sys:int-sap 0)))
+           (local (cocoa-message point view "convertPoint:fromView:" point location cocoa-object (sb-sys:int-sap 0)))
            (x (sb-alien:slot local 'x))
            (y (sb-alien:slot local 'y)))
       (cocoa-update-cursor x y)
       (if (= type 22)
-          (let ((lines-p (zerop (cocoa-message cocoa-objc-bool event
-                                         "hasPreciseScrollingDeltas")))
+          (let ((lines-p (zerop (cocoa-message cocoa-objc-bool event "hasPreciseScrollingDeltas")))
                 (delta (cocoa-message sb-alien:double event "scrollingDeltaY")))
             (event-make :kind :scroll :x x :y y
                         :scroll-mode (if lines-p :smooth :immediate)
@@ -529,8 +467,7 @@
                                   :primary)
                       :buttons
                       (setf (cocoa-app-buttons *cocoa-app*)
-                            (cocoa-pointer-buttons
-                             type (cocoa-app-buttons *cocoa-app*)))
+                            (cocoa-pointer-buttons type (cocoa-app-buttons *cocoa-app*)))
                       :x x :y y)))))
 
 (fn (cocoa-poll-cocoa-events (vector event)) (application view)
@@ -548,11 +485,8 @@
           :do (let ((input (cocoa-event event view)))
                 (when input (push input events))
                 ;; Preserve unhandled application shortcuts and native chrome.
-                (unless (and input
-                             (= 10 (cocoa-message sb-alien:unsigned-long
-                                            event "type")))
-                  (cocoa-message sb-alien:void application "sendEvent:"
-                           cocoa-object event))))
+                (unless (and input (= 10 (cocoa-message sb-alien:unsigned-long event "type")))
+                  (cocoa-message sb-alien:void application "sendEvent:" cocoa-object event))))
     ;; Sample physical state only after draining historical drag events.
     (when (and (logbitp 0 (cocoa-app-buttons *cocoa-app*))
                (not (logbitp 0 (cocoa-message sb-alien:unsigned-long
@@ -563,8 +497,7 @@
     (let ((cancel
            (cocoa-focus-event
             (and (not (zerop (cocoa-message cocoa-objc-bool application "isActive")))
-                 (not (zerop (cocoa-message cocoa-objc-bool (cocoa-app-window *cocoa-app*)
-                                      "isKeyWindow")))))))
+                 (not (zerop (cocoa-message cocoa-objc-bool (cocoa-app-window *cocoa-app*) "isKeyWindow")))))))
       (when cancel (push cancel events)))
     (coerce (nreverse events) '(vector event))))
 
@@ -593,27 +526,22 @@
   (cocoa-with-cocoa-float-mode
       (let ((trace
              (sb-alien:alien-funcall
-              (sb-alien:sap-alien *cocoa-stacktrace-method*
-                                  (function cocoa-object cocoa-object cocoa-object))
+              (sb-alien:sap-alien *cocoa-stacktrace-method* (function cocoa-object cocoa-object cocoa-object))
               receiver command)))
-        (cond ((and (not (cocoa-null-object-p trace))
-                    (plusp (cocoa-message sb-alien:unsigned-long trace "count")))
+        (cond ((and (not (cocoa-null-object-p trace)) (plusp (cocoa-message sb-alien:unsigned-long trace "count")))
                trace)
               (t
                (unless *cocoa-stacktrace-reported-p*
                  (setf *cocoa-stacktrace-reported-p* t)
                  (handler-case
-                     (format *error-output*
-                             "~&Cocoa: supplied an empty-stack diagnostic placeholder.~%")
+                     (format *error-output* "~&Cocoa: supplied an empty-stack diagnostic placeholder.~%")
                    (stream-error () nil)))
                *cocoa-stacktrace-placeholder*)))))
 
-(fn (cocoa-replace-stacktrace-method sb-sys:system-area-pointer) (method
-                                                            implementation)
+(fn (cocoa-replace-stacktrace-method sb-sys:system-area-pointer) (method implementation)
   "Replace an Objective-C method implementation and return the old pointer."
   (sb-alien:alien-funcall
-   (sb-alien:extern-alien "method_setImplementation"
-                          (function cocoa-object cocoa-object cocoa-object))
+   (sb-alien:extern-alien "method_setImplementation" (function cocoa-object cocoa-object cocoa-object))
    method implementation))
 
 (fn (cocoa-call-with-stacktrace-guard t) ((function function))
@@ -623,12 +551,10 @@
   (assert (null *cocoa-stacktrace-method*))
   (let ((method
          (sb-alien:alien-funcall
-          (sb-alien:extern-alien "class_getClassMethod"
-                                 (function cocoa-object cocoa-object cocoa-object))
+          (sb-alien:extern-alien "class_getClassMethod" (function cocoa-object cocoa-object cocoa-object))
           (cocoa-objc-class "NSThread") (cocoa-selector "callStackSymbols")))
         (pool (cocoa-message cocoa-object
-                       (cocoa-message cocoa-object (cocoa-objc-class "NSAutoreleasePool")
-                                "alloc") "init")))
+                       (cocoa-message cocoa-object (cocoa-objc-class "NSAutoreleasePool") "alloc") "init")))
     (unwind-protect
          (let ((placeholder
                 (cocoa-message cocoa-object (cocoa-objc-class "NSArray") "arrayWithObject:"
@@ -636,8 +562,7 @@
                          (cocoa-ns-string "Native trace unavailable across Lisp")))
                (original
                 (sb-alien:alien-funcall
-                 (sb-alien:extern-alien "method_getImplementation"
-                                        (function cocoa-object cocoa-object))
+                 (sb-alien:extern-alien "method_getImplementation" (function cocoa-object cocoa-object))
                  (cocoa-require-object method "stacktrace method"))))
            (setf *cocoa-stacktrace-placeholder*
                  (cocoa-message cocoa-object placeholder "retain")
@@ -647,8 +572,7 @@
                 (progn
                   (cocoa-replace-stacktrace-method
                    method
-                   (sb-alien:alien-sap
-                    (sb-alien:alien-callable-function 'nonempty-stacktrace)))
+                   (sb-alien:alien-sap (sb-alien:alien-callable-function 'nonempty-stacktrace)))
                   (funcall function))
              (cocoa-replace-stacktrace-method method original)
              (setf *cocoa-stacktrace-method* nil *cocoa-stacktrace-placeholder* nil)
@@ -666,16 +590,12 @@
                     :do (setf (cffi:mem-aref attrs :uint i) value))
               ;; SampleBuffers=55, Samples=56, Multisample=59.
               ;; Terminate before these attributes for the unsampled fallback.
-              (when (zerop samples)
-                (setf (cffi:mem-aref attrs :uint 6) 0))
+              (when (zerop samples) (setf (cffi:mem-aref attrs :uint 6) 0))
               (let ((format
                       (cocoa-message cocoa-object
-                               (cocoa-message cocoa-object
-                                        (cocoa-objc-class "NSOpenGLPixelFormat")
-                                        "alloc")
+                               (cocoa-message cocoa-object (cocoa-objc-class "NSOpenGLPixelFormat") "alloc")
                                "initWithAttributes:" cocoa-object attrs)))
-                (unless (cocoa-null-object-p format)
-                  (return format)))
+                (unless (cocoa-null-object-p format) (return format)))
           :finally (return (sb-sys:int-sap 0)))))
 
 (fn (cocoa-paint-gl-view (values)) (view gl gpu context)
@@ -688,8 +608,7 @@
           (gl-gpu-logical-height gpu) (sb-alien:slot points 'height)
           (gl-gpu-width gpu) (round (sb-alien:slot pixels 'width))
           (gl-gpu-height gpu) (round (sb-alien:slot pixels 'height)))
-    (when (and (plusp (gl-gpu-width gpu))
-               (plusp (gl-gpu-height gpu)))
+    (when (and (plusp (gl-gpu-width gpu)) (plusp (gl-gpu-height gpu)))
       (cocoa-message sb-alien:void gl "makeCurrentContext")
       (gl-begin-gpu-frame gpu)
       (backend-draw context (gl-gpu-renderer gpu))
@@ -719,18 +638,15 @@
     (setf (cocoa-app-window *cocoa-app*)
           (cocoa-require-object
            (cocoa-message cocoa-object
-                    (cocoa-message cocoa-object (cocoa-objc-class "NSWindow")
-                             "alloc")
+                    (cocoa-message cocoa-object (cocoa-objc-class "NSWindow") "alloc")
                     "initWithContentRect:styleMask:backing:defer:"
                     cocoa-rect frame sb-alien:unsigned-long 15
                     sb-alien:unsigned-long 2 cocoa-objc-bool 0)
            "window"))
     ;; CLOSE must never release our owning reference, including when
     ;; later view initialization fails and cleanup closes the window.
-    (cocoa-message sb-alien:void (cocoa-app-window *cocoa-app*)
-             "setReleasedWhenClosed:" cocoa-objc-bool 0)
-    (when (cocoa-null-object-p format)
-      (warn "No accelerated Cocoa pixel format; using AppKit."))
+    (cocoa-message sb-alien:void (cocoa-app-window *cocoa-app*) "setReleasedWhenClosed:" cocoa-objc-bool 0)
+    (when (cocoa-null-object-p format) (warn "No accelerated Cocoa pixel format; using AppKit."))
 
     ;; Choose the accelerated view only when a pixel format is available.
     (let* ((fast (not (cocoa-null-object-p format)))
@@ -738,13 +654,10 @@
       (setf (cocoa-app-view *cocoa-app*)
             (cocoa-require-object
              (if fast
-                 (cocoa-message cocoa-object view
-                          "initWithFrame:pixelFormat:"
-                          cocoa-rect frame cocoa-object format)
+                 (cocoa-message cocoa-object view "initWithFrame:pixelFormat:" cocoa-rect frame cocoa-object format)
 
                  ;; else
-                 (cocoa-message cocoa-object view "initWithFrame:" cocoa-rect
-                          frame))
+                 (cocoa-message cocoa-object view "initWithFrame:" cocoa-rect frame))
              "drawing view"))
       (when fast
         (cocoa-message sb-alien:void (cocoa-app-view *cocoa-app*)
@@ -762,52 +675,37 @@
 (fn (cocoa-run-cocoa-frames backend)
     ((draw function) application (context backend) gl gpu interactive)
   "Run the Cocoa frame loop with a per-frame autorelease pool and callback error checks."
-  (loop :while (not (zerop
-                     (cocoa-message cocoa-objc-bool (cocoa-app-window *cocoa-app*)
-                              "isVisible")))
+  (loop :while (not (zerop (cocoa-message cocoa-objc-bool (cocoa-app-window *cocoa-app*) "isVisible")))
         :do
         (let ((view (cocoa-app-view *cocoa-app*))
               (frame-pool
                (cocoa-message cocoa-object
-                        (cocoa-message cocoa-object
-                                 (cocoa-objc-class "NSAutoreleasePool")
-                                 "alloc")
+                        (cocoa-message cocoa-object (cocoa-objc-class "NSAutoreleasePool") "alloc")
                         "init")))
 
           ;; Drain this frame's autoreleased native objects even on callback failure.
           (unwind-protect
-               (let ((events (cocoa-poll-cocoa-events application
-                                                view)))
-                 (when (zerop (cocoa-message cocoa-objc-bool
-                                       (cocoa-app-window *cocoa-app*)
-                                       "isVisible"))
+               (let ((events (cocoa-poll-cocoa-events application view)))
+                 (when (zerop (cocoa-message cocoa-objc-bool (cocoa-app-window *cocoa-app*) "isVisible"))
                    (return context))
 
                  ;; Rebuild against the current view dimensions after processing input.
                  (let* ((bounds (cocoa-message cocoa-rect view "bounds"))
                         (cocoa-size (sb-alien:slot bounds 'cocoa-size)))
                    (backend-update context (sb-alien:slot cocoa-size 'width) (sb-alien:slot cocoa-size 'height) draw :events events))
-                 (cocoa-update-cursor (cocoa-app-pointer-x *cocoa-app*)
-                                (cocoa-app-pointer-y *cocoa-app*))
-                 (cocoa-message sb-alien:void application
-                          "updateWindows")
+                 (cocoa-update-cursor (cocoa-app-pointer-x *cocoa-app*) (cocoa-app-pointer-y *cocoa-app*))
+                 (cocoa-message sb-alien:void application "updateWindows")
 
                  ;; Present through OpenGL or ask AppKit to draw its fallback view.
-                 (cond (gpu
-                        (cocoa-paint-gl-view view gl gpu context))
+                 (cond (gpu (cocoa-paint-gl-view view gl gpu context))
                        (t
-                        (cocoa-message sb-alien:void view
-                                 "setNeedsDisplay:" cocoa-objc-bool 1)
-                        (cocoa-message sb-alien:void view
-                                 "displayIfNeeded")))
+                        (cocoa-message sb-alien:void view "setNeedsDisplay:" cocoa-objc-bool 1)
+                        (cocoa-message sb-alien:void view "displayIfNeeded")))
 
                  ;; Surface callback failures before sleeping for the next frame.
-                 (when (cocoa-app-error *cocoa-app*)
-                   (error (cocoa-app-error *cocoa-app*)))
-                 (when (and interactive (backend-close-p context))
-                   (return context))
-                 (when interactive
-                   (wait-cocoa application context events)))
+                 (when (cocoa-app-error *cocoa-app*) (error (cocoa-app-error *cocoa-app*)))
+                 (when (and interactive (backend-close-p context)) (return context))
+                 (when interactive (wait-cocoa application context events)))
             (cocoa-message sb-alien:void frame-pool "drain")))
         :unless interactive :do (return context)))
 
@@ -815,15 +713,11 @@
     ((title string))
   "Set the window title and focus, then show it at the screen center."
   (let ((window (cocoa-app-window *cocoa-app*)))
-    (cocoa-message sb-alien:void window "setTitle:"
-             cocoa-object (cocoa-ns-string title))
-    (cocoa-message sb-alien:void window "setAcceptsMouseMovedEvents:"
-             cocoa-objc-bool 1)
+    (cocoa-message sb-alien:void window "setTitle:" cocoa-object (cocoa-ns-string title))
+    (cocoa-message sb-alien:void window "setAcceptsMouseMovedEvents:" cocoa-objc-bool 1)
     (cocoa-message sb-alien:void window "center")
-    (cocoa-message sb-alien:void window "makeKeyAndOrderFront:"
-             cocoa-object (sb-sys:int-sap 0))
-    (cocoa-message cocoa-objc-bool window "makeFirstResponder:"
-             cocoa-object (cocoa-app-view *cocoa-app*)))
+    (cocoa-message sb-alien:void window "makeKeyAndOrderFront:" cocoa-object (sb-sys:int-sap 0))
+    (cocoa-message cocoa-objc-bool window "makeFirstResponder:" cocoa-object (cocoa-app-view *cocoa-app*)))
   (values))
 
 (fn (cocoa-close-cocoa-window (values)) (pool format gl gpu font)
@@ -831,16 +725,13 @@
   (when gpu
     (cocoa-message sb-alien:void gl "makeCurrentContext")
     (gl-close-gpu gpu)
-    (cocoa-message sb-alien:void (cocoa-objc-class "NSOpenGLContext")
-             "clearCurrentContext"))
+    (cocoa-message sb-alien:void (cocoa-objc-class "NSOpenGLContext") "clearCurrentContext"))
   (when format (cocoa-message sb-alien:void format "release"))
   (when (cocoa-app-window *cocoa-app*)
-    (cocoa-message sb-alien:void (cocoa-app-window *cocoa-app*)
-             "setDelegate:" cocoa-object (sb-sys:int-sap 0))
+    (cocoa-message sb-alien:void (cocoa-app-window *cocoa-app*) "setDelegate:" cocoa-object (sb-sys:int-sap 0))
     (cocoa-message sb-alien:void (cocoa-app-window *cocoa-app*) "close")
     (cocoa-message sb-alien:void (cocoa-app-window *cocoa-app*) "release"))
-  (when (cocoa-app-view *cocoa-app*)
-    (cocoa-message sb-alien:void (cocoa-app-view *cocoa-app*) "release"))
+  (when (cocoa-app-view *cocoa-app*) (cocoa-message sb-alien:void (cocoa-app-view *cocoa-app*) "release"))
   (cocoa-clear-paths (cocoa-app-text-paths *cocoa-app*))
   (cocoa-clear-paths (cocoa-app-shape-paths *cocoa-app*))
   (when font (font-close font))
@@ -852,17 +743,14 @@
   "Request immediate OpenGL presentation for the Cocoa context."
   (cffi:with-foreign-object (interval :int)
     (setf (cffi:mem-ref interval :int) 0)
-    (cocoa-message sb-alien:void gl "setValues:forParameter:"
-             cocoa-object interval sb-alien:int 222))
+    (cocoa-message sb-alien:void gl "setValues:forParameter:" cocoa-object interval sb-alien:int 222))
   (values))
 
-(fn (cocoa-run-cocoa-window backend) ((draw function) &key title width height
-                                                  (interactive t))
+(fn (cocoa-run-cocoa-window backend) ((draw function) &key title width height (interactive t))
   "Run a Cocoa application window and restore native resources on normal or error exit."
   (cocoa-with-cocoa-float-mode
       (let ((pool (cocoa-message cocoa-object
-                           (cocoa-message cocoa-object (cocoa-objc-class "NSAutoreleasePool")
-                                    "alloc")
+                           (cocoa-message cocoa-object (cocoa-objc-class "NSAutoreleasePool") "alloc")
                            "init"))
             (application nil)
             (format nil)
@@ -877,29 +765,25 @@
              (progn
 
                ;; Initialize shared application services and the portable drawing context.
-               (setf application (cocoa-message cocoa-object (cocoa-objc-class "NSApplication")
-                                          "sharedApplication")
+               (setf application (cocoa-message cocoa-object (cocoa-objc-class "NSApplication") "sharedApplication")
                      font (font-open)
                      renderer (cocoa-make-cocoa-renderer :font font)
                      context (backend-create *backend-kind* renderer :copy #'cocoa-copy-text :paste #'cocoa-paste-text)
                      (cocoa-app-renderer *cocoa-app*) renderer
                      (cocoa-app-context *cocoa-app*) context)
-               (cocoa-message cocoa-objc-bool application "setActivationPolicy:"
-                        sb-alien:long 0)
+               (cocoa-message cocoa-objc-bool application "setActivationPolicy:" sb-alien:long 0)
 
                ;; Create and show the native window before attaching its renderer.
                (setf format (cocoa-pixel-format))
                (cocoa-create-cocoa-window-view format width height)
                (cocoa-show-cocoa-window title)
                (cocoa-message sb-alien:void application "finishLaunching")
-               (cocoa-message sb-alien:void application "activateIgnoringOtherApps:"
-                        cocoa-objc-bool 1)
+               (cocoa-message sb-alien:void application "activateIgnoringOtherApps:" cocoa-objc-bool 1)
 
                ;; Activate GPU rendering when the view has an accelerated pixel format.
                (unless (cocoa-null-object-p format)
                  (setf gl (cocoa-require-object
-                           (cocoa-message cocoa-object (cocoa-app-view *cocoa-app*)
-                                    "openGLContext")
+                           (cocoa-message cocoa-object (cocoa-app-view *cocoa-app*) "openGLContext")
                            "OpenGL context"))
                  (cocoa-message sb-alien:void gl "makeCurrentContext")
                  (cocoa-disable-cocoa-vsync gl)
@@ -910,8 +794,7 @@
           ;; Release every owned native resource on both normal and error exits.
           (cocoa-close-cocoa-window pool format gl gpu font)))))
 
-(defmethod backend-run ((name (eql :cocoa)) draw
-                        &key title width height (interactive t))
+(defmethod backend-run ((name (eql :cocoa)) draw &key title width height (interactive t))
   "Run DRAW in an AppKit window on the SBCL main thread. OPTIONS are the lui:RUN window keywords."
   (unless (member :darwin *features*)
     (error 'backend-error
@@ -919,17 +802,11 @@
            :operation :run-cocoa
            :format-control "The Cocoa backend requires macOS and SBCL."))
   (unless (sb-thread:main-thread-p)
-    (error 'backend-error
-           :backend :cocoa
-           :operation :run-cocoa
-           :format-control "Run Cocoa on the main thread."))
+    (error 'backend-error :backend :cocoa :operation :run-cocoa :format-control "Run Cocoa on the main thread."))
   (cocoa-with-cocoa-float-mode
-      (sb-alien:load-shared-object
-       "/System/Library/Frameworks/AppKit.framework/AppKit")
+      (sb-alien:load-shared-object "/System/Library/Frameworks/AppKit.framework/AppKit")
     (let ((*cocoa-selectors* (make-hash-table :test 'equal)))
       (cocoa-call-with-stacktrace-guard
-       (lambda () (cocoa-run-cocoa-window draw :title title :width width
-                                      :height height :interactive interactive))))))
+       (lambda () (cocoa-run-cocoa-window draw :title title :width width :height height :interactive interactive))))))
 
-#+darwin
-(pushnew :cocoa *backend-names*)
+#+darwin (pushnew :cocoa *backend-names*)

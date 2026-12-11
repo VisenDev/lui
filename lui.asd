@@ -83,16 +83,13 @@
   :description "Data-driven retained trees over the immediate-mode core"
   :depends-on ("lui/core")
   :serial t
-  :components ((:file "modules/06-retained/01-package")
-               (:file "modules/06-retained/02-retained"))
+  :components ((:file "modules/06-retained/01-package") (:file "modules/06-retained/02-retained"))
   :in-order-to ((test-op (test-op "lui/retained/tests"))))
 
 (defsystem "lui/retained/tests"
   :depends-on ("lui/retained-demo")
   :serial t
-  :components ((:module "tests" :components ((:file "support")
-                                             (:file "retained")
-                                             (:file "retained-demo"))))
+  :components ((:module "tests" :components ((:file "support") (:file "retained") (:file "retained-demo"))))
   :perform (test-op (operation component)
              (declare (ignore operation component))
              (uiop:symbol-call :%lui.tests.retained :run-tests)
@@ -167,8 +164,7 @@
 (defsystem "lui/font"
   :description "Native font discovery, TrueType parsing, metrics and outlines"
   :defsystem-depends-on ("trivial-features")
-  :depends-on ("lui/protocols" "zpb-ttf"
-               (:feature (:and :linux (:not :darwin)) "font-discovery"))
+  :depends-on ("lui/protocols" "zpb-ttf" (:feature (:and :linux (:not :darwin)) "font-discovery"))
   :serial t
   :components ((:file "modules/05-font/01-package")
                (:file "modules/05-font/02-config")
@@ -196,28 +192,23 @@
 
 (defsystem "lui/x11"
   :depends-on ("lui/gl")
-  :components ((:module "modules"
-                :components ((:file "04-backend/03-backend-x11")))))
+  :components ((:module "modules" :components ((:file "04-backend/03-backend-x11")))))
 
 (defsystem "lui/gl"
   :depends-on ("lui/native")
-  :components ((:module "modules"
-                :components ((:file "04-backend/02-backend-common-gl")))))
+  :components ((:module "modules" :components ((:file "04-backend/02-backend-common-gl")))))
 
 (defsystem "lui/wayland"
   :depends-on ("lui/gl")
-  :components ((:module "modules"
-                :components ((:file "04-backend/04-backend-wayland")))))
+  :components ((:module "modules" :components ((:file "04-backend/04-backend-wayland")))))
 
 (defsystem "lui/win32"
   :depends-on ("lui/native")
-  :components ((:module "modules"
-                :components ((:file "04-backend/05-backend-win32")))))
+  :components ((:module "modules" :components ((:file "04-backend/05-backend-win32")))))
 
 (defsystem "lui/cocoa"
   :depends-on ("lui/gl")
-  :components ((:module "modules"
-                :components ((:file "04-backend/06-backend-cocoa")))))
+  :components ((:module "modules" :components ((:file "04-backend/06-backend-cocoa")))))
 
 (defsystem "lui/terminal"
   :depends-on ("lui/backend-base" (:version "uncursed" "0.7.0"))
@@ -238,9 +229,7 @@
 
 (defsystem "lui/native/tests"
   :depends-on ("lui/native" "lui/graphics")
-  :components ((:module "tests"
-                :serial t
-                :components ((:file "render-support") (:file "native"))))
+  :components ((:module "tests" :serial t :components ((:file "render-support") (:file "native"))))
   :perform (test-op (operation component)
              (declare (ignore operation component))
              (uiop:symbol-call :%lui.tests.native :run-tests)))
@@ -254,5 +243,4 @@
   :description "Tetris using raw host backend surfaces without either UI module"
   :depends-on ("lui/backend")
   :serial t
-  :components ((:file "examples/tetris-model")
-               (:file "examples/tetris-demo")))
+  :components ((:file "examples/tetris-model") (:file "examples/tetris-demo")))

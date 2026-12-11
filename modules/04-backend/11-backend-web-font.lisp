@@ -6,14 +6,11 @@
   (ascent nil :type (or null real))
   (descent nil :type (or null real)))
 
-(defstruct (web-font (:include font)
-                         (:constructor web-make-web-font)
-                         (:copier web-copy-web-font))
+(defstruct (web-font (:include font) (:constructor web-make-web-font) (:copier web-copy-web-font))
   "Canvas font measurement and face caches."
   (loader nil :type t)
   (owner nil :type (or null web-font))
-  (faces (make-array 4 :element-type '(or null web-font) :initial-element nil)
-         :type (vector (or null web-font) 4))
+  (faces (make-array 4 :element-type '(or null web-font) :initial-element nil) :type (vector (or null web-font) 4))
   (css-value nil :type (or null string))
   (css-size nil :type (or null real))
   (metrics (make-hash-table :test 'equal) :type hash-table)
@@ -23,8 +20,7 @@
   "Create a browser font at SIZE; PATH is accepted for API compatibility."
   (declare (ignore path))
   (let ((canvas (#j:document:createElement #j"canvas")))
-    (web-make-web-font :loader ((ecl-oget canvas "getContext") #j"2d")
-               :size size)))
+    (web-make-web-font :loader ((ecl-oget canvas "getContext") #j"2d") :size size)))
 
 (defmethod font-close ((font web-font))
   (dotimes (index (length (web-font-faces font)))
@@ -72,8 +68,7 @@
   (let* ((metrics (web-measure-text font "Mg"))
          (ascent (web-text-metrics-ascent metrics))
          (descent (web-text-metrics-descent metrics)))
-    (if (and (numberp ascent) (numberp descent)
-             (plusp (+ ascent descent)))
+    (if (and (numberp ascent) (numberp descent) (plusp (+ ascent descent)))
         (max (* (font-size font) 1.2f0) (+ ascent descent))
         ;; else
         (* (font-size font) 1.2f0))))
@@ -98,9 +93,7 @@
 (fn (web-uncached-wrap-text (vector string))
   ((font web-font) (text string) (width (or null real)))
   "Split TEXT at newlines and spaces; NIL width preserves explicit breaks."
-  (wrap-lines text width
-                       (lambda (text start end)
-                         (font-text-width font (subseq text start end)))))
+  (wrap-lines text width (lambda (text start end) (font-text-width font (subseq text start end)))))
 
 (defmethod font-wrap-text ((font web-font) text width)
   (let ((cache (web-font-wrapped font))

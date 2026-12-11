@@ -28,24 +28,19 @@
   (lui.protocols:backend-update backend 400 200 draw)
   (assert (lui.protocols:backend-ready-p backend))
   (assert (eq :tab (lui.protocols:event-kind (key-event input :tab nil))))
-  (assert (eq lui.key:backward
-              (lui.protocols:event-key (key-event input :tab '(:shift)))))
+  (assert (eq lui.key:backward (lui.protocols:event-key (key-event input :tab '(:shift)))))
   (lui:focus-widget field-id)
-  (assert (eq lui.key:copy
-              (lui.protocols:event-key (key-event input :c '(:control)))))
-  (assert (eq lui.key:shift-left
-              (lui.protocols:event-key (key-event input :left '(:shift)))))
+  (assert (eq lui.key:copy (lui.protocols:event-key (key-event input :c '(:control)))))
+  (assert (eq lui.key:shift-left (lui.protocols:event-key (key-event input :left '(:shift)))))
   (assert (null (key-event input :space nil)))
   (lui:focus-widget button-id)
-  (assert (eq :activate (lui.protocols:event-kind
-                        (key-event input :space nil))))
+  (assert (eq :activate (lui.protocols:event-kind (key-event input :space nil))))
   (let ((window (make-instance 'demo-window :initialize-context nil)))
     (glfw:mouse-moved window 10 20)
     (glfw:char-entered window (char-code #\A))
     (glfw:window-focused window nil)
     (assert (equal '(:cancel :text :move)
-                   (mapcar #'lui.protocols:event-kind
-                           (input-state-events (window-input window)))))
+                   (mapcar #'lui.protocols:event-kind (input-state-events (window-input window)))))
     (callback window (lambda (input) (declare (ignore input)) (error "test")))
     (assert (typep (input-state-failure (window-input window)) 'error))))
 (assert (null (find-package "LUI.BACKEND")))
