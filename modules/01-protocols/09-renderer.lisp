@@ -65,6 +65,12 @@ are returned. On failure, the next complete frame must repaint everything."))
 (defgeneric renderer-text (renderer font text x y color)
   (:documentation "Draw TEXT at baseline X/Y using FONT; default uses glyph outlines."))
 (defmethod renderer-text ((renderer renderer) (font font) text x y color)
+  (assert (plusp (font-units-per-em font)) ()
+          'configuration-error :operation :renderer-text :setting :units-per-em :value (font-units-per-em font)
+          :format-control "Glyph outline units per em must be positive.")
+  (assert (>= (font-size font) 0) ()
+          'configuration-error :operation :renderer-text :setting :font-size :value (font-size font)
+          :format-control "Font size must be nonnegative.")
   (let ((scale (/ (font-size font) (font-units-per-em font)))
         (cursor x)
         (previous nil))
@@ -82,8 +88,14 @@ are returned. On failure, the next complete frame must repaint everything."))
           (setf previous char))))
 
 (fn (color-components (vector single-float 4)) ((color string) &optional ((alpha real) 1))
-  "Return normalized red, green, blue, and alpha in a four-float vector."
-  (assert (and (= (length color) 7) (char= (char color 0) #\#)))
+  "Return normalized red, green, blue, and clamped alpha in a four-float vector.
+COLOR must be exactly #RRGGBB; malformed channels signal CONFIGURATION-ERROR."
+  (assert (and (= (length color) 7) (char= (char color 0) #\#)) ()
+          'configuration-error :operation :color-components :setting :color :value color
+          :format-control "Color must have the form #RRGGBB.")
+  (assert (loop :for index :from 1 :below 7 :always (digit-char-p (char color index) 16)) ()
+          'configuration-error :operation :color-components :setting :color :value color
+          :format-control "Color channels must contain hexadecimal digits only.")
   (let ((rgba (make-array 4 :element-type 'single-float)))
     (dotimes (i 3)
       (setf (aref rgba i) (/ (parse-integer color :start (1+ (* i 2))

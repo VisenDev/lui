@@ -563,8 +563,17 @@ new scoped state; this operation does not reset existing state."
           (lui:call-with-key node (lambda () (funcall renderer node))))))
   (values))
 
+(lui.protocols:fn (check-child-list (values)) ((children (or node (vector node) list)))
+  "Reject dotted or circular child lists before traversing or declaring nodes."
+  (assert (or (not (listp children))
+              (handler-case (list-length children) (type-error () nil))) ()
+          'lui.protocols:configuration-error :operation :retained-draw :setting :children :value children
+          :format-control "Retained children must be a finite proper list, a node, or a node vector.")
+  (values))
+
 (lui.protocols:fn (draw-children (values)) ((children (or node (vector node) list)))
   "Reuse a sibling identity table at each depth within the current DRAW."
+  (check-child-list children)
   (when (or (node-p children) (plusp (length children)))
     (let ((*sibling-scope*
            (or (sibling-scope-children *sibling-scope*)
@@ -613,7 +622,8 @@ new scoped state; this operation does not reset existing state."
   "Declare a retained node, typed node vector or list inside the current frame.
 Create data with MAKE-LABEL, MAKE-BUTTON, MAKE-COLUMN and other constructors.
 Required arguments match the immediate control order; other slots are keywords.
-CHILDREN accepts one node, a vector or a list of nodes; NIL means no children.
+CHILDREN accepts one node, a vector or a finite proper list of nodes; NIL means
+no children. Circular/dotted lists signal CONFIGURATION-ERROR with setting :CHILDREN.
 All layout containers accept CLICKABLE-P, DISABLED-P and ON-ACTIVATE.
 ON-ACTIVATE implies clickability. Interactive descendants take precedence;
 activation never bubbles. Disabling a container leaves its children enabled.
@@ -648,6 +658,7 @@ children; changes appear next frame. Traversal failures discard callbacks.
 Callback errors stop dispatch without rolling back earlier edits. Use distinct
 DRAW :ID values for multiple roots in the same parent scope. DRAW still solves
 layout each frame; it does not cache layouts or automatically bind model data."
+  (check-child-list tree)
   (let ((*callbacks* nil)
         (*sibling-scope* (make-sibling-scope)))
     (lui:call-with-key

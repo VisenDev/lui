@@ -56,19 +56,40 @@ Use UNITS in dimensional options; RESOLVE-UNITS converts for arithmetic."
   (assert (<= 0 fraction 1))
   (make-checked-sizing :percent fraction 0 nil))
 
+(fn (check-resolved-sizing (values)) ((rule sizing))
+  "Reject mutated or resolved sizing rules that would violate solver bounds."
+  (let ((minimum (sizing-minimum rule))
+        (maximum (sizing-maximum rule))
+        (value (sizing-value rule)))
+    (assert (and (realp minimum) (>= minimum 0)
+                 (or (null maximum) (and (realp maximum) (>= maximum minimum)))) ()
+            'configuration-error :operation :resolve-sizing :setting :bounds :value rule
+            :format-control "Resolved sizing bounds must satisfy 0 <= minimum <= maximum.")
+    (assert (case (sizing-kind rule)
+              (:fixed (and (realp value) maximum (= minimum value maximum)))
+              (:percent (and (realp value) (<= 0 value 1)))
+              (otherwise t)) ()
+            'configuration-error :operation :resolve-sizing :setting :policy :value rule
+            :format-control "Fixed sizing bounds must equal its value; percentages must lie in [0,1]."))
+  (values))
+
 (fn (resolve-sizing sizing) ((value (or real units sizing)))
-  "Resolve deferred dimensions without mutating a shared sizing policy."
-  (cond
-    ((not (sizing-p value)) (fixed (resolve-units value)))
-    ((or (units-p (sizing-value value))
-         (units-p (sizing-minimum value))
-         (units-p (sizing-maximum value)))
-     (make-checked-sizing
-      (sizing-kind value) (resolve-units (sizing-value value))
-      (resolve-units (sizing-minimum value))
-      (when (sizing-maximum value)
-        (resolve-units (sizing-maximum value)))))
-    (t value)))
+  "Resolve deferred dimensions without mutating a shared sizing policy.
+Validate mutable rules at use time; invalid rules signal CONFIGURATION-ERROR."
+  (let ((resolved
+          (cond
+            ((not (sizing-p value)) (fixed (resolve-units value)))
+            ((or (units-p (sizing-value value))
+                 (units-p (sizing-minimum value))
+                 (units-p (sizing-maximum value)))
+             (make-checked-sizing
+              (sizing-kind value) (resolve-units (sizing-value value))
+              (resolve-units (sizing-minimum value))
+              (when (sizing-maximum value)
+                (resolve-units (sizing-maximum value)))))
+            (t value))))
+    (check-resolved-sizing resolved)
+    resolved))
 
 (fn (resolve-layout-options list) ((options list))
   "Resolve dimensions, preserving unrelated data and plist precedence."

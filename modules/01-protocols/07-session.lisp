@@ -36,7 +36,9 @@
     (apply #'call-next-method kind renderer options)))
 
 (defgeneric backend-update (backend width height draw &key events)
-  (:documentation "Deliver surface dimensions and input before preparing the drawing surface."))
+  (:documentation "Deliver nonnegative surface dimensions and an event sequence before drawing.
+Invalid dimensions or event entries signal CONFIGURATION-ERROR before replacing
+stored callbacks or input. Mutable pacing limits are rechecked by BACKEND-WAIT."))
 (fn (backend-begin-frame (values)) ((backend backend))
   "Invalidate incomplete drawing and reset the shared clock and deadline."
   (setf (backend-ready-p backend) nil
@@ -46,8 +48,22 @@
   (values))
 
 (defmethod backend-update :before ((backend backend) width height draw &key events)
-  (setf (backend-callback backend) draw
-        (backend-input-events backend) (map '(vector event) #'identity events)))
+  (assert (and (realp width) (>= width 0)) ()
+          'configuration-error :operation :backend-update :setting :width :value width
+          :format-control "Backend width must be a nonnegative real.")
+  (assert (and (realp height) (>= height 0)) ()
+          'configuration-error :operation :backend-update :setting :height :value height
+          :format-control "Backend height must be a nonnegative real.")
+  ;; Stage the input copy before publishing either part of this update.
+  (let ((input (map '(vector event)
+                    (lambda (event)
+                      (assert (event-p event) ()
+                              'configuration-error :operation :backend-update :setting :events :value event
+                              :format-control "Backend input must contain only events.")
+                      event)
+                    events)))
+    (setf (backend-callback backend) draw
+          (backend-input-events backend) input)))
 (defmethod backend-update ((backend backend) width height draw &key events)
   (declare (ignore draw events))
   (backend-begin-frame backend)
@@ -70,6 +86,7 @@
   (:documentation "Return seconds until the next frame, respecting active and idle limits."))
 (defmethod backend-wait ((backend backend) &optional urgent
                                              (now (/ (get-internal-real-time) internal-time-units-per-second)))
+  (backend-check-rates (backend-min-fps backend) (backend-max-fps backend))
   (let* ((maximum (backend-max-fps backend))
          (first (+ (backend-time backend) (if maximum (/ 1 maximum) 0)))
          (idle (+ (backend-time backend) (/ 1 (backend-min-fps backend))))
@@ -85,7 +102,9 @@
 (defgeneric backend-request-frame (backend &optional delay)
   (:documentation "Request another frame after DELAY seconds; earliest request wins."))
 (defmethod backend-request-frame ((backend backend) &optional (delay 0))
-  (assert (>= delay 0))
+  (assert (and (realp delay) (>= delay 0)) ()
+          'configuration-error :operation :backend-request-frame :setting :delay :value delay
+          :format-control "Frame delay must be a nonnegative real.")
   (let ((deadline (+ (coerce (backend-time backend) 'double-float) (coerce delay 'double-float))))
     (setf (backend-next-frame backend)
           (min deadline (or (backend-next-frame backend) deadline)))))

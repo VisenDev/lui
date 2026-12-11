@@ -1535,7 +1535,43 @@
     (%paint-frame renderer context)
     (assert (not (member "#123456" colors :test #'equal)))))
 
+(defun test-font-lifetime-contracts ()
+  "Closed faces must leave their owner's cache and closed fonts must fail predictably."
+  (dolist (size '(-1 "bad"))
+    (assert (handler-case (progn (font-open nil size) nil)
+              (configuration-error (error) (eq :font-size (error-setting error))))))
+  (let* ((base (font-open))
+         (face (font-face base :monospace :bold)))
+    (unwind-protect
+         (progn
+           (font-close face)
+           (dolist (operation (list (lambda () (font-text-width face "text"))
+                                   (lambda () (font-line-height face))
+                                   (lambda () (font-glyph-polygons face #\a))
+                                   (lambda () (font-face face :sans-serif :normal))))
+             (assert (handler-case (progn (funcall operation) nil) (font-error () t))))
+           (let ((replacement (font-face base :monospace :bold)))
+             (assert (not (eq face replacement)))
+             (assert (eq :monospace (font-family replacement)))
+             (assert (eq :bold (font-weight replacement)))
+             (assert (plusp (font-text-width replacement "abc"))))
+           (let* ((loader (lui.font:native-font-loader base))
+                  (units (zpb-ttf:units/em loader)))
+             (unwind-protect
+                  (progn
+                    (setf (zpb-ttf:units/em loader) 0)
+                    (assert (handler-case (progn (font-line-height base) nil) (font-error () t))))
+               (setf (zpb-ttf:units/em loader) units)))
+           (setf (font-size base) -1)
+           (assert (handler-case (progn (font-text-width base "") nil)
+                     (configuration-error () t)))
+           (setf (font-size base) 16)
+           (assert (plusp (font-text-width base "recovered"))))
+      (font-close base))
+    (font-close base)))
+
 (defun run-tests ()
+  (test-font-lifetime-contracts)
   (test-typed-vector)
   (test-shared-wrapping)
   (renderer-paint-text (%lui.tests.render-support:make-test-renderer

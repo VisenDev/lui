@@ -19,6 +19,8 @@ ERROR-SETTING identifies the setting and ERROR-VALUE contains its requested
 value. Configure or load the missing capability before retrying the operation.
 For ambiguous widget keys, use the resolved ID returned by the widget.
 Invalid measurement callbacks signal operation :MEASURE and setting :WIDTH or :HEIGHT.
+Backend updates reject negative dimensions and non-event input. Malformed hexadecimal
+colors and invalid resolved sizing policies also signal this condition.
 Repeated control declarations signal this condition with operation :DECLARE-WIDGET
 and setting :ID. Supply distinct :id keys or WITH-KEY scopes for instances."))
 
@@ -35,7 +37,8 @@ operation. The inherited diagnostic includes any available platform status."))
             :documentation "Font family/weight request that could not be loaded."))
   (:documentation
    "No usable font was found for ERROR-FONT-REQUEST. Configure a matching font
-path or font directory before opening the next graphical window."))
+path or font directory before opening the next graphical window. Native font access
+also signals this condition for closed loaders or nonpositive units per em."))
 
 (define-condition frame-state-error (lui-error) ()
   (:documentation

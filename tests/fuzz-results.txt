@@ -104,3 +104,53 @@ Validation:
   Latest branches: 1994/3400 (58.65%).
 Coverage counts depend on the exercised workload, instrumentation, and compilation;
 this smaller campaign is not a like-for-like coverage comparison to the earlier run.
+
+Shared-boundary invariant audit — 2026-12-11
+
+The fuzz generators were unchanged during this audit. New deterministic checks
+target backend lifecycle, layout policies, rendering input, retained collections,
+and native font ownership. Negative tests verify the error condition and recovery.
+
+Reproduced before fixing:
+  color-components accepted "#-10000" and returned a negative red component.
+  A FIT rule mutated to minimum=10, maximum=4 passed resolve-sizing.
+  Raw backend-update accepted width=-1 and published the negative extent.
+  A directly closed cached font face was returned again with a NIL loader.
+  A monospace/bold native face reported sans-serif/normal metadata.
+
+Changes and invariants:
+  - Rendering: color syntax and each hex digit are checked; alpha still clamps.
+    Outline text requires positive font units per em and nonnegative font size.
+  - Backend lifecycle: updates require nonnegative real extents and event-only
+    input. Validation/copying precedes callback/input publication. Mutated frame
+    rates are revalidated before waiting; invalid delays preserve prior deadlines.
+  - Layout: resolved mutable policies must retain nonnegative ordered bounds.
+    Fixed bounds must equal the value; percent values must lie within [0,1].
+    Valid numeric policies retain identity; deferred units do not mutate originals.
+  - Retained: root and child lists must be finite proper lists before traversal.
+    Both circular and dotted lists are rejected with :CHILDREN diagnostics. This
+    is a strengthened precondition, not a claimed reproduced infinite loop on SBCL.
+  - Native fonts: validate size before opening, and reject closed loaders and
+    invalid units before access. Directly closing a face unlinks its owner's
+    cache entry. Replacement faces are usable and have correct family/weight.
+    Idempotent close remains supported.
+
+Verification:
+  make test-core test-native: PASS.
+  ECL and CLISP portable source runners: PASS (including retained tests).
+  make test-fonts: PASS, including a saved executable and simulated Darwin guard.
+  make lint and git diff --check: PASS.
+  COVERAGE_HOST=1 FUZZ_CASES=1000 coverage suite: PASS; this runs the existing
+  fuzz generator unchanged alongside host, rendering, and ABI regression suites.
+  Latest expressions: 18228/25982 (70.16%).
+  Latest branches: 2035/3440 (59.16%).
+
+Scope limits:
+  This extends the audit across shared boundaries, not every function in every
+  provider. No whole-library assertion-density or 100% coverage claim is made.
+  OS-specific resource transitions, C/JavaScript bridge invariants, and full
+  runtime validation on macOS/Windows remain to be audited on their hosts.
+  Existing clipboard size bounds and renderer abort invalidation were inspected
+  but not changed in this pass. No new dependencies or fuzz domains were added.
+
+  Final make docs-pages test-docs: PASS, including six offline browser tests.

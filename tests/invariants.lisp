@@ -128,6 +128,81 @@
     (assert (context-root outer))
     (assert (context-root inner))))
 
+(defun expect-configuration-error (thunk operation setting)
+  "Verify contract diagnostics identify the boundary and rejected setting."
+  (let ((condition (handler-case (progn (funcall thunk) nil)
+                     (configuration-error (error) error))))
+    (assert condition)
+    (assert (eq operation (error-operation condition)))
+    (assert (eq setting (error-setting condition)))))
+
+(defun test-color-contract ()
+  "Hex colors must not accept signs or whitespace as channel digits."
+  (dolist (color '("" "red" "#00000" "@000000" "#-10000" "#+10000" "# 10000" "#1 0000" "#gg0000"))
+    (expect-configuration-error (lambda () (color-components color)) :color-components :color))
+  (assert (equalp (color-components "#00fF80" 2) (vector 0.0f0 1.0f0 (/ 128.0f0 255) 1.0f0)))
+  (assert (zerop (aref (color-components "#000000" -1) 3))))
+
+(defun test-backend-contracts ()
+  "Reject invalid updates atomically and detect mutated pacing settings before division."
+  (let* ((backend (backend-create :raw nil))
+         (original (lambda () (values))))
+    (backend-update backend 10 20 original :events (vector (event-make)))
+    (dolist (entry '((-1 20 :width) (10 -1 :height) (nil 20 :width) (10 "bad" :height)))
+      (expect-configuration-error
+       (lambda () (backend-update backend (first entry) (second entry) (lambda () (values))))
+       :backend-update (third entry))
+      (assert (eq original (backend-callback backend)))
+      (assert (= 10 (backend-width backend)))
+      (assert (= 20 (backend-height backend))))
+    (let ((events (backend-input-events backend)))
+      (expect-configuration-error
+       (lambda () (backend-update backend 1 1 (lambda () (values)) :events (vector (event-make) 42)))
+       :backend-update :events)
+      (assert (eq events (backend-input-events backend)))
+      (assert (eq original (backend-callback backend))))
+    (dolist (rates '((0 10) (-1 10) (10 5)))
+      (setf (backend-min-fps backend) (first rates) (backend-max-fps backend) (second rates))
+      (expect-configuration-error (lambda () (backend-wait backend)) :backend-check-rates :frame-rate))
+    (setf (backend-min-fps backend) 1 (backend-max-fps backend) nil (backend-time backend) 100)
+    (assert (= 0 (backend-wait backend t 100)))
+    (assert (= 1 (backend-wait backend nil 100)))
+    (backend-request-frame backend 0.5d0)
+    (expect-configuration-error (lambda () (backend-request-frame backend -1)) :backend-request-frame :delay)
+    (assert (= 100.5d0 (backend-next-frame backend)))
+    (backend-request-frame backend 1)
+    (assert (= 100.5d0 (backend-next-frame backend)))))
+
+(defun test-sizing-contracts ()
+  "Mutable policies must still satisfy bounds and policy invariants at use time."
+  (dolist (case '((:fit -1 4 0 :bounds) (:fit 5 4 0 :bounds)
+                  (:fixed 1 2 1 :policy) (:fixed 1 nil 1 :policy)
+                  (:percent 0 nil -0.1 :policy) (:percent 0 nil 1.1 :policy)))
+    (let ((rule (fit)))
+      (setf (sizing-kind rule) (first case)
+            (sizing-minimum rule) (second case)
+            (lui::sizing-maximum rule) (third case)
+            (sizing-value rule) (fourth case))
+      (expect-configuration-error (lambda () (resolve-sizing rule)) :resolve-sizing (fifth case))))
+  (let ((rule (grow 1 20)))
+    (assert (eq rule (resolve-sizing rule))))
+  (let* ((*unit* 2)
+         (rule (fit (units 2) 10))
+         (resolved (resolve-sizing rule)))
+    (assert (= 4 (sizing-minimum resolved)))
+    (assert (units-p (sizing-minimum rule)))))
+
+(defun test-outline-font-contracts ()
+  "Invalid outline metrics must fail before division or glyph rendering."
+  (dolist (units '(0 -1))
+    (expect-configuration-error
+     (lambda () (renderer-text (renderer-make) (font-make :units-per-em units) "" 0 0 "#000000"))
+     :renderer-text :units-per-em))
+  (expect-configuration-error
+   (lambda () (renderer-text (renderer-make) (font-make :size -1) "" 0 0 "#000000"))
+   :renderer-text :font-size)
+  (renderer-text (renderer-make) (font-make :size 0) "" 0 0 "#000000"))
+
 (defun run-tests ()
   "Exercise contracts independently of the random generators."
   (test-empty-editor-batch)
@@ -137,4 +212,8 @@
   (test-measurement-guards)
   (test-distinct-contexts)
   (test-completion-guard)
+  (test-color-contract)
+  (test-backend-contracts)
+  (test-sizing-contracts)
+  (test-outline-font-contracts)
   (format t "Editor and frame lifecycle invariants passed.~%"))
