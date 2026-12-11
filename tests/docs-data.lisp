@@ -9,7 +9,40 @@
                   (string= name (getf item :name))))
            entries))
 
+(defun test-enum-extraction ()
+  (let ((path #p"build/docs-enum-fixture.lisp"))
+    (unwind-protect
+         (progn
+           (with-open-file (out path :direction :output :if-exists :supersede)
+             (write-string
+              "(defpackage #:enum-docs-host (:use #:cl) (:export #:status #:idle #:after))
+(in-package #:enum-docs-host)
+(lui.protocols:defenum status
+  (:documentation \"Local status.\") (:members idle))
+(lui.protocols:defenum #:key
+  (:package #:enum-docs-owned (:use #:cl) (:export #:helper))
+  (:documentation \"Documented keys.\")
+  (:member-documentation \"Key ~A.\")
+  (:members #:t (#:quote \"Quoted explicitly.\")))
+(defun after () \"Still in the host package.\" nil)
+(in-package #:enum-docs-owned)
+(defun helper () \"Extra export.\" nil)
+(error \"Do not evaluate source.\")
+" out))
+           (let ((entries (%lui.docs.data:collect-entries
+                           (list path) '(("enum-docs-host" . :all) ("enum-docs-owned" . :all)))))
+             (assert (= 7 (length entries)))
+             (assert (null (find-package :enum-docs-owned)))
+             (assert (eq :type (getf (entry entries "enum-docs-host" "STATUS") :kind)))
+             (assert (entry entries "enum-docs-host" "AFTER"))
+             (assert (entry entries "enum-docs-owned" "HELPER"))
+             (assert (string= "Key T." (getf (entry entries "enum-docs-owned" "T") :documentation)))
+             (assert (string= "Quoted explicitly."
+                              (getf (entry entries "enum-docs-owned" "QUOTE") :documentation)))))
+      (when (probe-file path) (delete-file path)))))
+
 (defun run-tests ()
+  (test-enum-extraction)
   (let ((fixture "build/docs-fixture.lisp")
         (output "build/docs-fixture-data.lisp"))
     (unwind-protect
@@ -102,6 +135,11 @@
                   "Stale public API entry ~A:~A." (car scope) name))))
     (dolist (name '("SPACER" "HR" "VR"))
       (assert (entry entries "lui" name)))
+    (assert (eq :macro (getf (entry entries "lui.protocols" "DEFENUM") :kind)))
+    (assert (eq :type (getf (entry entries "lui.toolkit" "BUILTIN-TOOLKIT") :kind)))
+    (assert (string= "The QUOTE key." (getf (entry entries "lui.key" "QUOTE") :documentation)))
+    (assert (string= "Paste text from the system clipboard."
+                     (getf (entry entries "lui.key" "PASTE") :documentation)))
     (dolist (name '("RENDERER" "FONT" "RENDER-PDF"))
       (assert (null (entry entries "lui" name))))
     (let ((node (entry entries "lui.retained" "NODE"))

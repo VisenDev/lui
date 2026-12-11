@@ -23,7 +23,7 @@
            #:event-clicks #:event-dragging-p #:event-id #:event-key
            #:event-kind #:event-modifiers #:event-p #:event-scroll-mode
            #:event-shortcut-p #:event-value #:event-x #:event-y
-           #:fn #:font #:font-baseline #:font-close
+           #:defenum #:fn #:font #:font-baseline #:font-close
            #:font-css #:font-error #:font-face #:font-family
            #:font-glyph-metrics #:font-glyph-polygons #:font-line-height #:font-open
            #:font-p #:font-size #:font-text-width #:font-units-per-em

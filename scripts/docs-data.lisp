@@ -9,7 +9,7 @@
 (defparameter *public-api*
   '(
     ("lui.protocols"
-     "EVENT-MAKE" "COLOR-COMPONENTS" "BOX-RIGHT" "BOX-BOTTOM"
+     "DEFENUM" "EVENT-MAKE" "COLOR-COMPONENTS" "BOX-RIGHT" "BOX-BOTTOM"
      "BACKEND-TIME" "BACKEND-PENDING-INPUT" "BACKEND-TEXT-INPUT-P"
      "MODIFIER-MASK" "CLIPBOARD-SHORTCUT-KEY" "READLINE-KEY"
      "HORIZONTAL-SELECTION-KEY"
@@ -51,7 +51,7 @@
      "SHIFT-WORD-LEFT" "SHIFT-WORD-RIGHT" "SELECT-ALL" "COPY" "KILL-END"
      "KILL-START" "KILL-WORD" "KILL-WORD-FORWARD" "YANK" "TRANSPOSE"
      "BACKWARD" "PASTE" "KEY" "CHAR->KEY" "KEY->CHAR")
-    ("lui.toolkit" "GLASS" "MOTIF" "GARNET" "MACOS" "QT")
+    ("lui.toolkit" "BUILTIN-TOOLKIT" "GLASS" "MOTIF" "GARNET" "MACOS" "QT")
     ("lui.font"
      "*FONT-PATH*" "*FONT-PATHS*" "*FONT-DIRECTORIES*" "*FONT-NAMES*" "*FONT-DISCOVERY-P*")
     ("lui"
@@ -408,6 +408,24 @@
                  (char= #\. (char name 0))))
              (directory "modules/*/*.lisp")))
 
+(defun enum-source-forms (form current)
+  "Describe DEFENUM as ordinary declarations without evaluating source or creating packages."
+  (let* ((name (second form))
+         (options (cddr form))
+         (package (assoc :package options))
+         (members (cdr (assoc :members options)))
+         (names (mapcar (lambda (member) (if (consp member) (first member) member)) members))
+         (template (or (second (assoc :member-documentation options)) "The ~A enum member.")))
+    (append
+     (when package
+       `((defpackage ,(second package) ,@(cddr package) (:export ,name ,@names))
+         (in-package ,(second package))))
+     (loop :for member :in members :for symbol :in names
+           :collect `(defconstant ,symbol nil
+                       ,(if (consp member) (second member) (format nil template (local-name symbol)))))
+     `((deftype ,name () ,(or (second (assoc :documentation options)) (format nil "A member of ~A." name))))
+     (when package `((in-package ,current))))))
+
 (defun collect-entries (&optional (paths (source-files)) (policy *public-api*))
   "Extract curated application/extension exports, resolving internal reexports.
 POLICY maps package names to symbol-name lists or :ALL. All source declarations
@@ -521,6 +539,8 @@ are read for resolution; only explicitly selected exports enter the reference."
            (when (consp form)
              (let ((head (local-name (car form))))
                (cond
+                 ((string= head "DEFENUM")
+                  (mapc #'walk (enum-source-forms form current)))
                  ((string= head "DEFPACKAGE")
                   (let ((package (string-downcase (string (second form)))))
                     (setf (gethash package packages) (cddr form))))

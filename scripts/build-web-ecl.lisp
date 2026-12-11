@@ -42,7 +42,6 @@
     "modules/04-backend/01-package.lisp"
     "modules/04-backend/10-backend-ecl-emscripten.lisp"
     "modules/02-toolkit/01-package.lisp"
-    "modules/02-toolkit/02-toolkit.lisp"
     "modules/03-immediate/01-package.lisp"
     "modules/03-immediate/02-layout.lisp"
     "modules/03-immediate/03-frame.lisp"

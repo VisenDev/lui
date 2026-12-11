@@ -17,7 +17,6 @@
                 "modules/01-protocols/08-font.lisp"
                 "modules/01-protocols/09-renderer.lisp"
                 "modules/02-toolkit/01-package.lisp"
-                "modules/02-toolkit/02-toolkit.lisp"
                 "modules/03-immediate/01-package.lisp"
                 "modules/03-immediate/02-layout.lisp"
                 "modules/03-immediate/03-frame.lisp"
@@ -36,6 +35,8 @@
                 "tests/support.lisp"
                 "tests/core.lisp"))
   (load file))
+
+(load "tests/enum.lisp")
 
 (%lui.tests.core:run-tests)
 

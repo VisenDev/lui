@@ -26,7 +26,6 @@
     :components ((:module "modules"
                           :serial t
                           :components ((:file "02-toolkit/01-package")
-                                       (:file "02-toolkit/02-toolkit")
                                        (:file "03-immediate/01-package")
                                        (:file "03-immediate/02-layout")
                                        (:file "03-immediate/03-frame")

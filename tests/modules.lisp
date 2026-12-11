@@ -1,6 +1,7 @@
 ;; Fresh-process protocol isolation and generic extension tests.
 (load "scripts/setup.lisp")
 (asdf:load-system "lui/protocols")
+(load "tests/enum.lisp")
 (dolist (name '("LUI" "LUI.TOOLKIT" "LUI.BACKEND" "LUI.RETAINED" "LUI.FONT" "ZPB-TTF"))
   (assert (null (find-package name))))
 
@@ -52,6 +53,12 @@
 
 (asdf:load-system "lui/immediate")
 (asdf:load-system "lui/retained")
+(dolist (identity '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet lui.toolkit:macos lui.toolkit:qt))
+  (assert (eq identity (symbol-value identity)))
+  (assert (typep identity 'lui.toolkit:builtin-toolkit)))
+(lui:register-toolkit :enum-custom :parent lui.toolkit:qt)
+(assert (not (typep :enum-custom 'lui.toolkit:builtin-toolkit)))
+(assert (lui:toolkit-defaults :enum-custom))
 ;; Custom loops may never create shared backend state; RUN still validates rates.
 (assert (handler-case
             (progn (lui:run (lambda () (error "Must not run"))

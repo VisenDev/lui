@@ -53,15 +53,29 @@ def declarations(paths):
     for path in paths:
         source = path.read_text()
         for form in forms(source):
-            if not form.text(source).lower().startswith('(defpackage '):
-                continue
             parts = list(children(source, form))
-            name = parts[1].text(source).removeprefix('#:').lower()
+            head = parts[0].text(source).lower().split(':')[-1]
+            exports = []
+            if head == 'defenum':
+                clauses = {next(children(source, part)).text(source).lower(): part
+                           for part in parts[2:]}
+                if ':package' not in clauses:
+                    continue
+                exports.append(parts[1].text(source))
+                for member in list(children(source, clauses[':members']))[1:]:
+                    if member.text(source).startswith('('):
+                        member = next(children(source, member))
+                    exports.append(member.text(source))
+                parts = list(children(source, clauses[':package']))
+            elif head != 'defpackage':
+                continue
+            name = parts[1].text(source).removeprefix('#:').strip('"').lower()
             options = {}
             for option in parts[2:]:
                 items = [item.text(source).removeprefix('#:').lower()
                          for item in children(source, option)]
                 options.setdefault(items[0], []).extend(items[1:])
+            options.setdefault(':export', []).extend(name.removeprefix('#:').lower() for name in exports)
             packages[name] = options
     return packages
 
@@ -85,6 +99,8 @@ def main():
     paths = sorted((ROOT / 'examples').rglob('*.lisp'))
     public = public_api()
     modules = declarations((ROOT / 'modules').glob('*/01-package.lisp'))
+    assert set(modules['lui.key'][':export']) == public['lui.key']
+    assert set(modules['lui.toolkit'][':export']) == public['lui.toolkit']
     # Shared protocol symbols are documented under their application reexports.
     shared = set(modules['lui.protocols'][':export'])
     reexports = shared & set(modules['lui'][':export']) & public['lui']

@@ -31,6 +31,9 @@ in `AGENTS.md` and application documentation in docstrings and
 - Use one package per module: `lui.protocols`, `lui` (immediate UI),
   `lui.backend`, `lui.font`, `lui.key`, `lui.toolkit`, and `lui.retained`.
   Each module declares its exports in `01-package.lisp`. Implementation packages may use `:use`.
+  Identity packages may use `lui.protocols:defenum` with `:package` there to
+  generate their package, self-valued constants, MEMBER type, and exports from
+  one member list. Keep additional exports explicit in its package options.
 - Define backend, font and renderer protocols with standard generic functions
   and methods on typed structures. Prefix protocol operations with `backend-`,
   `font-`, or `renderer-`. Keep implementation data in provider structures;
@@ -46,7 +49,9 @@ in `AGENTS.md` and application documentation in docstrings and
 - Declare application API symbols in `lui`'s module package. Backend-neutral
   font, renderer and backend contracts belong to `lui.protocols`; platform
   implementations belong to `lui.backend`. Retained constructors belong to
-  `lui.retained`. Do not create facade packages or mutate exports with macros.
+  `lui.retained`. Do not create facade packages or mutate exports with macros;
+  package-owning DEFENUM declarations in `01-package.lisp` are the exception,
+  expanding to ordinary DEFPACKAGE declarations before their definitions.
 - Access other modules through exported symbols. Keep local variables and
   structure slot names ordinary local symbols; qualify external APIs when the
   owning package is not used or imported.
@@ -109,7 +114,9 @@ the change and report material limitations instead of claiming untested support.
   support precede the application facade in `05-palette.lisp`,
   `06-toolkit.lisp`, and `08-lui.lisp`. The debugger and retained layer remain
   optional ASDF systems.
-- Keyboard constants live in `modules/02-key/02-key.lisp` (`lui.key`), loaded by
+- Keyboard identities and their type are declared once with DEFENUM in
+  `modules/02-key/01-package.lisp`; character conversion lives in `02-key.lisp`.
+  These `lui.key` files are loaded by
   `lui/protocols` before input/frame support. Always qualify key symbols with
   `lui.key:`; do not use or import that package. Constants evaluate to themselves.
 - Each module owns one package across its files. Tests use `%lui.tests.` and
@@ -438,6 +445,9 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
   package, loaded by immediate UI, not protocols or backends. Always qualify
   toolkit identities; do not use or import the package. Palette objects and
   toolkit registration remain in `lui`.
+  Its `01-package.lisp` uses DEFENUM to define the five identities and the
+  `lui.toolkit:builtin-toolkit` type. That type is only the built-in subset;
+  registration and custom-toolkit APIs must continue accepting other symbols.
   Palette constants retain `+palette-...+` names because they hold immutable
   palette objects; palette keyword lookup remains supported.
 - Palette and toolkit APIs live together in `lui`, including built-in defaults
@@ -791,6 +801,18 @@ without JavaScript generation or Lisp text parsing. Set
   their machine-specific numbers as current results.
 
 ### Condition handling
+
+`lui.protocols:defenum`, defined alongside FN in `02-fn.lisp`, accepts one
+`:members` clause, optional type `:documentation`, and a default
+`:member-documentation` FORMAT string. Members are symbols or `(name docstring)`
+pairs. Without `:package`, names must belong to the current package and exports
+are unchanged. With `:package`, use uninterned names such as `#:t`; the generated
+package shadows enum names before constants and the type are compiled. Keep the
+declaration at top level, before qualified references. Identical reloads preserve
+identities; use a fresh image after removing members to discard stale exports.
+Do not use DEFENUM for numeric flags or introduce it for already self-valued
+keywords merely to replace a small MEMBER type. The docs extractor and public
+API audit understand DEFENUM declarations without evaluating source files.
 
 `lui-error` inherits `simple-error` formatting and exposes `error-operation`.
 `configuration-error` exposes `error-setting`/`error-value`; `backend-error`
