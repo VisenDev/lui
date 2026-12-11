@@ -461,10 +461,18 @@ are read for resolution; only explicitly selected exports enter the reference."
                   (slots (cddr form))
                   (doc (when (stringp (car slots)) (pop slots)))
                   (prefix (concatenate 'string (local-name name) "-")))
-             (let ((parent (second (assoc :include options))))
+             (let* ((include (assoc :include options))
+                    (parent (second include)))
                (when parent
-                 (setf slots (append (gethash (definition-key parent)
-                                               structure-slots) slots))))
+                 (setf slots
+                       (append
+                        (loop :for slot :in (gethash (definition-key parent)
+                                                    structure-slots)
+                              :for name := (if (consp slot) (car slot) slot)
+                              :for override := (assoc name (cddr include))
+                              :collect (if override
+                                           (list name (second override)) slot))
+                        slots))))
              (setf (gethash (definition-key name) structure-slots) slots)
              (record name :structure nil doc)
              (let ((constructors
@@ -606,8 +614,8 @@ are read for resolution; only explicitly selected exports enter the reference."
                                         value)))))
                  ((string= head "DEFINE-TOOLKIT")
                   ;; These package-qualified controls forward to the LUI API.
-                  (dolist (name (cdddr form))
-                    (record name :shared-widget nil nil)))))))
+                  (dolist (binding (cdddr form))
+                    (record (second binding) :shared-widget nil nil)))))))
          (resolve (package name &optional seen)
            (unless (member package seen :test #'equal)
              (or (gethash (key package name) definitions)

@@ -84,6 +84,7 @@ settings or inherit from :PARENT; explicit NIL disables the inherited setting."
      ((geometry (or null function)) nil geometry-p)
      ((native-labels boolean) nil labels-p))
   "Register a toolkit. DEFAULTS is a plist or a zero-argument function.
+Its :PALETTE may be a palette object, preset name, or internal role plist.
 CONTROLS maps control names to functions taking the public arguments and options.
 PAINT, GEOMETRY and NATIVE-LABELS configure graphical rendering; omitted values
 inherit only from an explicit PARENT."

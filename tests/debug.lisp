@@ -9,7 +9,7 @@
     (set-debugger-enabled t :context context :state state)
     (labels ((app ()
                (column (:id :app :width (grow) :height (grow)
-                            :scroll-p t)
+                            :scroll-p t :scrollbar-p nil)
                  (when show
                    (when (with-toolkit (lui.toolkit:glass)
                            (%lui.tests.support::draw-button "Action" (list

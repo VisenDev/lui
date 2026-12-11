@@ -163,7 +163,11 @@ the current input event, or next frame when posted outside input routing."
 (fn (container-options list) ((site symbol) (options list))
   "Resolve a layout widget's explicit container key or default call-site ID."
   (let ((key (getf options :id)))
-    (list* :interactive-p
+    (list* :scrollbar-p (getf options :scrollbar-p t)
+           :scrollbar-width
+           (resolve-units (getf options :scrollbar-width
+                               (if (context-text-mode-p *context*) 1 12)))
+           :interactive-p
            (and (not (getf options :disabled-p))
                 (not (null (or (getf options :clickable-p)
                                (getf options :interactive-p)))))

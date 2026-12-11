@@ -141,6 +141,9 @@
       (assert (entry entries "lui.retained" "VISIBLE-P"))
       (assert (entry entries "lui.retained" "NODE-VISIBLE-P"))
       (assert (entry entries "lui.retained" "CHILDREN"))
+      (assert (search "(clip-p t)"
+                      (getf (entry entries "lui.retained" "MAKE-TABLE-CELL")
+                            :signature)))
       (assert (entry entries "lui.retained" "USE-OWNED-VALUE"))
       (assert (entry entries "lui.retained" "DATE-PICKER-DISABLED-P"))
       (assert (search "disabled-p"

@@ -216,8 +216,9 @@ An optional terminal-label callback overrides the standard kind-based label."
      ((palette list) *base-palette*))
   "Declare a low-level widget in the current frame using STYLE and stable ID.
 Layout, typography, colors, optical effects, and backend extension callbacks
-are supplied as keywords. Return activation for enabled actionable kinds.
-Most applications should use the public LUI controls."
+are supplied as keywords. PALETTE is a resolved role plist at this low level;
+high-level widget :PALETTE options accept palette objects or preset names.
+Return activation for enabled actionable kinds. Most applications should use the public LUI controls."
 
   ;; Resolve tab navigation before reporting this frame's activation.
   (when (eq kind :tab) (navigate-tabs))
@@ -680,14 +681,14 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
         ;; Commit the bounded offset once after the whole input batch.
         (when handled (scroll-to owner (scroll-position owner) offset))))))
 
-(fn (decorate-scrollbar (or null element)) ((owner element) (id object-id))
+(fn (decorate-scrollbar (or null element))
+    ((owner element) (id object-id) (widget widget))
   "Attach scrollbar interaction and visuals to an overflowing container."
   (when (plusp (element-scroll-limit-y owner))
     (let* ((bounds (element-box owner))
            (padding (element-padding owner))
            (width (scroll-gutter owner))
            (height (max 0 (- (box-height bounds) (* 2 padding))))
-           (widget (element-content owner))
            (box (box-make :x (- (box-right bounds)
                                 padding width)
                           :y (+ (box-y bounds) padding)
@@ -713,6 +714,28 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
       (setf (scrollbar-state-node state) node)
       (emit node))))
 
+(fn (scrollbar-appearance widget) ((node element) (style symbol))
+  "Capture scrollbar colors for styled and unpainted containers alike."
+  (if (widget-p (element-content node))
+      (element-content node)
+      ;; else
+      (multiple-value-bind (defaults palette) (toolkit-defaults style)
+        (make-widget :style style :palette palette
+                     :foreground (getf defaults :foreground)
+                     :background (getf defaults :background)
+                     :accent (getf defaults :accent)))))
+
+(fn (emit-container element) ((node element) (style symbol))
+  "Attach scrolling behavior to any layout container, then emit it."
+  (when (and (element-scroll-p node) (element-scrollbar-p node)
+             (plusp (element-scrollbar-width node)))
+    (let ((id (list :lui.scrollbar (element-id node)))
+          (appearance (scrollbar-appearance node style)))
+      (scrollbar-input id (element-id node))
+      (push (lambda () (decorate-scrollbar node id appearance))
+            (context-after-layout *context*))))
+  (emit node))
+
 (fn (declare-panel element) ((style symbol) (options list))
   "Declare a styled layout container without introducing retained widgets."
   (let ((options (resolve-layout-options options))
@@ -732,20 +755,13 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
            (push key layout)
            (push value layout)))))
     (setf appearance (nreverse appearance) layout (nreverse layout))
-    (let* ((node (apply #'make-element
-                        :accessible-name (getf appearance :accessible-name)
-                        :content (apply #'make-widget :kind :panel
-                                        :style style appearance)
-                        layout))
-           (enabled (and (element-scroll-p node)
-                         (getf options :scrollbar-p t)))
-           (width (getf options :scrollbar-width
-                        (if (context-text-mode-p *context*) 1 12))))
-      (when (and enabled (plusp width))
-        (setf (element-scrollbar-p node) t
-              (element-scrollbar-width node) width)
-        (let ((id (list :lui.scrollbar (element-id node))))
-          (scrollbar-input id (element-id node))
-          (push (lambda () (decorate-scrollbar node id))
-                (context-after-layout *context*))))
-      (emit node))))
+    (let ((node (apply #'make-element
+                       :accessible-name (getf appearance :accessible-name)
+                       :content (apply #'make-widget :kind :panel
+                                       :style style appearance)
+                       :scrollbar-p (getf options :scrollbar-p t)
+                       :scrollbar-width
+                       (getf options :scrollbar-width
+                             (if (context-text-mode-p *context*) 1 12))
+                       layout)))
+      (emit-container node style))))

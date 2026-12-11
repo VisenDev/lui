@@ -1199,7 +1199,8 @@
         (scroll-to :grid 100 100))
       (with-frame (context 10 10)
         (multiple-value-bind (x y) (scroll-position :grid)
-          (assert (= x 15)) (assert (= y 15)))
+          ;; The default scrollbar reserves one column in text mode.
+          (assert (= x 16)) (assert (= y 15)))
         (scroll-to :grid 3 4)
         (draw))
       (with-frame (context 10 10)

@@ -28,6 +28,10 @@
     (on-accent nil :type (or null string) :read-only t)
     (thumb nil :type (or null string) :read-only t)))
 
+(defmethod make-load-form ((value palette) &optional environment)
+  "Preserve immutable palette objects embedded in compiled application code."
+  (make-load-form-saving-slots value :environment environment))
+
 ;; Preserve non-scalar constant identity when a source file or FASL is reloaded.
 (defconstant +palette-default+
   (if (boundp '+palette-default+) (symbol-value '+palette-default+)
@@ -110,38 +114,59 @@
     (:on-accent . palette-on-accent) (:thumb . palette-thumb))
   "Palette roles and their standard structure readers.")
 
-(fn (palette-options list) ((palette palette))
-  "Translate non-NIL palette fields into widget options for the current toolkit."
+(fn (palette-fields list) ((palette palette))
+  "Translate non-NIL palette fields into semantic color overrides."
   (loop :for (role . reader) :in *palette-readers*
         :for color := (funcall reader palette)
         :when color :append (list role color)))
 
+(fn (palette-options list) ((value (or palette symbol list)))
+  "Resolve a palette object, built-in name or role plist; NIL roles inherit."
+  (etypecase value
+    (palette (palette-fields value))
+    (list
+     (unless (and (handler-case (list-length value) (type-error () nil))
+                  (evenp (length value))
+                  (loop :for (role color) :on value :by #'cddr
+                        :always (and (keywordp role)
+                                     (typep color '(or null string)))))
+       (error 'configuration-error :operation :palette-options
+              :setting :palette :value value
+              :format-control "Expected a palette role/color plist."))
+     (loop :for (role color) :on value :by #'cddr
+           :when color :append (list role color)))
+    (symbol
+     (let ((entry (assoc value *named-palettes*)))
+       (unless entry
+         (error 'configuration-error :operation :palette-options
+                :setting :palette :value value
+                :format-control "Unknown palette ~S."
+                :format-arguments (list value)))
+       (palette-fields (cdr entry))))))
+
+(fn (scoped-palette list) ((value (or palette symbol)))
+  "Resolve a public palette designator over the current scope."
+  (check-type value (or palette symbol))
+  (append (palette-options value) *palette*))
+
 (fn (call-with-palette (values &rest t))
     ((palette (or palette symbol)) (draw function))
   "Call DRAW with a resolved palette dynamically bound for declarations."
-  (let* ((value (etypecase palette
-                  (symbol (or (cdr (assoc palette *named-palettes*))
-                              (error 'configuration-error
-                                     :setting :palette :value palette
-                                     :operation :call-with-palette
-                                     :format-control "Unknown palette ~S."
-                                     :format-arguments (list palette))))
-                  (palette palette)))
-         (*palette* (append (palette-options value) *palette*)))
+  (let ((*palette* (scoped-palette palette)))
     (funcall draw)))
 
 (defmacro with-palette ((palette) &body body)
-  "Draw BODY with a PALETTE instance or a built-in name such as :DARK.
+  "Draw BODY with a PALETTE instance or built-in name such as :DARK.
 NIL roles inherit enclosing colors; the parent scope is restored on exit."
   `(call-with-palette ,palette (lambda () ,@body)))
 
 (fn (%resolve-palette list) ((defaults list))
-  "Resolve a palette object, provider, or registered palette name."
+  "Resolve toolkit palette data beneath the current scoped color overrides."
   (labels ((colors (tail)
              (cond ((null tail) *base-palette*)
-                   ((eq (car tail) :palette) (append (cadr tail) (colors
-                                                                  (cddr
-                                                                   tail))))
+                   ((eq (car tail) :palette)
+                    (append (palette-options (cadr tail))
+                            (colors (cddr tail))))
                    ((member (car tail) '(:foreground :background :accent))
                     (list* (car tail) (cadr tail) (colors (cddr tail))))
                    (t (colors (cddr tail))))))

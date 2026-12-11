@@ -225,6 +225,8 @@ the change and report material limitations instead of claiming untested support.
 - `cell` is selectable text; general tables use `table`, `table-row`, and
   `table-cell` for arbitrary contents. Columns share widths across rows; column
   spanning is supported, row spanning is not.
+- All layout containers share scrolling behavior and show a vertical scrollbar
+  when overflowing unless `:scrollbar-p nil` is supplied.
 - Searchable comboboxes accept arbitrary strings and show autocomplete choices
   in overlays without reshuffling layout. Date pickers are date-only, open from
   the whole field, accept MM/DD/YYYY, and return YYYY-MM-DD or NIL.
@@ -512,6 +514,9 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
 - `:password-p t` masks built-in painting, copied selections, accessibility,
   and debugger values with one asterisk per character. Storage is not encrypted;
   custom painters still receive the original value.
+- `define-toolkit` takes explicit `(lui:control local-macro)` aliases after
+  its name and defaults, e.g. `(lui:button my-button)` or `(lui:panel my-panel)`.
+  Alias order has no meaning; malformed mappings and duplicate names are errors.
 - Custom toolkits use `register-toolkit` with optional parent, defaults, controls,
   paint, geometry, and native-label policy. Geometry callbacks return text
   insets, minimum size, alignment, and pressed displacement. `text-box` exposes
@@ -519,9 +524,10 @@ and falls back to AppKit drawing; test the actual path rather than assuming GL.
   use the active renderer. `renderer-backdrop-effect` is an optional generic operation
   taking bounds, corner radius, and blur radius; paint the tint afterward.
 - Palette presets are returned by `available-palettes` as a vector. `with-palette`
-  accepts preset names/constants or `make-palette` instances, not raw plists.
-  Palette slots are read-only; NIL slots inherit. Toolkit defaults contain a
-  palette plist, and `widget-color` resolves its roles. Keep disabled, selection,
+  and public widget `:palette` options accept preset names/constants or
+  `make-palette` instances, not raw plists. A panel palette scopes its children.
+  Palette slots are read-only; NIL slots inherit. Toolkit defaults accept
+  palette objects, preset names or internal role plists, and `widget-color` resolves its roles. Keep disabled, selection,
   on-accent, border, light/shadow, track, bevel, and cell colors consistent.
 - `:terminal-label` is a widget-to-string callback. `:terminal-border` is a
   six-character string; Glass uses "╭╮╰╯─│", other built-ins use "++++-|".
@@ -596,9 +602,11 @@ DEFAULT-VALUE; any explicit :VALUE or SETF of a value accessor supplies an
 application value, including NIL and assignments equal to the current value.
 Use `luir:use-owned-value` to return to scoped owned state without resetting it.
 Track automatic write-back separately from application assignments.
-A node shared across scopes exposes its last drawn value. Boolean option slots
-use :DEFAULT for inheritance; NIL explicitly disables them. Visibility remains
-a boolean defaulting to T. Other optional slots use NIL to restore defaults.
+A node shared across scopes exposes its last drawn value. Boolean slots are
+concrete T/NIL flags and always override toolkit defaults; their predicates
+never return inheritance markers. SCROLLBAR-P and KEYBOARD-FOCUS-P default to T,
+as do VISIBLE-P and table-cell clipping. Other flags default to NIL. Other
+optional slots use NIL to restore defaults.
 
 Retained explicit IDs use core parent scoping directly; do not repeat them in
 per-node WITH-KEY scopes. Unkeyed objects keep their own key scope. Sibling

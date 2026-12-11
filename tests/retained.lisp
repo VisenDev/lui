@@ -867,7 +867,7 @@
           (assert (null (funcall reader node))))))))
 
 (defun test-false-options ()
-  "Retained false options override defaults and can return to inheritance."
+  "Retained flags are boolean and override toolkit defaults."
   (let* ((context (%lui.tests.support:make-test-context))
          (panel (luir:make-panel :id :panel :scroll-p t :scrollbar-p nil
                   :width (lui:fixed 10) :height (lui:fixed 4)
@@ -877,7 +877,7 @@
               (gethash (retained-id :panel context) (lui:context-ids context)))))
       (frame context panel)
       (assert (not (scrollbar-p)))
-      (setf (luir:panel-scrollbar-p panel) :default)
+      (setf (luir:panel-scrollbar-p panel) t)
       (frame context panel)
       (assert (scrollbar-p))
       (setf (luir:panel-scrollbar-p panel) nil)
@@ -891,7 +891,7 @@
       (frame context button)
       (assert (not (lui:widget-disabled-p
                     (lui:element-content (element-with-value context "Action")))))
-      (setf (luir:button-disabled-p button) :default)
+      (setf (luir:button-disabled-p button) t)
       (frame context button)
       (assert (lui:widget-disabled-p
                (lui:element-content (element-with-value context "Action")))))))
@@ -919,7 +919,46 @@
       (assert (lui:widget-disabled-p
                (lui:element-content (element-with-value context text)))))))
 
+(defun test-boolean-predicates ()
+  "Predicate accessors expose actual flags, never a truthy inheritance marker."
+  (let ((button (luir:make-button "Action"))
+        (panel (luir:make-panel))
+        (cell (luir:make-table-cell))
+        (field (luir:make-text-field)))
+    (assert (null (luir:button-disabled-p button)))
+    (assert (null (luir:panel-scroll-p panel)))
+    (assert (eq t (luir:panel-scrollbar-p panel)))
+    (assert (eq t (luir:panel-keyboard-focus-p panel)))
+    (assert (eq t (luir:table-cell-clip-p cell)))
+    (assert (null (luir:text-field-password-p field)))
+    (setf (luir:button-disabled-p button) t)
+    (assert (eq t (luir:button-disabled-p button))))
+  (assert (handler-case
+              (progn (funcall (symbol-function 'luir:make-button)
+                              "Action" :disabled-p :default) nil)
+            (type-error () t))))
+
+(defun test-retained-palette-inputs ()
+  "Constructors and drawing support the same palette designators as scopes."
+  (let ((context (%lui.tests.support:make-test-context)))
+    (dolist (palette (list :dark lui:+palette-dark+
+                          (lui:make-palette :foreground "#eeeeee"
+                                             :selection "#34465e")))
+      (let ((tree (luir:make-panel :palette palette
+                    :children (luir:make-label "Child"))))
+        (frame context tree)
+        (let ((widget (lui:element-content (element-with-value context "Child"))))
+          (assert (equal "#eeeeee" (lui:widget-foreground widget)))
+          (assert (equal "#34465e" (lui:widget-color widget :selection)))))
+      (frame context (luir:make-label "Direct" :palette palette
+                       :foreground "#123456"))
+      (let ((widget (lui:element-content (element-with-value context "Direct"))))
+        (assert (equal "#123456" (lui:widget-foreground widget)))
+        (assert (equal "#34465e" (lui:widget-color widget :selection)))))))
+
 (defun run-tests ()
+  (test-boolean-predicates)
+  (test-retained-palette-inputs)
   (test-explicit-nil-values)
   (test-false-options)
   (test-root-lists)

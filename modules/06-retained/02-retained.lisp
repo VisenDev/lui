@@ -19,7 +19,7 @@ ID keys allow rebuilding."
   "Shared appearance slots for painted retained widgets."
   (foreground nil :type (or null string))
   (background nil :type (or null string))
-  (palette nil :type (or null lui:palette list symbol))
+  (palette nil :type (or null lui:palette symbol))
   (radius nil :type (or null real lui:units))
   (frost nil :type (or null real lui:units))
   (font-size nil :type (or null real lui:units))
@@ -40,20 +40,20 @@ ID keys allow rebuilding."
   (controlled-p nil :type boolean))
 
 (defstruct (container-node (:include node) (:constructor nil) (:copier nil))
-  "Shared layout and child storage; boolean options inherit with :DEFAULT."
+  "Shared layout and child storage with concrete boolean defaults."
   (align nil :type (or null keyword))
   (cross-align nil :type (or null keyword))
-  (clip-p :default :type (member nil t :default))
-  (scroll-p :default :type (member nil t :default))
-  (scrollbar-p :default :type (member nil t :default))
+  (clip-p nil :type boolean)
+  (scroll-p nil :type boolean)
+  (scrollbar-p t :type boolean)
   (scrollbar-width nil :type (or null real lui:units))
   (accessible-name nil :type (or null string))
-  (clickable-p :default :type (member nil t :default))
-  (disabled-p :default :type (member nil t :default))
+  (clickable-p nil :type boolean)
+  (disabled-p nil :type boolean)
   (on-activate nil :type (or function symbol))
-  (interactive-p :default :type (member nil t :default))
-  (keyboard-focus-p :default :type (member nil t :default))
-  (pointer-focus-p :default :type (member nil t :default))
+  (interactive-p nil :type boolean)
+  (keyboard-focus-p t :type boolean)
+  (pointer-focus-p nil :type boolean)
   (children (make-array 0 :element-type 'node)
             :type (or node (vector node) list)))
 
@@ -86,10 +86,10 @@ Use a node, a vector or a list of nodes; #() and NIL clear the children."
                   offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name
-                  (disabled-p :default))) (:copier nil))
+                  (disabled-p nil))) (:copier nil))
   "A retained label; see DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (button (:include styled-node) (:constructor make-button
                  (text &key id (visible-p t) (context-menu :default)
@@ -97,11 +97,11 @@ Use a node, a vector or a list of nodes; #() and NIL clear the children."
                   offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-activate
-                  (disabled-p :default))) (:copier nil))
+                  (disabled-p nil))) (:copier nil))
   "A retained button; see DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
   (on-activate nil :type (or function symbol))
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (checkbox (:include value-node) (:constructor make-checkbox
                  (text &key id (visible-p t) (context-menu :default)
@@ -110,13 +110,13 @@ Use a node, a vector or a list of nodes; #() and NIL clear the children."
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-change
                   (value nil value-supplied-p) default-value
-                  (disabled-p :default)
+                  (disabled-p nil)
                   &aux (current-value value)
                   (controlled-p value-supplied-p))) (:copier nil))
   "A retained checkbox whose VALUE defaults to NIL (unchecked).
 See DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (radio (:include value-node) (:constructor make-radio
                  (choice text &key id (visible-p t) (context-menu :default)
@@ -125,14 +125,14 @@ See DRAW for mutation, identity and callback rules."
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-change
                   (value nil value-supplied-p) default-value
-                  (disabled-p :default)
+                  (disabled-p nil)
                   &aux (current-value value)
                   (controlled-p value-supplied-p))) (:copier nil))
   "A retained radio whose VALUE defaults to NIL (initial selection).
 See DRAW for mutation, identity and callback rules."
   (choice nil :type t)
   (text nil :type (or null string))
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (slider (:include value-node
                        (current-value 0)) (:constructor make-slider
@@ -142,13 +142,13 @@ See DRAW for mutation, identity and callback rules."
                   font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-change
                   (value 0 value-supplied-p) default-value
-                  (disabled-p :default)
+                  (disabled-p nil)
                   minimum maximum step text
                   &aux (current-value value)
                   (controlled-p value-supplied-p))) (:copier nil))
   "A retained slider whose VALUE defaults to zero.
 See DRAW for mutation, identity and callback rules."
-  (disabled-p :default :type (member nil t :default))
+  (disabled-p nil :type boolean)
   (minimum nil :type (or null real))
   (maximum nil :type (or null real))
   (step nil :type (or null real))
@@ -162,15 +162,15 @@ See DRAW for mutation, identity and callback rules."
                   font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-change
                   (value "" value-supplied-p) default-value
-                  (disabled-p :default)
-                  placeholder (password-p :default)
+                  (disabled-p nil)
+                  placeholder (password-p nil)
                   &aux (current-value value)
                   (controlled-p value-supplied-p))) (:copier nil))
   "A retained text-field whose VALUE defaults to the empty string.
 DRAW updates VALUE automatically before callbacks; see DRAW for ownership rules."
-  (disabled-p :default :type (member nil t :default))
+  (disabled-p nil :type boolean)
   (placeholder nil :type (or null string))
-  (password-p :default :type (member nil t :default)))
+  (password-p nil :type boolean))
 
 (defstruct (date-picker (:include value-node) (:constructor make-date-picker
                  (&key id (visible-p t) (context-menu :default)
@@ -179,12 +179,12 @@ DRAW updates VALUE automatically before callbacks; see DRAW for ownership rules.
                   font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-change
                   (value nil value-supplied-p) default-value
-                  (disabled-p :default)
+                  (disabled-p nil)
                   &aux (current-value value)
                   (controlled-p value-supplied-p))) (:copier nil))
   "A retained date-picker whose VALUE defaults to NIL (no date).
 See DRAW for mutation, identity and callback rules."
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (searchable-combobox (:include value-node
                        (current-value ""))
@@ -195,17 +195,17 @@ See DRAW for mutation, identity and callback rules."
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-change
                   (value "" value-supplied-p) default-value
-                  (disabled-p :default)
-                  placeholder max-results (password-p :default)
+                  (disabled-p nil)
+                  placeholder max-results (password-p nil)
                   &aux (current-value value)
                   (controlled-p value-supplied-p))) (:copier nil))
   "A retained searchable-combobox whose VALUE defaults to the empty string.
 See DRAW for mutation, identity and callback rules."
   (choices nil :type (or null (vector string)))
-  (disabled-p :default :type (member nil t :default))
+  (disabled-p nil :type boolean)
   (placeholder nil :type (or null string))
   (max-results nil :type (or null integer))
-  (password-p :default :type (member nil t :default)))
+  (password-p nil :type boolean))
 
 (defstruct (gauge (:include styled-node) (:constructor make-gauge
                  (fraction &key id (visible-p t) (context-menu :default)
@@ -213,25 +213,25 @@ See DRAW for mutation, identity and callback rules."
                   offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name
-                  (disabled-p :default))) (:copier nil))
+                  (disabled-p nil))) (:copier nil))
   "A retained gauge; see DRAW for mutation, identity and callback rules."
   (fraction nil :type (or null real))
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (spinner (:include styled-node) (:copier nil))
   "A retained spinner; see DRAW for mutation, identity and callback rules."
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (spacer (:include node) (:copier nil))
   "A retained spacer; see DRAW for mutation, identity and callback rules.")
 
 (defstruct (hr (:include styled-node) (:copier nil))
   "A retained hr; see DRAW for mutation, identity and callback rules."
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (vr (:include styled-node) (:copier nil))
   "A retained vr; see DRAW for mutation, identity and callback rules."
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (cell (:include styled-node) (:constructor make-cell
                  (text &key id (visible-p t) (context-menu :default)
@@ -239,12 +239,12 @@ See DRAW for mutation, identity and callback rules."
                   offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-activate
-                  (disabled-p :default) (selected-p :default))) (:copier nil))
+                  (disabled-p nil) (selected-p nil))) (:copier nil))
   "A retained cell; see DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
   (on-activate nil :type (or function symbol))
-  (disabled-p :default :type (member nil t :default))
-  (selected-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean)
+  (selected-p nil :type boolean))
 
 (defstruct (list-item (:include styled-node) (:constructor make-list-item
                  (text &key id (visible-p t) (context-menu :default)
@@ -252,12 +252,12 @@ See DRAW for mutation, identity and callback rules."
                   offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-activate
-                  (disabled-p :default) (selected-p :default))) (:copier nil))
+                  (disabled-p nil) (selected-p nil))) (:copier nil))
   "A retained list-item; see DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
   (on-activate nil :type (or function symbol))
-  (disabled-p :default :type (member nil t :default))
-  (selected-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean)
+  (selected-p nil :type boolean))
 
 (defstruct (tab (:include styled-node) (:constructor make-tab
                  (text &key id (visible-p t) (context-menu :default)
@@ -265,12 +265,12 @@ See DRAW for mutation, identity and callback rules."
                   offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-activate
-                  (disabled-p :default) (selected-p :default))) (:copier nil))
+                  (disabled-p nil) (selected-p nil))) (:copier nil))
   "A retained tab; see DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
   (on-activate nil :type (or function symbol))
-  (disabled-p :default :type (member nil t :default))
-  (selected-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean)
+  (selected-p nil :type boolean))
 
 (defstruct (canvas (:include styled-node) (:constructor make-canvas
                  (commands &key id (visible-p t) (context-menu :default)
@@ -278,10 +278,10 @@ See DRAW for mutation, identity and callback rules."
                   offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name
-                  (disabled-p :default))) (:copier nil))
+                  (disabled-p nil))) (:copier nil))
   "A retained canvas; see DRAW for mutation, identity and callback rules."
   (commands nil :type list)
-  (disabled-p :default :type (member nil t :default)))
+  (disabled-p nil :type boolean))
 
 (defstruct (row (:include container-node) (:copier nil))
   "A retained row container with a single child node or a CHILDREN vector.
@@ -298,7 +298,7 @@ Edit children with (SETF COLUMN-CHILDREN); see DRAW for identity rules."
 Edit children with (SETF PANEL-CHILDREN); see DRAW for identity rules."
   (foreground nil :type (or null string))
   (background nil :type (or null string))
-  (palette nil :type (or null lui:palette list symbol))
+  (palette nil :type (or null lui:palette symbol))
   (radius nil :type (or null real lui:units))
   (frost nil :type (or null real lui:units))
   (font-size nil :type (or null real lui:units))
@@ -322,7 +322,7 @@ Edit children with (SETF TABLE-CHILDREN); see DRAW for identity rules."
   "A retained table-row container with a single child node or a CHILDREN vector.
 Edit children with (SETF TABLE-ROW-CHILDREN); see DRAW for identity rules.")
 
-(defstruct (table-cell (:include container-node) (:copier nil))
+(defstruct (table-cell (:include container-node (clip-p t)) (:copier nil))
   "A retained table-cell container with a single child node or a CHILDREN vector.
 Edit children with (SETF TABLE-CELL-CHILDREN); see DRAW for identity rules."
   (gap nil :type (or null real lui:units))
@@ -437,7 +437,7 @@ new scoped state; this operation does not reset existing state."
                                           clickable-p disabled-p interactive-p
                                           keyboard-focus-p pointer-focus-p
                                           password-p selected-p))
-                           `(not (eq value :default))
+                           t
                            'value)
                   (setf options
                         (list* ,key
@@ -619,8 +619,10 @@ Supplying :VALUE or assigning the value slot supplies an application value,
 including NIL. USE-OWNED-VALUE explicitly returns to scoped owned state.
 Automatic write-back preserves ownership,
 including NIL results. A node shared across scopes exposes its last drawn value.
-Boolean option slots use :DEFAULT for inheritance; NIL explicitly disables
-them. Other optional slots use NIL to restore their defaults.
+Boolean options are concrete flags and always override toolkit defaults.
+SCROLLBAR-P and KEYBOARD-FOCUS-P default to T; other flags default to NIL,
+except VISIBLE-P and TABLE-CELL clipping, which default to T.
+Other optional slots use NIL to restore their defaults.
 Dimensional slots accept UNITS structures, resolved for the active backend.
 Callbacks may be functions or symbols, resolved with SYMBOL-FUNCTION when
 invoked. On-activate receives no arguments; on-change receives the new value.

@@ -220,8 +220,10 @@
 (defparameter *macro-defaults*
   '(:background "#123456" :foreground "#ffffff"))
 
-(define-toolkit :test-modern *macro-defaults* modern-panel
-  modern-label modern-button)
+(define-toolkit :test-modern *macro-defaults*
+  (panel modern-panel)
+  (label modern-label)
+  (button modern-button))
 
 (defun test-toolkit-definitions ()
   (let ((context (make-test-context))
@@ -910,7 +912,143 @@
       (frame (list (lui.protocols:event-make :kind :key :key lui.key:right :id :off-grid)))
       (assert (= value 2)) (assert changed))))
 
+(define-toolkit 'alias-test *macro-defaults*
+  (button named-action) (panel named-panel) (label named-label))
+
+(defun test-explicit-toolkit-aliases ()
+  (let ((context (make-test-context)))
+    (with-frame (context 40 20)
+      (named-panel (:id :aliases)
+        (named-label "Alias" :id :alias-label)
+        (named-action "Action" :id :alias-action)))
+    (let ((widget (element-content
+                   (gethash (widget-id :alias-action context)
+                            (context-ids context)))))
+      (assert (eq 'alias-test (widget-style widget)))))
+  (dolist (form '((define-toolkit :bad nil old-panel old-label)
+                  (define-toolkit :bad nil (unknown alias))
+                  (define-toolkit :bad nil (label alias extra))
+                  (define-toolkit :bad nil (label alias . extra))
+                  (define-toolkit :bad nil (label nil))
+                  (define-toolkit :bad nil (label :alias))
+                  (define-toolkit :bad nil (label alias) (button alias))))
+    (assert (handler-case (progn (macroexpand-1 form) nil)
+              (configuration-error () t)))))
+
+(defun test-unified-palettes ()
+  (let ((context (make-test-context)))
+    (dolist (palette (list :dark +palette-dark+
+                           (lui:make-palette :foreground "#eeeeee"
+                                             :selection "#34465e")))
+      (with-frame (context 50 30)
+        (label "Direct" :id :direct :palette palette
+                        :background "#123456")
+        (with-palette (palette) (label "Scoped" :id :scoped))
+        (panel (:palette palette)
+          (label "Child" :id :child)))
+      (dolist (id '(:direct :scoped :child))
+        (let ((widget (element-content (gethash (widget-id id context)
+                                               (context-ids context)))))
+          (assert (equal "#eeeeee" (widget-foreground widget)))
+          (assert (equal "#34465e" (widget-color widget :selection)))))
+      (assert (equal "#123456"
+                     (widget-background
+                      (element-content (gethash (widget-id :direct context)
+                                                (context-ids context)))))))
+    ;; Dynamic toolkit defaults accept the same palette values each frame.
+    (let ((palette :dark))
+      (register-toolkit :palette-designator :parent lui.toolkit:qt
+        :defaults (lambda () (list :palette palette)))
+      (dolist (value (list :dark +palette-light+))
+        (setf palette value)
+        (with-frame (context 40 20)
+          (with-toolkit (:palette-designator)
+            (label "Dynamic" :id :dynamic)))
+        (assert (equal (if (eq value :dark) "#eeeeee" "#202124")
+                       (widget-foreground
+                        (element-content
+                         (gethash (widget-id :dynamic context)
+                                  (context-ids context)))))))))
+  (dolist (palette '(:missing (not-a-keyword "white") (:foreground 5)
+                     (:foreground) (:foreground . "white")))
+    (assert (handler-case
+                (progn
+                  (register-toolkit :invalid-palette :defaults
+                    (list :palette palette))
+                  (toolkit-palette :invalid-palette)
+                  nil)
+              (configuration-error () t)))))
+
+(defun test-date-picker-options ()
+  (let ((context (make-test-context)))
+    (with-frame (context 100 60)
+      (date-picker :id :birthday :value "2026-12-10"
+        :width (fixed 40) :height (fixed 8)
+        :position :fixed :offset-x 17 :offset-y 13
+        :font-size 30 :font-family :monospace :font-weight :bold
+        :foreground "#123456" :accessible-name "Birthday")
+      (label "Following" :id :following))
+    (let* ((outer (gethash (widget-id :birthday context) (context-ids context)))
+           (box (element-box outer))
+           (input (element-content
+                   (gethash (widget-id '(:birthday :input) context)
+                            (context-ids context)))))
+      (assert (= 17 (lui.protocols:box-x box)))
+      (assert (= 13 (lui.protocols:box-y box)))
+      (assert (= 40 (lui.protocols:box-width box)))
+      (assert (= 8 (lui.protocols:box-height box)))
+      (assert (= 30 (widget-font-size input)))
+      (assert (eq :monospace (widget-font-family input)))
+      (assert (eq :bold (widget-font-weight input)))
+      (assert (equal "#123456" (widget-foreground input)))
+      (assert (equal "Birthday" (widget-accessible-name input))))
+    (assert (zerop (lui.protocols:box-y
+                    (element-box
+                     (gethash (widget-id :following context)
+                              (context-ids context))))))))
+
+(defun test-layout-scrollbars ()
+  (dolist (kind '(:row :column :table :table-row :table-cell :panel))
+    (let ((context (make-test-context))
+          (visible t))
+      (labels ((contents () (label "Tall" :height (fixed 30)))
+               (draw ()
+                 (let ((options (list :id :viewport :width (fixed 20)
+                                      :height (fixed 5) :scroll-p t
+                                      :scrollbar-p visible :scrollbar-width 2)))
+                   (ecase kind
+                     (:row (row (:options options) (contents)))
+                     (:column (column (:options options) (contents)))
+                     (:table (table (:options options)
+                               (table-row ()
+                                 (table-cell (:height (fixed 30)) (contents)))))
+                     (:table-row (table-row (:options options)
+                                   (table-cell (:height (fixed 30)) (contents))))
+                     (:table-cell (table-cell (:options options) (contents)))
+                     (:panel (panel (:options options) (contents))))))
+               (frame (&rest events)
+                 (with-frame (context 60 40 :events events) (draw)))
+               (bar-id () (list :lui.scrollbar (widget-id :viewport context))))
+        (frame)
+        (assert (gethash (bar-id) (context-ids context)) ()
+                "Missing scrollbar for ~S." kind)
+        (frame (lui.protocols:event-make :kind :key :id (bar-id)
+                                        :key lui.key:end))
+        (let ((*context* context))
+          (assert (plusp (nth-value 1 (scroll-position :viewport)))))
+        (frame (lui.protocols:event-make :kind :key :id (bar-id)
+                                        :key lui.key:home))
+        (let ((*context* context))
+          (assert (zerop (nth-value 1 (scroll-position :viewport)))))
+        (setf visible nil)
+        (frame)
+        (assert (not (gethash (bar-id) (context-ids context))))))))
+
 (defun run-tests ()
+  (test-explicit-toolkit-aliases)
+  (test-unified-palettes)
+  (test-date-picker-options)
+  (test-layout-scrollbars)
   (test-slider-preserves-off-grid-value)
   (test-shortcuts-and-close)
   (test-clickable-table-row)

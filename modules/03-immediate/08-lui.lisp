@@ -95,20 +95,20 @@ ancestor clicks while leaving their children enabled. Body values are ignored."
 (define-widget-options row (&body) (placement flow focus activation) (gap)
   "Lay out BODY horizontally. Child identities are scoped to this container;
 use a distinct :ID or WITH-KEY scope for each repeated instance."
-  `(let ((*parent* (emit
+  `(let ((*parent* (emit-container
                    (apply #'make-element :direction :row
                           (container-options ',(gensym "ROW")
-                                             ,options)))))
+                                             ,options)) %*toolkit*)))
      ,@body
      (container-result *parent*)))
 
 (define-widget-options column (&body) (placement flow focus activation) (gap)
   "Lay out BODY vertically. Child identities are scoped to this container;
 use a distinct :ID or WITH-KEY scope for each repeated instance."
-  `(let ((*parent* (emit
+  `(let ((*parent* (emit-container
                    (apply #'make-element :direction :column
                           (container-options ',(gensym "COLUMN")
-                                             ,options)))))
+                                             ,options)) %*toolkit*)))
      ,@body
      (container-result *parent*)))
 
@@ -119,21 +119,25 @@ Graphical padding defaults to the toolkit's :panel-options (2 for built-ins),
 keeping child backgrounds inside the border. Explicit :padding overrides it.
 The call site supplies a stable ID, including for scrolling panels.
 Use a distinct :ID or WITH-KEY scope for each repeated instance."
-  `(let ((*parent*
-          (declare-panel
-           %*toolkit*
-           (append (container-options
-                    ',(gensym "PANEL") ,options)
-                   (toolkit-defaults
-                    %*toolkit*
-                    (unless (context-text-mode-p *context*) :panel))))))
-     ,@body
-     (container-result *parent*)))
+  (let ((settings (gensym "PANEL-OPTIONS")))
+    `(let* ((,settings ,options)
+            (*palette* (scoped-palette (getf ,settings :palette)))
+            (*parent*
+              (declare-panel
+               %*toolkit*
+               (append (container-options
+                        ',(gensym "PANEL")
+                        (%without-option :palette ,settings))
+                       (toolkit-defaults
+                        %*toolkit*
+                        (unless (context-text-mode-p *context*) :panel))))))
+       ,@body
+       (container-result *parent*))))
 
 (fn (widget-options list) ((options list))
-  "Remove identity and value ownership options before backend declaration."
+  "Remove identity, value ownership and scoped palette options."
   (loop :for (key value) :on options :by #'cddr
-        :unless (member key '(:id :value :default-value))
+        :unless (member key '(:id :value :default-value :palette))
         :append (list key value)))
 
 (fn (widget-option-p boolean) ((key symbol) (options list))
@@ -154,6 +158,7 @@ Use a distinct :ID or WITH-KEY scope for each repeated instance."
      (value-p boolean) (default t))
   "Resolve identity and owned values, invoke the control, and return its ID third."
   (let* ((id (call-site-id site options))
+         (*palette* (scoped-palette (getf options :palette)))
          (appearance (widget-options options))
          (value (when value-p (owned-widget-value id options default))))
     (multiple-value-bind (result changed)
@@ -221,9 +226,9 @@ Width determines wrapping."
 Use :width (grow) in a row or :height (grow) in a column to push siblings apart.
 Fixed dimensions reserve a specific amount; :padding adds space on every side.
 The default size is zero. For padding around children, use ROW or COLUMN."
-  `(emit
+  `(emit-container
     (apply #'make-element
-           (container-options ',(gensym "SPACER") ,options))))
+           (container-options ',(gensym "SPACER") ,options)) %*toolkit*))
 
 (define-control hr (id) ()
   "Draw a noninteractive horizontal rule, growing in width and one coordinate thick.
@@ -273,11 +278,11 @@ The default size is zero. For padding around children, use ROW or COLUMN."
   "Lay out TABLE-ROWs with shared content-sized columns.
 :GAP separates rows; :COLUMN-GAP separates columns. Accepts layout options."
   `(let ((*parent*
-          (emit
+          (emit-container
            (apply #'make-element
                   :direction :column :table-p t
                   (container-options
-                   ',(gensym "TABLE") ,options)))))
+                   ',(gensym "TABLE") ,options)) %*toolkit*)))
      ,@body
      (container-result *parent*)))
 
@@ -286,10 +291,10 @@ The default size is zero. For padding around children, use ROW or COLUMN."
   "Declare a table row.
 Each direct child occupies one column by default. TABLE sets the gaps."
   `(let ((*parent*
-          (emit
+          (emit-container
            (apply #'make-element :direction :row
                   (container-options
-                   ',(gensym "TABLE-ROW") ,options)))))
+                   ',(gensym "TABLE-ROW") ,options)) %*toolkit*)))
      ,@body
      (container-result *parent*)))
 
@@ -299,11 +304,11 @@ Each direct child occupies one column by default. TABLE sets the gaps."
 :PADDING insets the cell contents; :GAP separates its children.
 :COLUMN-SPAN defaults to one. Height grows and content clips by default."
   `(let ((*parent*
-          (emit
+          (emit-container
            (apply #'make-element :direction :column
                   (append (container-options
                            ',(gensym "TABLE-CELL") ,options)
-                          (list :height (grow) :clip-p t))))))
+                          (list :height (grow) :clip-p t))) %*toolkit*)))
      ,@body
      (container-result *parent*)))
 
@@ -377,22 +382,52 @@ No timer is retained after the spinner disappears from the frame."
 
 ;; Toolkit-local convenience macros expand to the application controls above.
 ;; The registry and this extension symbol are owned by LUI.
-(defmacro define-toolkit (name defaults panel-name &rest names)
-  "Register NAME and define toolkit-local widget macros with the LUI signatures."
-  (let ((functions '(label button tab checkbox radio slider text-field cell
-                     list-item gauge canvas))
-        (args '((text) (text) (text) (text) (choice text)
-                () () (text) (text) (fraction) (commands))))
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *toolkit-alias-arguments*
+    '((label text) (button text) (tab text) (checkbox text)
+      (radio choice text) (slider) (text-field) (cell text)
+      (list-item text) (gauge fraction) (canvas commands) (spinner)
+      (spacer) (hr) (vr) (date-picker) (searchable-combobox choices)
+      (panel &body) (row &body) (column &body) (table &body)
+      (table-row &body) (table-cell &body))
+    "Public controls available as explicit DEFINE-TOOLKIT aliases."))
+
+(defmacro define-toolkit (name defaults &rest aliases)
+  "Register NAME with DEFAULTS and explicit (LUI-CONTROL LOCAL-MACRO) aliases.
+For example: (define-toolkit :custom *defaults* (lui:button custom-button)
+(lui:panel custom-panel)). Aliases may appear in any order. Invalid mappings
+and duplicate local names signal CONFIGURATION-ERROR during macroexpansion."
+  (let ((seen nil))
     `(progn
        (register-toolkit ,name :defaults (lambda () ,defaults))
-       ,@(loop :for local :in names :for function :in functions :for a :in
-               args
+       ,@(loop :for binding :in aliases
+               :for spec := (and (consp binding)
+                                 (assoc (car binding)
+                                        *toolkit-alias-arguments*))
+               :do (unless (and spec
+                                (eql (handler-case (list-length binding)
+                                       (type-error () nil)) 2)
+                                (symbolp (second binding))
+                                (second binding)
+                                (not (keywordp (second binding)))
+                                (not (constantp (second binding)))
+                                (not (assoc (second binding)
+                                            *toolkit-alias-arguments*))
+                                (not (member (second binding) seen)))
+                     (error 'configuration-error :operation :define-toolkit
+                            :setting :aliases :value binding
+                            :format-control "Invalid toolkit alias ~S."
+                            :format-arguments (list binding)))
+                   (push (second binding) seen)
                :collect
-               `(defmacro ,local (,@a &rest options)
-                  (list 'with-toolkit (list ,name)
-                    (list* ',function ,@a options))))
-       (defmacro ,panel-name (options &body body)
-         (list 'with-toolkit (list ,name) (list* 'panel options body))))))
+               (if (member '&body (cdr spec))
+                   `(defmacro ,(second binding) (options &body body)
+                      (list 'with-toolkit (list (list 'quote ,name))
+                            (list* ',(car spec) options body)))
+                   ;; else
+                   `(defmacro ,(second binding) (,@(cdr spec) &rest options)
+                      (list 'with-toolkit (list (list 'quote ,name))
+                            (list* ',(car spec) ,@(cdr spec) options))))))))
 
 (defstruct picker-state
   (year 2000 :type integer) (month 1 :type integer)
@@ -1730,6 +1765,19 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                      (return-from calendar-popup (values date t)))))))))
     (values nil nil)))
 
+(fn (picker-options list) ((options list) (keys list))
+  "Select options for one part of a composite date picker."
+  (loop :for (key value) :on options :by #'cddr
+        :when (member key keys) :append (list key value)))
+
+(fn (picker-editor-options list) ((options list))
+  "Forward editor typography and its accessible name, preserving overrides."
+  (append (picker-options options
+            '(:font-size :font-family :font-weight :foreground :background
+              :accent :accessible-name :disabled-p))
+          (list :width (grow) :height (grow)
+                :accessible-name "Date" :placeholder "mm/dd/yyyy")))
+
 (fn (%date-picker (or null string))
     ((id object-id) (value (or null string)) &optional ((options list) nil))
   "Type a date as MM/DD/YYYY or pick it from the calendar. Return YYYY-MM-DD
@@ -1750,15 +1798,22 @@ or NIL when cleared. An incomplete or invalid draft preserves the model value."
                                            (or value ""))))
 
     ;; Keep incomplete typed text visible while preserving the model date.
-    (column (:id id :width (getf options :width (fit)))
+    (column (:id id :options
+             (picker-options options
+               '(:width :height :padding :position :offset-x :offset-y
+                 :context-menu)))
       (panel (:id (list id :field) :interactive-p t :keyboard-focus-p nil
-              :options (append options (list :direction :row :padding 1 :gap 0)))
+              :width (grow) :height (grow)
+              :options (append
+                        (picker-options options
+                          '(:foreground :background :radius :frost :font-size
+                            :font-family :font-weight :opacity :accent
+                            :painter :terminal-label :terminal-border :accessible-name
+                            :disabled-p))
+                        (list :direction :row :padding 1 :gap 0)))
              (let* ((old (picker-state-draft state))
                (draft (%text-field (list id :input) old
-                                       (list :width (grow)
-                                            :disabled-p disabled
-                                            :accessible-name "Date"
-                                            :placeholder "mm/dd/yyyy"))))
+                                       (picker-editor-options options))))
                (unless (equal old draft)
                  (let ((parsed (parse-picker-date draft)))
                    (setf (picker-state-draft state) draft)
@@ -1793,6 +1848,8 @@ Use :value for application-owned text. CHOICES supplies autocomplete suggestions
 (define-widget date-picker (id value) (disabled-p)
   "Return a date, a change flag, and ID. :default-value initializes the date.
 Use :value for an application-owned YYYY-MM-DD date or NIL.
+Placement applies to the whole picker; typography, colors and :accessible-name
+also apply to its editable field.
 :disabled-p disables editing and calendar actions and closes an open popup.")
 
 (fn (measure-label (values real real))

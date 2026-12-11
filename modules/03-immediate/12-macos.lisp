@@ -11,6 +11,16 @@
   "Ventura-inspired warm surfaces, rounded controls, subtle borders, and blue accents.
 Bind this plist to customize the surface, ink, and selection colors.")
 
-(define-toolkit lui.toolkit:macos *macos-defaults* macos-panel
-                macos-label macos-button macos-tab macos-checkbox macos-radio macos-slider macos-text-field macos-cell
-                macos-list-item macos-gauge macos-canvas)
+(define-toolkit lui.toolkit:macos *macos-defaults*
+  (panel macos-panel)
+  (label macos-label)
+  (button macos-button)
+  (tab macos-tab)
+  (checkbox macos-checkbox)
+  (radio macos-radio)
+  (slider macos-slider)
+  (text-field macos-text-field)
+  (cell macos-cell)
+  (list-item macos-list-item)
+  (gauge macos-gauge)
+  (canvas macos-canvas))
