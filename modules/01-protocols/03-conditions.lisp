@@ -30,7 +30,9 @@ and setting :ID. Supply distinct :id keys or WITH-KEY scopes for instances."))
   (:documentation
    "A platform operation failed during initialization, input, rendering, or cleanup.
 ERROR-BACKEND identifies the platform and ERROR-OPERATION names the failing
-operation. The inherited diagnostic includes any available platform status."))
+operation. X11 rejects invalid input-method counts/statuses and clipboard buffer
+metadata before reading foreign memory. The inherited diagnostic includes any
+available platform status."))
 
 (define-condition font-error (backend-error)
   ((request :initarg :request :reader error-font-request

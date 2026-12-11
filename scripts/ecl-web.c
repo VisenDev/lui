@@ -8,7 +8,7 @@ extern void init_lui_web(cl_object);
 /* Separate argument frames permit synchronous, reentrant DOM callbacks. */
 EM_JS(int, js_begin, (), { return LuiECL.frame([]); });
 EM_JS(void, js_end, (int frame), { LuiECL.finish(frame); });
-EM_JS(int, js_count, (int frame), { return LuiECL.frames.get(frame).length; });
+EM_JS(int, js_count, (int frame), { return LuiECL.frameValues(frame).length; });
 EM_JS(int, js_execute, (int frame, int op), { return LuiECL.execute(frame, op); });
 EM_JS(void, js_push, (int frame, int kind, double number, const void *data, int length), {
     let value;
@@ -19,6 +19,11 @@ EM_JS(void, js_push, (int frame, int kind, double number, const void *data, int 
       case 3: value = true; break;
       case 4: value = number; break;
       case 5: case 6: {
+        const bytes = kind === 5 ? 1 : 4;
+        LuiECL.requireInvariant(Number.isInteger(length) && length >= 0 &&
+          Number.isInteger(data) && data >= 0 && data % bytes === 0 &&
+          data <= HEAPU8.length && length <= (HEAPU8.length - data) / bytes,
+          'string buffer outside WebAssembly memory');
         const view = kind === 5 ? HEAPU8.subarray(data, data + length)
                                : HEAPU32.subarray(data >>> 2, (data >>> 2) + length);
         if (length <= 1024) {
@@ -31,25 +36,26 @@ EM_JS(void, js_push, (int frame, int kind, double number, const void *data, int 
       }
       case 7: value = LuiECL.get(number); break;
       case 8: case 9: value = LuiECL.root(number, kind === 9); break;
+      default: throw new Error('LUI bridge: invalid outgoing value kind');
     }
-    LuiECL.frames.get(frame).push(value);
+    LuiECL.frameValues(frame).push(value);
 });
 EM_JS(int, js_kind, (int frame, int index), {
-    return LuiECL.kind(LuiECL.frames.get(frame)[index]);
+    return LuiECL.kind(LuiECL.frameValues(frame)[index]);
 });
 EM_JS(double, js_number, (int frame, int index), {
-    return LuiECL.frames.get(frame)[index];
+    return LuiECL.frameValues(frame)[index];
 });
 EM_JS(int, js_identity, (int frame, int index, int kind), {
-    const value = LuiECL.frames.get(frame)[index];
+    const value = LuiECL.frameValues(frame)[index];
     return kind === 8 ? LuiECL.rootIds.get(value) : LuiECL.retain(value);
 });
 EM_JS(int, js_string_length, (int frame, int index), {
-    return Array.from(LuiECL.frames.get(frame)[index]).length;
+    return Array.from(LuiECL.frameValues(frame)[index]).length;
 });
 EM_JS(void, js_string_copy, (int frame, int index, int *destination), {
     let offset = destination >>> 2;
-    for (const character of LuiECL.frames.get(frame)[index])
+    for (const character of LuiECL.frameValues(frame)[index])
       HEAPU32[offset++] = character.codePointAt(0);
 });
 
@@ -93,6 +99,8 @@ static void push_value(int frame, cl_object value)
 
 static cl_object read_value(int frame, int index, int kind)
 {
+    if (kind < 0 || kind > 8 || kind == 6)
+        FEerror("Invalid browser value kind: ~D", 1, ecl_make_fixnum(kind));
     if (kind < 4) return constants[kind];
     if (kind == 4) {
         double number = js_number(frame, index);
@@ -114,13 +122,17 @@ cl_object lui_js_operation(int op, cl_object arguments)
 {
     initialize_bridge();
     int frame = js_begin();
-    for (cl_object rest = arguments; rest != ECL_NIL; rest = ECL_CONS_CDR(rest))
-        push_value(frame, ECL_CONS_CAR(rest));
-    /* Return the result kind with the status, avoiding another JS crossing. */
-    int status = js_execute(frame, op);
-    cl_object result = read_value(frame, 0, status & 15);
-    js_end(frame);
-    if (status & 16) FEerror("Browser operation failed: ~A", 1, result);
+    cl_object result = ECL_NIL;
+    ECL_UNWIND_PROTECT_BEGIN(ecl_process_env()) {
+        for (cl_object rest = arguments; rest != ECL_NIL; rest = ECL_CONS_CDR(rest))
+            push_value(frame, ECL_CONS_CAR(rest));
+        /* Return the result kind with the status, avoiding another JS crossing. */
+        int status = js_execute(frame, op);
+        result = read_value(frame, 0, status & 15);
+        if (status & 16) FEerror("Browser operation failed: ~A", 1, result);
+    } ECL_UNWIND_PROTECT_EXIT {
+        js_end(frame);
+    } ECL_UNWIND_PROTECT_END;
     return result;
 }
 

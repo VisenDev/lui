@@ -201,7 +201,7 @@ test-macos:
 terminal-demo:
 	$(MAKE) --no-print-directory demo PLATFORM=terminal
 
-test-backend-web:
+test-backend-web: test-bridge-invariants
 	ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" PYTHON="$(PYTHON)" \
 		bash scripts/build-web-ecl.sh backend
 	$(PYTHON) tests/backend-web.py
@@ -385,3 +385,7 @@ test-coverage:
 		FUZZ_SEED="$(FUZZ_SEED)" FUZZ_CASES="$(FUZZ_CASES)" COVERAGE_HOST="$(COVERAGE_HOST)" \
 		$(SBCL) $(SBCL_FLAGS) --load scripts/coverage.lisp
 	$(PYTHON) scripts/coverage-summary.py
+
+.PHONY: test-bridge-invariants
+test-bridge-invariants:
+	node tests/bridge-invariants.js

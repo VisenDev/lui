@@ -147,6 +147,21 @@
         (when writer (cffi:foreign-funcall "close" :int writer :int))
         (lui.backend:wayland-close-paste window)))))
 
+(defun test-x11-invalid-chunk ()
+  "Reject invalid foreign metadata before changing clipboard transfer state."
+  (let ((window (lui.backend:x11-make-x-window)))
+    (dolist (counts '((-1 0) (0 -1) (1 0)))
+      (assert
+       (handler-case
+           (progn
+             (lui.backend:x11-clipboard-chunk
+              window (cffi:null-pointer) 1 8 (first counts) (second counts))
+             nil)
+         (lui.protocols:backend-error (condition)
+           (eq :clipboard-chunk (lui.protocols:error-operation condition)))))
+      (assert (zerop (length (funcall (find-symbol "X11-X-WINDOW-PASTE-BYTES" :lui.backend) window)))))))
+
 (test-x11-paste-queue)
 (test-wayland-paste-queue)
-(format t "Native clipboard request ordering passed.~%")
+(test-x11-invalid-chunk)
+(format t "Native clipboard ordering and metadata invariants passed.~%")

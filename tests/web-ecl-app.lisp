@@ -32,6 +32,26 @@
 (assert (handler-case (progn (checked-element-content "wrong structure") nil)
           (type-error () t)))
 
+(defun check-bridge-failure-cleanup ()
+  "Argument conversion and unsupported results must release their bridge frames."
+  (let* ((frames (lui.backend:ecl-global "LuiECL:frames"))
+         (before (lui.backend:ecl-oget frames "size")))
+    ;; Force ECL-TO-INT to reject an object handle before JS execution.
+    (assert (handler-case
+                (progn
+                  (lui.backend:ecl-call-global
+                   "Array" (lui.backend::ecl-make-reference :id (expt 2 100)))
+                  nil)
+              (error () t)))
+    (assert (= before (lui.backend:ecl-oget frames "size")))
+    (assert (handler-case
+                (progn (lui.backend:ecl-call-global "BigInt" "123") nil)
+              (error () t)))
+    (assert (= before (lui.backend:ecl-oget frames "size")))
+    (assert (= 3 (lui.backend:ecl-call-global "Math:abs" -3)))))
+
+(check-bridge-failure-cleanup)
+
 (defun check-bridge-batches ()
   "Transport multiple chunks, long Unicode strings, and rooted Lisp values."
   (let* ((text (concatenate 'string (make-string 2048 :initial-element #\é)

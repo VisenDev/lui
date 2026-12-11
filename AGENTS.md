@@ -282,6 +282,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | Instrumented coverage | `make test-coverage`; `COVERAGE_HOST=1` adds Linux host tests |
 | Linux clipboard queues | `make test-native-clipboard` (X11 protocol mocks and Wayland pipes; no display server) |
 | Native input methods | `make test-native-ime` (XIM UTF-8/status/overflow mocks; real IME interaction still needs desktop validation) |
+| Browser bridge invariants | `make test-bridge-invariants` (Node.js; runs the shipped JS and embedded C/JS string transfer body) |
 | Font lookup | `make test-fonts` (fresh process, Linux saved executable and simulated Darwin exclusion) |
 | Portable source runner | `sbcl --script tests/run.lisp`, `clisp -q -q tests/run.lisp`, `ecl -shell tests/run.lisp` |
 | Browser build / serve | `make web-ecl-build` / `make web-ecl-demo`; `PORT` defaults to 8000 |

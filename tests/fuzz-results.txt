@@ -154,3 +154,51 @@ Scope limits:
   but not changed in this pass. No new dependencies or fuzz domains were added.
 
   Final make docs-pages test-docs: PASS, including six offline browser tests.
+
+OS and C/JavaScript bridge invariant audit (2026-12-11)
+------------------------------------------------------
+Fuzz generators and domains remain unchanged. This pass covers X11 foreign
+input/clipboard metadata and the ECL browser transport, not all OS providers.
+
+Changes and failure checks:
+  - XIM lookup statuses must be defined. Successful counts must fit the supplied
+    buffer; overflow must request a strictly larger buffer. Six injected invalid
+    status/count combinations now signal BACKEND-ERROR (:X11, :LOOKUP-KEY) before
+    memory reads/retries. Existing long UTF-8 commits and status tests still pass.
+  - X clipboard property counts must be nonnegative, and nonempty data must have
+    a non-null pointer. Three malformed metadata cases signal BACKEND-ERROR
+    (:CLIPBOARD-CHUNK) before atom lookup or transfer mutation.
+  - JavaScript values outside the transport contract (BigInt and Symbol) are
+    rejected before object retention. Previously they were classified as object
+    handles and could fail outside EXECUTE's error encoding; now operation results
+    produce a handled error string. Actual compiled Lisp-to-BigInt calls are tested.
+  - Argument frames must be arrays and frame access must address an active frame.
+    Nested-frame isolation, idempotent cleanup, reference counts, invalid frames,
+    and unsupported primitive retention have direct JavaScript regression tests.
+  - Embedded C/JS string transfers check memory range, nonnegative length, and
+    alignment before creating a heap view; malformed kinds also fail explicitly.
+    Node executes the actual EM_JS body from scripts/ecl-web.c, testing invalid
+    ranges/alignment, empty end-of-memory strings, exact buffer ends, and long
+    Unicode transfers. Incoming C value kinds are also checked before decoding.
+  - C bridge operations now unwind their argument frames on Lisp errors during
+    argument/result conversion. A compiled test forces ECL-TO-INT overflow with
+    an oversized object handle, verifies unchanged active-frame count, and then
+    performs a valid operation. Previously cleanup occurred only after decoding.
+
+Verification:
+  make test-native-ime test-native-clipboard test-bridge-invariants: PASS.
+  make test-core test-native: PASS (existing fuzz cases unchanged).
+  make lint and git diff --check: PASS.
+  ECL_WEB_APP=tests/web-ecl-app.lisp make web-ecl-build: PASS.
+  tests/web-ecl.py: PASS, four browser tests plus compiled startup assertions.
+  tests/web-ecl-startup.py: PASS, three startup tests.
+
+Limits:
+  No new coverage percentage was measured. No claim of two assertions in every
+  function or exhaustive input coverage. Native checks use protocol mocks/pipes;
+  no real input method, macOS, or Windows runtime validation was performed.
+  WebAssembly memory-range checks cannot establish foreign allocation ownership.
+  Module sources total 17,210 physical lines, within the previously approved
+  ECL/backend exception to the nominal 10,200-line cap.
+
+  make docs-pages test-docs: PASS, including six offline browser tests.

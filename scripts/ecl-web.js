@@ -30,7 +30,16 @@ var LuiECL = (() => {
   const frames = new Map();
   const freeFrames = [];
   let nextFrame = 0;
+  function requireInvariant(valid, message) {
+    if (!valid) throw new Error('LUI bridge: ' + message);
+  }
+  function frameValues(id) {
+    requireInvariant(frames.has(id), 'inactive argument frame');
+    return frames.get(id);
+  }
   function retain(value) {
+    requireInvariant(value !== null && ['object', 'function'].includes(typeof value),
+                     'only objects and functions can be retained');
     let id = identities.get(value);
     if (!id) { id = ++next; identities.set(value, id); }
     const entry = values.get(id) || {value, count: 0};
@@ -45,6 +54,7 @@ var LuiECL = (() => {
     if (value === true) return 3;
     if (typeof value === 'number') return 4;
     if (typeof value === 'string') return 5;
+    requireInvariant(['object', 'function'].includes(typeof value), 'unsupported JavaScript value');
     return rootIds.has(value) ? 8 : 7;
   }
   function property(object, key) {
@@ -68,7 +78,7 @@ var LuiECL = (() => {
     return entry.bound;
   }
   return {
-    property, frames, retain, rootIds, kind,
+    property, frames, frameValues, requireInvariant, retain, rootIds, kind,
     canvasRecorder: graphics => {
       const state = {graphics, commands: null, reusable: true};
       const functions = new Map();
@@ -139,13 +149,14 @@ var LuiECL = (() => {
       g.clip();
     },
     frame: args => {
+      requireInvariant(Array.isArray(args), 'argument frame must be an array');
       const id = freeFrames.length ? freeFrames.pop() : ++nextFrame;
       frames.set(id, args);
       return id;
     },
     finish: id => { if (frames.delete(id)) freeFrames.push(id); },
     execute: (id, op) => {
-      const args = frames.get(id);
+      const args = frameValues(id);
       let result;
       try {
         switch (op) {

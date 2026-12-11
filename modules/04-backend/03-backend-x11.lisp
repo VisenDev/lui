@@ -252,8 +252,14 @@
                               (x11-utf8-lookup input-context event buffer size
                                                symbol status)))
                    (result (if legacy 4 (cffi:mem-ref status :int))))
+              (assert (member result '(-1 1 2 3 4)) () 'backend-error
+                      :backend :x11 :operation :lookup-key
+                      :format-control "X input method returned an unknown lookup status.")
+              (assert (if (= result -1) (> count size) (<= 0 count size)) () 'backend-error
+                      :backend :x11 :operation :lookup-key
+                      :format-control "X input method returned a byte count outside its buffer contract.")
               (if (= result -1)
-                  (setf size (max (1+ size) count))
+                  (setf size count)
                   ;; else
                   (return-from x11-lookup-key
                     (values
@@ -317,6 +323,12 @@
     ((window x11-x-window) (pointer cffi:foreign-pointer) (type integer)
      (format integer) (count integer) (remaining integer))
   "Accept direct text or an INCR chunk, bounding accumulated data to sixteen MiB."
+  (assert (and (<= 0 count) (<= 0 remaining)) () 'backend-error
+          :backend :x11 :operation :clipboard-chunk
+          :format-control "X clipboard returned a negative property length.")
+  (assert (or (zerop count) (not (cffi:null-pointer-p pointer))) () 'backend-error
+          :backend :x11 :operation :clipboard-chunk
+          :format-control "X clipboard returned data without a buffer.")
   (cond
     ((= type (intern-atom (x11-x-window-display window) "INCR" 0))
      (setf (x11-x-window-paste-incremental-p window) t))
