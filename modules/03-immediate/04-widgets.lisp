@@ -333,6 +333,10 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
 
 (fn (word-position integer) ((text string) (cursor integer) (direction integer) &optional ((whitespace boolean) nil))
   "Find the next word boundary for a directional editor motion."
+  (assert (member direction '(-1 1)) () 'frame-state-error :operation :word-position
+          :format-control "Word motion must advance one character in either direction.")
+  (assert (<= 0 cursor (length text)) () 'frame-state-error :operation :word-position
+          :format-control "Word motion starts outside the text.")
   (let ((index (if (minusp direction) (1- cursor) cursor)))
     (flet ((word-p (character)
              (if whitespace
@@ -357,6 +361,10 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
 (fn (replace-editor-selection string)
     ((text string) (state edit-state) (start integer) (end integer) (replacement string))
   "Replace START..END and collapse STATE's selection after the inserted text."
+  (assert (<= 0 start end) () 'frame-state-error :operation :replace-editor-selection
+          :format-control "Editor replacement range is negative or reversed.")
+  (assert (<= end (length text)) () 'frame-state-error :operation :replace-editor-selection
+          :format-control "Editor replacement range extends beyond the text.")
   (setf (edit-state-cursor state) (+ start (length replacement))
         (edit-state-anchor state) (edit-state-cursor state))
   (concatenate 'string (subseq text 0 start) replacement (subseq text end)))
@@ -455,15 +463,25 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
       (otherwise nil)))
   text)
 
+(fn (check-editor-state (values)) ((text string) (state edit-state))
+  "Check caret and selection bounds after normalization or an editing operation."
+  (assert (<= 0 (edit-state-cursor state) (length text)) ()
+          'frame-state-error :operation :edit-text :format-control "Editor caret is outside the text.")
+  (assert (<= 0 (edit-state-anchor state) (length text)) ()
+          'frame-state-error :operation :edit-text :format-control "Editor selection anchor is outside the text.")
+  (values))
+
 (fn (edit-text string) ((text string) (state edit-state) (events sequence))
   "Apply ordered editor EVENTS to TEXT using mutable caret/selection STATE.
 Return the new text; preserve the editor's kill/yank state between frames.
-Events include semantic Readline keys, text insertion, and replacement changes."
+Events include semantic Readline keys, text insertion, and replacement changes.
+Clamp stale caret/selection positions even when EVENTS is empty; application
+values may have changed without input. Invalid results signal FRAME-STATE-ERROR."
+  (move-editor-cursor text state (edit-state-cursor state) t)
+  (setf (edit-state-anchor state) (max 0 (min (length text) (edit-state-anchor state))))
+  (check-editor-state text state)
   (loop :for event-index :below (length events)
         :for event := (elt events event-index) :do
-        (move-editor-cursor text state (edit-state-cursor state) t)
-        (setf (edit-state-anchor state)
-              (max 0 (min (length text) (edit-state-anchor state))))
         (let ((start (min (edit-state-cursor state) (edit-state-anchor state)))
               (end (max (edit-state-cursor state) (edit-state-anchor state))))
           (case (event-kind event)
@@ -476,6 +494,7 @@ Events include semantic Readline keys, text insertion, and replacement changes."
             (:key
              (setf text (edit-text-key text state (event-key event) start end)))
             (otherwise nil)))
+        (check-editor-state text state)
         (setf (edit-state-last-command state)
               (and (eq (event-kind event) :key) (event-key event))))
   text)

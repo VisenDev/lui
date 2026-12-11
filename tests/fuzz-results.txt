@@ -67,3 +67,40 @@ Limits:
   Detailed annotated gaps: build/coverage/cover-index.html.
   Per-file counters and uninstrumented inventory: build/coverage/summary.json.
   Reproduce against this source hash; generator changes alter seed inputs.
+
+Invariant-first follow-up — 2026-12-11
+
+The initial no-defects result above was limited by missing checks. The invariant
+audit subsequently reproduced and fixed two library defects:
+  - Empty editor event batches left stale caret/anchor positions after the
+    application shortened controlled text. Both positions now clamp on entry.
+  - CALL-WITH-FRAME allowed same-context reentry from input routing before
+    construction began. Its transaction guard now covers routing through layout.
+
+Power-of-Ten-inspired audit: five substantive functions now each contain two
+side-effect-free assertions with documented LUI error conditions:
+  measure-leaf-size: nonnegative real width; nonnegative real height.
+  word-position: unit direction (-1/+1); cursor within input text.
+  replace-editor-selection: ordered nonnegative range; end within input text.
+  check-editor-state: cursor bounds; selection-anchor bounds.
+  call-with-frame: exclusive transaction; completed geometry publication.
+The editor checker runs after normalization and every event. This is a focused
+first pass, not whole-library compliance or a claim that types count as ASSERTs.
+The original rule specifies an average density and disallows vacuous checks:
+  https://spinroot.com/gerard/pdf/P10.pdf (rule 5).
+
+Validation:
+  Both defects reproduced before the fixes. tests/invariants.lisp covers stale
+  selections (4,212 combinations), controlled fields, handled and unhandled
+  reentry, valid independent nested contexts, each invalid editor/measurement
+  input, recovery, and deliberately corrupted frame completion.
+  make test-core; make lint; make docs-pages: PASS.
+  Portable SBCL/CLISP/ECL suites: PASS.
+  make test-fuzz FUZZ_SEED=123456789 FUZZ_CASES=10000: PASS.
+  Linux host coverage suite with FUZZ_CASES=1000: PASS, including native,
+  retained, terminal, PDF, offscreen GL, and clipboard/IME/Cocoa mocks.
+  Real AppKit runtime remains skipped on Linux.
+  Latest expressions: 17938/25708 (69.78%).
+  Latest branches: 1994/3400 (58.65%).
+Coverage counts depend on the exercised workload, instrumentation, and compilation;
+this smaller campaign is not a like-for-like coverage comparison to the earlier run.

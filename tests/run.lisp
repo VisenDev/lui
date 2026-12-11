@@ -49,6 +49,8 @@
 
 (load "tests/fuzz.lisp")
 (%lui.tests.fuzz:run-tests)
+(load "tests/invariants.lisp")
+(%lui.tests.invariants:run-tests)
 
 (load "examples/seven-model.lisp")
 (load "modules/03-immediate/21-debug.lisp")

@@ -262,8 +262,12 @@ Measure single-column cells first, then spread spanning cells' deficits equally.
       (funcall (element-measure node) (element-content node)
                (when (eq axis :y)
                  (max 0 (- (element-size-on-axis node :x) (* 2 (element-padding node))))))
-    (assert (and (realp width) (>= width 0)
-                 (realp height) (>= height 0)))
+    (assert (and (realp width) (>= width 0)) ()
+            'configuration-error :operation :measure :setting :width :value width
+            :format-control "Measurement must return a nonnegative real width.")
+    (assert (and (realp height) (>= height 0)) ()
+            'configuration-error :operation :measure :setting :height :value height
+            :format-control "Measurement must return a nonnegative real height.")
     (if (eq axis :x) width height)))
 
 (fn (measure-intrinsic-size real) ((node element) (axis symbol))

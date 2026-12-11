@@ -18,6 +18,7 @@ operation. Catch a more specific subtype when recovery depends on the cause."))
 ERROR-SETTING identifies the setting and ERROR-VALUE contains its requested
 value. Configure or load the missing capability before retrying the operation.
 For ambiguous widget keys, use the resolved ID returned by the widget.
+Invalid measurement callbacks signal operation :MEASURE and setting :WIDTH or :HEIGHT.
 Repeated control declarations signal this condition with operation :DECLARE-WIDGET
 and setting :ID. Supply distinct :id keys or WITH-KEY scopes for instances."))
 
@@ -40,4 +41,5 @@ path or font directory before opening the next graphical window."))
   (:documentation
    "An operation requires a completed frame or another unavailable frame state.
 ERROR-OPERATION identifies the attempted operation; complete a frame before
-retrying an operation that reads its solved layout."))
+retrying an operation that reads its solved layout. Same-context frame reentry
+also signals this condition, as do invalid internal editor ranges or positions."))

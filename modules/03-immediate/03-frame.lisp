@@ -85,6 +85,8 @@ the current input event, or next frame when posted outside input routing."
   (container-scopes (make-hash-table :test 'eq) :type hash-table)
   (ids (make-hash-table :test 'equal) :type hash-table)
   (building-p nil :type boolean)
+  ;; Covers input routing as well as declaration/layout in CALL-WITH-FRAME.
+  (frame-active-p nil :type boolean)
   (paint-memo #() :type (vector memo-entry))
   (memo #() :type (vector memo-entry))
   (pending-memo #() :type (vector memo-entry))
@@ -933,20 +935,29 @@ Clear focus/hover for removed controls and return the completed root element."
 (fn (call-with-frame element)
     ((context context) (width real) (height real) (draw function) &key ((events sequence) nil))
   "Dispatch EVENTS, call DRAW once, solve CONTEXT, and return its root.
-Aborted input routing, drawing or layout invalidates geometry and frame state."
+Aborted input routing, drawing or layout invalidates geometry and frame state.
+Same-context reentry signals FRAME-STATE-ERROR, including from input callbacks."
   (let ((*context* context)
         (*key-scope* nil))
     ;; Reject reentry before cleanup can invalidate the enclosing frame.
-    (assert (not (context-building-p context)))
+    (assert (not (or (context-frame-active-p context) (context-building-p context))) ()
+            'frame-state-error :operation :call-with-frame
+            :format-control "A frame transaction is already active for this context.")
     (let ((complete nil))
       (unwind-protect
            (progn
+             (setf (context-frame-active-p context) t)
              (begin-frame context width height events)
              (let ((*parent* (context-root context)))
                (funcall draw)
                (end-frame context))
+             (assert (and (context-root context) (backend-ready-p context)
+                          (not (context-building-p context))) ()
+                     'frame-state-error :operation :call-with-frame
+                     :format-control "Frame completion did not publish solved geometry.")
              (setf complete t)
              (context-root context))
+        (setf (context-frame-active-p context) nil)
         (unless complete
           (setf (backend-ready-p context) nil
                 (context-root context) nil
