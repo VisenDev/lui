@@ -2,7 +2,8 @@
   (:use #:cl)
   (:import-from #:%lui.example.daw-model #:note #:track-wave #:track-notes #:add-note #:remove-note #:note-start #:note-pitch #:song-beats)
   (:import-from #:%lui.example.daw-state #:session-song #:session-page #:session-playhead #:current-track #:editable-p #:checkpoint #:clear-selection #:playing-p)
-  (:export #:draw #:bar-navigation #:drum-track-p #:toggle-step #:basic-beat #:clear-bar))
+  (:export #:draw #:bar-navigation #:drum-track-p #:toggle-step
+           #:basic-beat #:clear-bar))
 (in-package #:%lui.example.daw-drums)
 
 (defun drum-track-p (session)
@@ -11,7 +12,9 @@
 
 (defun hit-at (track pitch beat)
   "Find an onset, so a sustained open hat does not light two step buttons."
-  (find-if (lambda (note) (and (= pitch (note-pitch note)) (= beat (note-start note)))) (track-notes track)))
+  (find-if (lambda (note) (and (= pitch (note-pitch note))
+                               (= beat (note-start note))))
+           (track-notes track)))
 
 (defun toggle-step (session pitch step)
   "Toggle one sixteenth-note drum hit as a single undoable edit."
@@ -25,7 +28,8 @@
         (clear-selection session)
         (if note (remove-note track note)
             (add-note track pitch beat
-                      (min (if (= pitch 46) 1/2 1/4) (- (song-beats (session-song session)) beat))
+                      (min (if (= pitch 46) 1/2 1/4)
+                           (- (song-beats (session-song session)) beat))
                       (case pitch (36 110) (38 100) (otherwise 76)))))))
   (values))
 
@@ -42,8 +46,9 @@
                                  :initial-contents notes
                                  :adjustable t :fill-pointer 0)))
       (loop :for note :across notes
-            :unless (and (<= start (note-start note)) (< (note-start note) (+ start 4)))
-              :do (vector-push note retained))
+            :unless (and (<= start (note-start note))
+                         (< (note-start note) (+ start 4)))
+            :do (vector-push note retained))
       (setf (track-notes track) retained)))
   (values))
 
@@ -71,7 +76,8 @@
           (let* ((step (+ (* part columns) column))
                  (beat (+ (* 4 (session-page session)) (/ step 4)))
                  (note (hit-at (current-track session) pitch beat))
-                 (active (and (playing-p session) (<= beat (session-playhead session) (+ beat 1/4)))))
+                 (active (and (playing-p session)
+                              (<= beat (session-playhead session) (+ beat 1/4)))))
             (when (lui:button (if note "●" "·") :id (list :drum pitch step)
                               :width (lui:grow) :font-size 12
                               :accessible-name
@@ -88,14 +94,16 @@
   "Apply release activations before displaying the resulting editor position."
   (declare (values))
   (lui:row (:gap (lui:units 0.5f0) :cross-align :center)
-    (when (lui:button "<" :id :previous-bar :accessible-name "Previous bar" :disabled-p (zerop (session-page session)))
+    (when (lui:button "<" :id :previous-bar :accessible-name "Previous bar"
+                      :disabled-p (zerop (session-page session)))
       (decf (session-page session)))
-    (when (lui:button ">" :id :next-bar
-                      :accessible-name "Next bar" :disabled-p
-                      (>= (* 4 (1+ (session-page session))) (song-beats (session-song session))))
+    (when (lui:button ">" :id :next-bar :accessible-name "Next bar" :disabled-p
+                      (>= (* 4 (1+ (session-page session)))
+                          (song-beats (session-song session))))
       (incf (session-page session)))
     ;; Keep both arrow targets stationary when the bar gains a digit.
-    (lui:label (format nil "~A ~D" caption (1+ (session-page session))) :id :bar-position))
+    (lui:label (format nil "~A ~D" caption (1+ (session-page session)))
+               :id :bar-position))
   (values))
 
 (defun draw (session)
@@ -103,8 +111,10 @@
   (declare (values))
   (bar-navigation session "Drums / Bar")
   (lui:row (:gap (lui:units 0.5f0))
-    (when (lui:button "Basic beat" :id :basic-beat :disabled-p (not (editable-p session))) (basic-beat session))
-    (when (lui:button "Clear bar" :disabled-p (not (editable-p session))) (clear-bar session)))
+    (when (lui:button "Basic beat" :id :basic-beat :disabled-p (not (editable-p session)))
+      (basic-beat session))
+    (when (lui:button "Clear bar" :disabled-p (not (editable-p session)))
+      (clear-bar session)))
   (lui:label "16 steps per bar. Bright columns mark each beat." :width (lui:grow))
   (loop :for pitch :in '(36 38 42 46)
         :for caption :in '("Kick" "Snare" "Closed hi-hat" "Open hi-hat")

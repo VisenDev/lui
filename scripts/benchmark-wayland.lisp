@@ -6,7 +6,8 @@
 (defpackage #:%lui.benchmark-wayland (:use #:cl))
 (in-package #:%lui.benchmark-wayland)
 (assert (string= (uiop:getenv "PLATFORM") "wayland"))
-(defparameter *names* #(:frame :build :layout :clear :paint-finish :present :gpu-finish))
+(defparameter *names*
+  #(:frame :build :layout :clear :paint-finish :present :gpu-finish))
 (defstruct phases
   (ticks (make-array 7 :element-type 'integer :initial-element 0))
   (bytes (make-array 7 :element-type 'integer :initial-element 0))
@@ -49,7 +50,8 @@
       (format t "DEVICE cpu=~S pixels=~Dx~D logical=~Dx~D gl=~S~%"
               (machine-version) (lui.backend:gl-gpu-width gpu) (lui.backend:gl-gpu-height gpu)
               (lui.backend:gl-gpu-logical-width gpu) (lui.backend:gl-gpu-logical-height gpu)
-              (cffi:foreign-string-to-lisp (cffi:foreign-funcall "glGetString" :uint #x1f01 :pointer))))
+              (cffi:foreign-string-to-lisp
+               (cffi:foreign-funcall "glGetString" :uint #x1f01 :pointer))))
     (apply original gpu arguments)))
 (defun report ()
   (let ((total (make-phases)))
@@ -69,8 +71,10 @@
     (dotimes (i 7)
       (format t "PHASE ~A count=~D mean_ms=~,6F bytes_mean=~,1F~%"
               (aref *names* i) (aref (phases-counts total) i)
-              (/ (aref (phases-ticks total) i) (* 1000000d0 (aref (phases-counts total) i)))
-              (/ (aref (phases-bytes total) i) (float (aref (phases-counts total) i) 1d0))))
+              (/ (aref (phases-ticks total) i)
+                 (* 1000000d0 (aref (phases-counts total) i)))
+              (/ (aref (phases-bytes total) i)
+                 (float (aref (phases-counts total) i) 1d0))))
     (format t "ACTIVE ALL frames=~D mean_ms=~,6F bytes_mean=~,1F~%"
             (aref (phases-counts total) 0)
             (/ (loop :for i :in '(0 3 4) :sum (aref (phases-ticks total) i))
@@ -84,7 +88,8 @@
                 (lambda (original)
                   (lambda (index)
                     (let ((case (funcall original index)))
-                      (setf *current* (when (>= index %lui.benchmark:*warmup*) (gethash case *records*)))
+                      (setf *current* (when (>= index %lui.benchmark:*warmup*)
+                                        (gethash case *records*)))
                       case))))
        (loop :for symbol :in '(lui:call-with-frame
                                %lui.example.demo:draw
@@ -97,9 +102,10 @@
        (if (uiop:getenv "LUI_PROFILE")
            (progn
              (eval '(sb-sprof:with-profiling
-                        (:max-samples 5000 :sample-interval 0.0005 :report :flat :loop nil)
-                      ;; else
-           (%lui.benchmark:run-benchmarks))))
+                     (:max-samples 5000 :sample-interval 0.0005
+                      :report :flat :loop nil)
+                     ;; else
+                     (%lui.benchmark:run-benchmarks))))
            ;; else
            (%lui.benchmark:run-benchmarks))
        (report))

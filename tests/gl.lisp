@@ -42,16 +42,21 @@
                                  :pointer pixels :void)
            (let ((bright 0))
              (dotimes (i (* 720 520))
-               (when (> (cffi:mem-aref pixels :uint8 (* i 4)) 200) (incf bright)))
+               (when (> (cffi:mem-aref pixels :uint8 (* i 4)) 200)
+                 (incf bright)))
              (assert (> bright 100)))
-           (with-open-file (out "build/gl.ppm" :direction :output
-                               :if-exists :supersede
-                               :element-type '(unsigned-byte 8))
-             (map nil (lambda (char) (write-byte (char-code char) out)) (format nil "P6~%720 520~%255~%"))
+           (with-open-file (out "build/gl.ppm" :direction :output :if-exists :supersede
+                                :element-type '(unsigned-byte 8))
+             (map nil (lambda (char) (write-byte (char-code char) out))
+                  (format nil "P6~%720 520~%255~%"))
              (loop :for y :downfrom 519 :to 0
                    :do (dotimes (x 720)
                          (dotimes (channel 3)
-                           (write-byte (cffi:mem-aref pixels :uint8 (+ (* 4 (+ (* y 720) x)) channel)) out))))))
+                           (write-byte
+                            (cffi:mem-aref pixels :uint8
+                                           (+ (* 4 (+ (* y 720) x))
+                                              channel))
+                            out))))))
       (cffi:foreign-free pixels))))
 
 (defun pixel-color (x y)
@@ -81,7 +86,12 @@
         (assert (> (first hover) (first normal)))
         (assert (= 255 (fourth hover))))))
   (with-frame (context 720 520)
-    (glass-button "Glass" :id :glass :background "#c00000" :opacity 0.35 :width (fixed 160) :height (fixed 50)))
+    (glass-button
+     "Glass"
+     :id :glass :background "#c00000"
+     :opacity 0.35
+     :width (fixed 160)
+     :height (fixed 50)))
   (gl-begin-gpu-frame gl-gpu)
   (renderer-clip renderer (box-make :width 720 :height 520))
   (renderer-polygons renderer '#(#((0 . 0) (720 . 0) (720 . 520) (0 . 520))) "#204060" 1)
@@ -96,27 +106,27 @@
 
 (defun test-backdrop-frost (gl-gpu renderer context)
   ;; No built-in toolkit parent: the backdrop is an independent capability.
-  (register-toolkit :test-backdrop
-    :geometry (lambda (widget)
-                (declare (ignore widget)) (make-geometry))
-    :paint (lambda (target node)
-             (let ((widget (element-content node)) (box (element-box node)))
-               ;; Draw the backdrop after the frame's opaque background clear.
-               (dotimes (stripe 90)
-                 (let ((x (* stripe 8)))
-                   (renderer-polygons target (vector (vector (cons x 0) (cons (+ x 8) 0)
-                                            (cons (+ x 8) 520) (cons x 520))) (if (evenp stripe) "#000000" "#ffffff") 1)))
-               (renderer-backdrop-effect target box 0 (widget-frost widget))
-               (renderer-shape target box 0 (widget-background widget) (widget-opacity widget)))))
+  (register-toolkit :test-backdrop :geometry (lambda (widget)
+                                               (declare (ignore widget)) (make-geometry))
+                    :paint (lambda (target node)
+                             (let ((widget (element-content node))
+                                   (box (element-box node)))
+                               ;; Draw the backdrop after the frame's opaque background clear.
+                               (dotimes (stripe 90)
+                                 (let ((x (* stripe 8)))
+                                   (renderer-polygons target (vector (vector (cons x 0) (cons (+ x 8) 0)
+                                                                             (cons (+ x 8) 520) (cons x 520))) (if (evenp stripe) "#000000" "#ffffff") 1)))
+                               (renderer-backdrop-effect target box 0 (widget-frost widget))
+                               (renderer-shape target box 0 (widget-background widget) (widget-opacity widget)))))
   (labels ((contrast (frost opacity)
              (with-frame (context 720 520)
                (column (:width (grow) :height (grow))
                  (with-toolkit (:test-backdrop)
                    (panel
-                    (:position :absolute :offset-x 40 :offset-y 40
-                     :width (fixed 200) :height (fixed 120)
-                     :background "#606060" :opacity opacity
-                     :frost frost :radius 0)))))
+                       (:position :absolute :offset-x 40 :offset-y 40
+                                  :width (fixed 200) :height (fixed 120)
+                                  :background "#606060" :opacity opacity
+                                  :frost frost :radius 0)))))
              (gl-begin-gpu-frame gl-gpu)
              (renderer-clip renderer (box-make :width 720 :height 520))
              (%paint-frame renderer context)
@@ -230,7 +240,8 @@
     (labels ((scene ()
                (gl-begin-gpu-frame gl-gpu)
                (renderer-clip renderer (box-make :width clip-width :height 130))
-               (when extra (renderer-polygons renderer contours color 1))
+               (when extra
+                 (renderer-polygons renderer contours color 1))
                (renderer-text renderer (renderer-font renderer) text 40 70 "#ffffff")
                (dolist (x '(30 400 185 60))
                  (let ((box (box-make :x x :y 30 :width 160 :height 80)))
@@ -254,9 +265,12 @@
                           (setf (symbol-function 'gl-backdrop-area)
                                 (lambda (target box frost)
                                   (declare (ignore box frost))
-                                  (box-make :width (gl-gpu-width target) :height (gl-gpu-height target))))
-                          (assert (every (lambda (a b) (<= (abs (- a b)) 1)) cached (scene))))
-                     (setf (symbol-function 'gl-backdrop-area) area))))))
+                                  (box-make :width (gl-gpu-width target)
+                                            :height (gl-gpu-height target))))
+                          (assert (every (lambda (a b) (<= (abs (- a b)) 1))
+                                         cached (scene))))
+                     (setf (symbol-function 'gl-backdrop-area)
+                           area))))))
       (check)
       ;; Mutate the same input objects to catch aliases in retained cache keys.
       (setf (char text 0) #\c)
@@ -287,9 +301,8 @@
       (gl-allocate-backdrop gl-gpu area (list index)))
     (assert (<= (gl-gpu-backdrop-bytes gl-gpu) (* 32 1024 1024))))
   (let ((textures
-          (loop :for entry :being :the :hash-values
-                  :of (gl-gpu-backdrops gl-gpu)
-                :collect (gl-backdrop-texture entry))))
+         (loop :for entry :being :the :hash-values :of (gl-gpu-backdrops gl-gpu)
+               :collect (gl-backdrop-texture entry))))
     (gl-clear-backdrops gl-gpu)
     (dolist (texture textures)
       (assert (zerop (cffi:foreign-funcall "glIsTexture" :uint texture :unsigned-char)))))
@@ -302,7 +315,8 @@
   (dolist (page '(:controls :editing :layout :scroll :styles :menus))
     (setf (%lui.example.demo::gallery-page gallery) page)
     (dolist (point '((20 120) (180 120) (100 210) (500 210)))
-      (with-frame (context 720 520 :events (vector (event-make :kind :move :x (first point) :y (second point))))
+      (with-frame (context 720 520
+                           :events (vector (event-make :kind :move :x (first point) :y (second point))))
         (%lui.example.demo:draw gallery))
       (gl-begin-gpu-frame gl-gpu)
       (%paint-frame renderer context)
@@ -318,7 +332,8 @@
   (let ((fallback (%lui.tests.render-support:make-forward-renderer :font (renderer-font renderer) :target renderer :surface-p t :clip-p t :text-p t :backdrop-p t)))
     (unwind-protect
          (progn
-           (setf (%lui.example.demo::gallery-toolkit gallery) lui.toolkit:garnet)
+           (setf (%lui.example.demo::gallery-toolkit gallery)
+                 lui.toolkit:garnet)
            (dolist (scale '(1 3/2))
              (setf (gl-gpu-logical-width gl-gpu) (/ 720 scale)
                    (gl-gpu-logical-height gl-gpu) (/ 520 scale))
@@ -343,12 +358,15 @@
        #+sbcl (modes (sb-int:get-floating-point-modes))
        (gl-gpu (gl-open-gpu nil nil font 720 520))
        (renderer (gl-gpu-renderer gl-gpu))
-       (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width))))
+       (context (make-context
+                 :measure (lambda (widget width)
+                            (%measure-widget renderer widget width))))
        (gallery (%lui.example.demo:make-gallery))
        (*unit* 8))
   (unwind-protect
        (progn
-         #+sbcl (assert (equal modes (sb-int:get-floating-point-modes)))
+         #+sbcl
+         (assert (equal modes (sb-int:get-floating-point-modes)))
          (test-surface-cache gl-gpu renderer)
          (test-opaque-compositing gl-gpu renderer context)
          (test-fractional-resolution gl-gpu renderer)

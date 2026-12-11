@@ -33,10 +33,14 @@
          (progn
            (handler-case
                (or *library*
-                   (setf *library* (cffi:load-foreign-library (or (uiop:getenv "LUI_DAW_AUDIO_LIBRARY") 'sdl-audio))))
-             (error (condition) (error 'audio-error :message (format nil "Install SDL2 audio: ~A" condition))))
+                   (setf *library*
+                         (cffi:load-foreign-library
+                          (or (uiop:getenv "LUI_DAW_AUDIO_LIBRARY") 'sdl-audio))))
+             (error (condition)
+               (error 'audio-error :message (format nil "Install SDL2 audio: ~A" condition))))
            (main-ready)
-           (when (minusp (init-audio #x10)) (error 'audio-error :message (last-error)))
+           (when (minusp (init-audio #x10))
+             (error 'audio-error :message (last-error)))
            (setf initialized t)
            (cffi:with-foreign-object (spec '(:struct audio-spec))
              (dotimes (i (cffi:foreign-type-size '(:struct audio-spec)))
@@ -46,13 +50,17 @@
                (setf frequency (player-rate player)
                      format #+big-endian #x9120 #-big-endian #x8120
                      channels 1 samples 1024))
-             (setf (player-device player) (open-device (cffi:null-pointer) 0 spec (cffi:null-pointer) 0)))
-           (unless (active-p player) (error 'audio-error :message (last-error)))
+             (setf (player-device player)
+                   (open-device (cffi:null-pointer) 0 spec (cffi:null-pointer) 0)))
+           (unless (active-p player)
+             (error 'audio-error :message (last-error)))
            (pump player song)
            (pause-device (player-device player) 0)
            (setf success t)
            player)
-      (unless success (if (active-p player) (close-player player) (when initialized (quit-audio #x10)))))))
+      (unless success
+        (if (active-p player) (close-player player)
+            (when initialized (quit-audio #x10)))))))
 
 (defun queue-samples (device samples)
   "Copy one mixed block to the native SDL queue."

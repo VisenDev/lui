@@ -10,7 +10,8 @@
   (width nil :type (or null real)) (grab nil :type (or null real))
   (collapsed (make-hash-table :test 'equal) :type hash-table)
   (nodes (make-hash-table :test 'equal) :type hash-table)
-  (rows (make-array 0 :element-type 'entry :adjustable t :fill-pointer 0) :type (vector entry)))
+  (rows (make-array 0 :element-type 'entry :adjustable t :fill-pointer 0)
+        :type (vector entry)))
 (fn (id list) ((name symbol) &optional ((key object-id) nil))
   "Construct a debugger-owned widget ID from NAME and optional KEY."
   (list :lui.debug name key))
@@ -32,14 +33,19 @@
                (let* ((explicit (element-id node))
                       (anchor (or explicit anchor))
                       (path (if explicit nil path))
-                      (key (if explicit (list :id explicit) (list :path anchor (reverse path)))))
+                      (key (if explicit (list :id explicit)
+                               ;; else
+                               (list :path anchor (reverse path)))))
                  (setf (gethash key (debugger-state-nodes state)) node)
                  (when shown
-                   (vector-push-extend (make-entry :node node :key key :depth depth) (debugger-state-rows state)))
+                   (vector-push-extend
+                    (make-entry :node node :key key :depth depth)
+                    (debugger-state-rows state)))
                  (loop :for child :across (element-children node)
                        :for index :from 0
                        :do (visit child anchor (cons index path) (1+ depth)
-                                  (and shown (not (gethash key (debugger-state-collapsed state))))))))))
+                                  (and shown
+                                       (not (gethash key (debugger-state-collapsed state))))))))))
     (visit root nil nil 0 t))
   (unless (gethash (debugger-state-selected state) (debugger-state-nodes state))
     (setf (debugger-state-selected state) nil))
@@ -47,48 +53,59 @@
 
 (fn (box-label string) ((box box))
   "Format solved box coordinates and dimensions for the property panel."
-  (format nil "(~,2F, ~,2F) ~,2F x ~,2F" (box-x box) (box-y box) (box-width box) (box-height box)))
+  (format nil "(~,2F, ~,2F) ~,2F x ~,2F"
+          (box-x box) (box-y box) (box-width box) (box-height box)))
 
 (fn (clipped-p boolean) ((node element))
   "Report whether a node's solved box is partly removed by its clip."
   (let ((box (element-box node))
         (clip (element-clip node)))
     (not (and (= (box-x box) (box-x clip)) (= (box-y box) (box-y clip))
-              (= (box-width box) (box-width clip)) (= (box-height box) (box-height clip))))))
+              (= (box-width box) (box-width clip))
+              (= (box-height box) (box-height clip))))))
 
 (fn (offscreen-p boolean) ((node element))
   "Report whether a node's solved clip has no visible area."
-  (or (zerop (box-width (element-clip node))) (zerop (box-height (element-clip node)))))
+  (or (zerop (box-width (element-clip node)))
+      (zerop (box-height (element-clip node)))))
 
 (fn (preview string) ((text string))
   "Produce a short single-line preview of a widget's text or content."
   (let ((text (subseq text 0 (min 40 (length text)))))
-    (map 'string (lambda (char) (if (< (char-code char) 32) #\Space char)) text)))
+    (map 'string (lambda (char)
+                   (if (< (char-code char) 32) #\Space char)) text)))
 
 (fn (caption string) ((node element))
   "Describe an element for its row in the debugger tree."
   (let* ((widget (element-content node))
-         (kind (if (widget-p widget) (widget-kind widget) (element-direction node)))
-         (name (or (widget-key (element-id node)) (when (widget-p widget) (preview (widget-text widget))) ""))
+         (kind (if (widget-p widget) (widget-kind widget)
+                   ;; else
+                   (element-direction node)))
+         (name (or (widget-key (element-id node))
+                   (when (widget-p widget) (preview (widget-text widget)))
+                   ""))
          (status (cond ((offscreen-p node) " [offscreen]")
                        ((clipped-p node) " [clipped]") (t "")))
          (*print-level* 2)
          (*print-length* 4))
     (memoized
      (list :caption kind name status *package* *print-case*
-           *print-base* *print-radix* *print-pretty* *print-circle* *readtable*)
+           *print-base*
+           *print-radix* *print-pretty* *print-circle* *readtable*)
      (lambda () (format nil "~A ~A~A" kind name status)))))
 
 (fn (sizing-label string) ((rule sizing))
   "Format a sizing policy's kind, value, and bounds for inspection."
   (format nil "~A ~A [~A, ~A]" (sizing-kind rule)
-          (sizing-value rule) (sizing-minimum rule) (or (sizing-maximum rule) "none")))
+          (sizing-value rule) (sizing-minimum rule)
+          (or (sizing-maximum rule) "none")))
 
 (fn (property-atom t) ((value t))
   "Keep short printable atoms and replace other objects in list previews."
   (cond
     ((stringp value) (subseq value 0 (min 32 (length value))))
-    ((or (null value) (numberp value) (symbolp value) (characterp value)) value)
+    ((or (null value) (numberp value) (symbolp value) (characterp value))
+     value)
     (t :object)))
 
 (fn (list-property-text string) ((value cons))
@@ -110,9 +127,14 @@
 (fn (property-text string) ((value t))
   "Convert a property value into text suitable for the debugger panel."
   (cond
-    ((stringp value) (if (> (length value) 160) (concatenate 'string (subseq value 0 160) "...") value))
+    ((stringp value)
+     (if (> (length value) 160)
+         (concatenate 'string (subseq value 0 160) "...")
+         ;; else
+         value))
 
-    ((or (null value) (numberp value) (symbolp value) (characterp value)) (format nil "~S" value))
+    ((or (null value) (numberp value) (symbolp value) (characterp value))
+     (format nil "~S" value))
 
     ((consp value) (list-property-text value))
     ((vectorp value) (format nil "Vector (~D items)" (length value)))
@@ -131,44 +153,70 @@
   "Declare a titled group of property name/value rows within WIDTH."
   (let ((accent (getf (toolkit-defaults) :accent "#258bff")))
     (row (:id title :width (grow) :gap (units 0.5f0))
-      (label "—" :width (fixed (units 2)) :font-size 14 :foreground accent)
+      (label "—" :width (fixed (units 2)) :font-size 14
+             :foreground accent)
       (label title :width (grow) :font-size 14 :font-weight :bold :foreground accent)))
   (dolist (pair pairs)
     (when pair
       (let* ((stacked (< width (resolve-units (units 32))))
              (key (id :property (list title (first pair))))
-             (*parent* (emit (make-element :id key :width (grow) :direction (if stacked :column :row)
-                                           :gap (if stacked 0 (resolve-units (units 1)))))))
+             (*parent* (emit (make-element :id key :width (grow)
+                                           :direction (if stacked :column
+                                                          ;; else
+                                                          :row)
+                                           :gap (if stacked 0
+                                                    ;; else
+                                                    (resolve-units (units 1)))))))
         (label (concatenate 'string (first pair) ":")
-          :width (if stacked (grow) (fixed (units 13))) :font-size 14 :font-weight :bold)
-        (label (property-text (second pair)) :width (grow) :font-size 14 :font-weight :normal))))
+               :width (if stacked (grow) (fixed (units 13)))
+               :font-size 14 :font-weight :bold)
+        (label (property-text (second pair))
+               :width (grow) :font-size 14
+               :font-weight :normal))))
   (values))
 
 (fn (layout-details (values)) ((node element) (width real) (container boolean))
   "Describe sizing, flow, clipping, and scrolling for the selected element."
   (properties "Layout" width
-              (list "Width" (sizing-label (element-width node))) (list "Height" (sizing-label (element-height node)))
-              (when (or container (plusp (element-padding node)) (plusp (element-gap node)))
+              (list "Width" (sizing-label (element-width node)))
+              (list "Height" (sizing-label (element-height node)))
+              (when (or container (plusp (element-padding node))
+                        (plusp (element-gap node)))
                 (list "Flow" (format nil "~A; padding ~A; gap ~A"
-                                     (element-direction node) (element-padding node) (element-gap node))))
+                                     (element-direction node)
+                                     (element-padding node)
+                                     (element-gap node))))
               (when container
-                (list "Alignment" (format nil "main ~A; cross ~A" (element-align node) (element-cross-align node))))
+                (list "Alignment" (format nil "main ~A; cross ~A"
+                                          (element-align node)
+                                          (element-cross-align node))))
               (when (or (not (eq (element-position node) :automatic))
-                        (not (zerop (element-offset-x node))) (not (zerop (element-offset-y node))))
+                        (not (zerop (element-offset-x node)))
+                        (not (zerop (element-offset-y node))))
                 (list "Position" (format nil "~A; offset ~A / ~A"
-                                         (element-position node) (element-offset-x node) (element-offset-y node))))
-              (when (or (element-clip-p node) (element-scroll-p node) (element-scrollbar-p node))
-                (list "Clipping" (format nil "children ~A; scrollbar ~A (~A)" (element-clip-p node)
-                                         (element-scrollbar-p node) (element-scrollbar-width node))))
+                                         (element-position node)
+                                         (element-offset-x node)
+                                         (element-offset-y node))))
+              (when (or (element-clip-p node) (element-scroll-p node)
+                        (element-scrollbar-p node))
+                (list "Clipping" (format nil "children ~A; scrollbar ~A (~A)"
+                                         (element-clip-p node)
+                                         (element-scrollbar-p node)
+                                         (element-scrollbar-width node))))
               (when (or (element-scroll-p node)
-                        (not (zerop (element-scroll-x node))) (not (zerop (element-scroll-y node))))
-                (list "Scroll" (format nil "enabled ~A; ~,2F / ~,2F; max Y ~,2F" (element-scroll-p node)
-                                       (element-scroll-x node) (element-scroll-y node) (element-scroll-limit-y node)))))
+                        (not (zerop (element-scroll-x node)))
+                        (not (zerop (element-scroll-y node))))
+                (list "Scroll" (format nil "enabled ~A; ~,2F / ~,2F; max Y ~,2F"
+                                       (element-scroll-p node)
+                                       (element-scroll-x node)
+                                       (element-scroll-y node)
+                                       (element-scroll-limit-y node)))))
   (values))
 
 (fn (input-details (values)) ((node element) (width real) (widget t) (node-id object-id) (focused boolean))
   "Describe input eligibility and the selected element's current interaction state."
-  (properties "Input" width
+  (properties
+   "Input" width
    (list "Flags"
          (flag-label
           (list (cons "Interactive" (element-interactive-p node))
@@ -178,9 +226,11 @@
           "None"))
    (list "State"
          (flag-label
-          (list (cons "Focused" focused) (cons "Focus ring" (and focused (context-focus-visible-p *context*)))
+          (list (cons "Focused" focused)
+                (cons "Focus ring" (and focused (context-focus-visible-p *context*)))
                 (cons "Hovered" (hovered-p node-id))
-                (cons "Pressed" (and node-id (equal node-id (context-active *context*)))))
+                (cons "Pressed" (and node-id
+                                     (equal node-id (context-active *context*)))))
           "Idle")))
   (values))
 
@@ -190,21 +240,33 @@
          (node-id (element-id node))
          (container (plusp (length (element-children node))))
          (focused (and node-id (equal node-id (context-focus *context*)))))
-    (label (caption node) :width (grow) :font-size 14 :font-weight :bold)
+    (label (caption node)
+           :width (grow) :font-size 14 :font-weight :bold)
     (properties "Geometry" width
-                (list "Bounds" (box-label (element-box node))) (list "Clip" (box-label (element-clip node))))
+                (list "Bounds" (box-label (element-box node)))
+                (list "Clip" (box-label (element-clip node))))
     (layout-details node width container)
     (when (widget-p widget)
       (properties "Appearance" width
-                  (list "Toolkit" (widget-style widget)) (list "Foreground" (widget-foreground widget))
-                  (list "Background" (widget-background widget)) (list "Accent" (widget-accent widget))
+                  (list "Toolkit" (widget-style widget))
+                  (list "Foreground" (widget-foreground widget))
+                  (list "Background" (widget-background widget))
+                  (list "Accent" (widget-accent widget))
                   (list "Surface" (format nil "opacity ~A; radius ~A; frost ~A"
-                                          (widget-opacity widget) (widget-radius widget) (widget-frost widget)))
-                  (list "Font" (format nil "~A ~A ~A" (widget-font-family widget)
-                                       (widget-font-weight widget) (widget-font-size widget)))))
-    (properties "Content" width (list "ID" (widget-key node-id))
+                                          (widget-opacity widget)
+                                          (widget-radius widget)
+                                          (widget-frost widget)))
+                  (list "Font" (format nil "~A ~A ~A"
+                                       (widget-font-family widget)
+                                       (widget-font-weight widget)
+                                       (widget-font-size widget)))))
+    (properties "Content" width
+                (list "ID" (widget-key node-id))
                 (list "Kind" (format nil "~A; ~D children"
-                                     (if (widget-p widget) (widget-kind widget) (element-direction node))
+                                     (if (widget-p widget)
+                                         (widget-kind widget)
+                                         ;; else
+                                         (element-direction node))
                                      (length (element-children node))))
                 (list "Text" (if (widget-p widget) (widget-text widget) ""))
                 (list "Value" (when (widget-p widget) (widget-display-value widget))))
@@ -215,9 +277,12 @@
   "Declare a noninteractive overlay around the selected application's element."
   (when (and (plusp (box-width box)) (plusp (box-height box)))
     (emit (make-element
-           :id (id name) :position :absolute :offset-x (box-x box) :offset-y (box-y box) :width (fixed (box-width box))
-           :height (fixed (box-height box)) :content (make-widget :kind :highlight :style (current-toolkit)
-                                 :background "#ffb347" :accent accent :opacity opacity)))))
+           :id (id name) :position :absolute :offset-x (box-x box)
+           :offset-y (box-y box) :width (fixed (box-width box))
+           :height (fixed (box-height box))
+           :content (make-widget :kind :highlight :style (current-toolkit)
+                                 :background "#ffb347"
+                                 :accent accent :opacity opacity)))))
 
 (fn (close-details real) ((state debugger-state))
   "Close the selected-node details pane and clear its resize gesture."
@@ -235,7 +300,8 @@
       (when index
         (let ((top (* index step))
               (viewport (max step (- height (resolve-units (units 2))))))
-          (setf offset (max 0 (min top (max offset (- (+ top step) viewport)))))
+          (setf offset
+                (max 0 (min top (max offset (- (+ top step) viewport)))))
           (scroll-to (id :tree) 0 offset)))))
   offset)
 
@@ -243,17 +309,28 @@
     ((state debugger-state) (width real) (step real) (index integer) (entry entry) (node element) (key list))
   "Declare one visible debugger tree row with indentation, collapse control, and selection."
   (row (:id (id :tree-row key) :position :absolute :offset-y (* index step)
-        :width (grow) :height (fixed step) :gap (units 0.25f0) :cross-align :center)
+            :width (grow) :height (fixed step)
+            :gap (units 0.25f0) :cross-align :center)
 
     ;; Reserve indentation before the collapse control and row caption.
-    (emit (make-element :width (fixed (min (/ width 3) (resolve-units (units (* 2 (entry-depth entry))))))))
+    (emit (make-element
+           :width
+           (fixed (min (/ width 3)
+                       (resolve-units (units (* 2 (entry-depth entry))))))))
 
     ;; Only branches can collapse; leaves reserve the same control width.
     (if (plusp (length (element-children node)))
-      (when
-        (list-item (if (gethash key (debugger-state-collapsed state)) "+" "-")
-          :id (id :collapse key) :width (fixed (units 3)) :height (fixed step))
-          (setf (gethash key (debugger-state-collapsed state)) (not (gethash key (debugger-state-collapsed state))))
+        (when
+            (list-item
+             (if (gethash key (debugger-state-collapsed state))
+                 "+"
+                 ;; else
+                 "-")
+             :id (id :collapse key)
+             :width (fixed (units 3))
+             :height (fixed step))
+          (setf (gethash key (debugger-state-collapsed state))
+                (not (gethash key (debugger-state-collapsed state))))
           (request-frame))
 
         ;; else
@@ -261,8 +338,12 @@
 
     ;; Selecting a new row reveals details; selecting it again closes them.
     (when
-      (list-item (caption node)
-        :id (id :row key) :width (grow) :height (fixed step) :selected-p (equal key (debugger-state-selected state)))
+        (list-item
+         (caption node)
+         :id (id :row key)
+         :width (grow)
+         :height (fixed step)
+         :selected-p (equal key (debugger-state-selected state)))
       (if (equal key (debugger-state-selected state))
           (close-details state)
           ;; else
@@ -273,12 +354,19 @@
 
 (fn (tree (values)) ((state debugger-state) (width real))
   "Declare only the visible debugger tree rows while preserving tree scroll extent."
-  (panel (:id (id :tree) :width (grow) :height (grow) :scroll-p t :padding (units 1) :opacity 1 :radius 0 :frost 0)
+  (panel (:id (id :tree) :width (grow) :height (grow)
+              :scroll-p t :padding (units 1) :opacity 1
+              :radius 0 :frost 0)
     (let* ((rows (debugger-state-rows state))
-           (step (resolve-units (units (if (context-text-mode-p *context*) 1 3))))
+           (step (resolve-units
+                  (units (if (context-text-mode-p *context*) 1 3))))
            (viewport (previous-box (id :tree)))
-           (height (if viewport (box-height viewport) (/ (context-viewport-height *context*) 2)))
-           (offset (reveal-selection state rows step height (nth-value 1 (scroll-position (id :tree)))))
+           (height (if viewport (box-height viewport)
+                       ;; else
+                       (/ (context-viewport-height *context*) 2)))
+           (offset (reveal-selection
+                    state rows step height
+                    (nth-value 1 (scroll-position (id :tree)))))
            (limit (max 0 (- (* step (length rows)) height)))
            (first (max 0 (floor (min offset limit) step)))
            (end (min (length rows) (+ first (ceiling height step) 1))))
@@ -287,7 +375,8 @@
               :for entry := (aref rows index)
               :for node := (entry-node entry)
               :for key := (entry-key entry)
-              :do (debugger-tree-row state width step index entry node key)))))
+              :do (debugger-tree-row state width step index entry
+                                     node key)))))
   (values))
 
 (fn (debugger-width real) ((state debugger-state))
@@ -303,42 +392,54 @@
 
     ;; Apply drag or keyboard resize input within the viewport bounds.
     (loop :for event :across (events-for (id :resize)) :do
-          (when (or (eq (event-kind event) :cancel) (and (eq (event-kind event) :move) (not (event-dragging-p event))))
+          (when (or (eq (event-kind event) :cancel)
+                    (and (eq (event-kind event) :move)
+                         (not (event-dragging-p event))))
             (setf (debugger-state-grab state) nil))
-          (when (or (and (eq (event-kind event) :press) (eq (event-button event) :primary))
-                    (and (debugger-state-grab state) (member (event-kind event) '(:move :release)))
+          (when (or (and (eq (event-kind event) :press)
+                         (eq (event-button event) :primary))
+                    (and (debugger-state-grab state)
+                         (member (event-kind event) '(:move :release)))
                     (and (eq (event-kind event) :key)
-                         (member (event-key event) '(lui.key:left lui.key:right lui.key:home lui.key:end))))
+                         (member (event-key event)
+                                 '(lui.key:left lui.key:right lui.key:home lui.key:end))))
             (case (event-kind event)
               (:press
                (setf (debugger-state-grab state) (- (event-x event) (- window width))
                      (context-focus *context*) (id :resize)))
-              ((:move :release) (setf width (+ (- window (event-x event)) (debugger-state-grab state)))
-               (when (eq (event-kind event) :release) (setf (debugger-state-grab state) nil)))
+              ((:move :release)
+               (setf width (+ (- window (event-x event)) (debugger-state-grab state)))
+               (when (eq (event-kind event) :release)
+                 (setf (debugger-state-grab state) nil)))
               (:key
                (case (event-key event)
                  (lui.key:left (incf width (resolve-units (units 2))))
                  (lui.key:right (decf width (resolve-units (units 2))))
                  (lui.key:home (setf width minimum))
-                 (lui.key:end (setf width maximum))
+                 (lui.key:end (setf width
+                                    maximum))
                  (otherwise nil))) (otherwise nil))
             (setf width (min maximum (max minimum width))
                   (debugger-state-width state) (/ width *unit*))
             (request-frame)))
 
     ;; A lost pointer capture must not leave a stale drag offset.
-    (unless (equal (context-active *context*) (id :resize)) (setf (debugger-state-grab state) nil))
+    (unless (equal (context-active *context*) (id :resize))
+      (setf (debugger-state-grab state) nil))
     width))
 
 (fn (resize-handle element) ((width real))
   "Declare and route input for the debugger's horizontal resize handle."
   (let ((size (resolve-units (units 1))))
-    (emit (make-element :id (id :resize) :interactive-p t :pointer-focus-p t :position :absolute
-           :offset-y (context-page-top *context*) :offset-x (max 0 (- (context-width *context*) width (/ size 2)))
+    (emit (make-element
+           :id (id :resize) :interactive-p t :pointer-focus-p t
+           :position :absolute :offset-y (context-page-top *context*)
+           :offset-x (max 0 (- (context-width *context*) width (/ size 2)))
            :width (fixed size) :height (fixed (context-viewport-height *context*))
-           :content (apply #'make-widget :kind :splitter
-                           :style (current-toolkit) :value (/ width (max 1 (context-width *context*)))
-                           :text "Debugger width" (toolkit-defaults))))))
+           :content (apply #'make-widget :kind :splitter :style (current-toolkit)
+                           :value (/ width (max 1 (context-width *context*)))
+                           :text "Debugger width"
+                           (toolkit-defaults))))))
 
 (fn (details-height real) ((state debugger-state) (maximum (real 0 *)))
   "Resolve the selected-node details height within the debugger pane."
@@ -353,12 +454,17 @@
 
     ;; Resize from the saved grab position or from keyboard increments.
     (loop :for event :across (events-for (id :details-resize)) :do
-          (when (or (eq (event-kind event) :cancel) (and (eq (event-kind event) :move) (not (event-dragging-p event))))
+          (when (or (eq (event-kind event) :cancel)
+                    (and (eq (event-kind event) :move)
+                         (not (event-dragging-p event))))
             (setf (debugger-state-details-grab state) nil))
-          (when (or (and (eq (event-kind event) :press) (eq (event-button event) :primary))
-                    (and (debugger-state-details-grab state) (member (event-kind event) '(:move :release)))
+          (when (or (and (eq (event-kind event) :press)
+                         (eq (event-button event) :primary))
+                    (and (debugger-state-details-grab state)
+                         (member (event-kind event) '(:move :release)))
                     (and (eq (event-kind event) :key)
-                         (member (event-key event) '(lui.key:up lui.key:down lui.key:home lui.key:end))))
+                         (member (event-key event)
+                                 '(lui.key:up lui.key:down lui.key:home lui.key:end))))
             (case (event-kind event)
               (:press
                (setf (debugger-state-details-grab state) (cons (event-y event) height)
@@ -366,7 +472,8 @@
               ((:move :release)
                (setf height (+ (cdr (debugger-state-details-grab state))
                                (- (car (debugger-state-details-grab state)) (event-y event))))
-               (when (eq (event-kind event) :release) (setf (debugger-state-details-grab state) nil)))
+               (when (eq (event-kind event) :release)
+                 (setf (debugger-state-details-grab state) nil)))
               (:key
                (case (event-key event)
                  (lui.key:up (incf height (resolve-units (units 2))))
@@ -385,15 +492,20 @@
             (request-frame)))
 
     ;; Clear the retained grab when another widget owns capture.
-    (unless (equal (context-active *context*) (id :details-resize)) (setf (debugger-state-details-grab state) nil))
+    (unless (equal (context-active *context*) (id :details-resize))
+      (setf (debugger-state-details-grab state) nil))
     height))
 
 (fn (details-divider element) ((height real))
   "Declare and route input for the details pane's resize divider."
-  (emit (make-element :id (id :details-resize) :interactive-p t :pointer-focus-p t
-         :width (grow) :height (fixed (units 1)) :content (apply #'make-widget :kind :splitter
-                         :style (current-toolkit) :orientation :horizontal :text "Properties height"
-                         :value (/ height (max 1 (context-viewport-height *context*))) (toolkit-defaults)))))
+  (emit (make-element
+         :id (id :details-resize) :interactive-p t :pointer-focus-p t
+         :width (grow) :height (fixed (units 1))
+         :content (apply #'make-widget :kind :splitter :style (current-toolkit) :orientation :horizontal
+                         :text "Properties height"
+                         :value
+                         (/ height (max 1 (context-viewport-height *context*)))
+                         (toolkit-defaults)))))
 
 (fn (debugger-header-height real) ((header element) (width real))
   "Measure the fixed debugger heading area for viewport calculations."
@@ -408,15 +520,30 @@
            (+ title-padding
               (nth-value 1
                          (funcall (element-measure title) (element-content title)
-                                  (max 0 (- width close-width close-padding (element-gap header) title-padding)))))))))
+                                  (max 0 (- width close-width close-padding
+                                            (element-gap header)
+                                            title-padding)))))))))
 
 (fn (debugger-property-pane (values)) ((node element) (width real) (height real))
   "Declare the selected node's property pane and its close control."
-  (column (:id (id :property-pane) :width (grow) :height (fixed height) :gap (units 0.5f0))
-    (row (:width (grow) :gap (units 0.5f0) :cross-align :center) (label "Properties" :width (grow))
-      (button "×" :id (id :close-details) :width (fixed (units 5)) :font-size 14 :accessible-name "Close details"))
-    (panel (:id (id :details) :width (grow) :height (grow) :scroll-p t :padding (units 1)
-                :gap (if (context-text-mode-p *context*) 0 (resolve-units (units 0.25f0)))
+  (column (:id (id :property-pane) :width (grow)
+               :height (fixed height) :gap (units 0.5f0))
+    (row (:width (grow) :gap (units 0.5f0)
+                 :cross-align :center)
+      (label "Properties" :width (grow))
+      (button
+       "×"
+       :id (id :close-details)
+       :width (fixed (units 5))
+       :font-size 14
+       :accessible-name "Close details"))
+    (panel (:id (id :details)
+                :width (grow) :height (grow)
+                :scroll-p t :padding (units 1)
+                :gap (if (context-text-mode-p *context*)
+                         0
+                         ;; else
+                         (resolve-units (units 0.25f0)))
                 :opacity 1 :radius 0 :frost 0)
       (details node width)))
   (values))
@@ -424,24 +551,33 @@
 (fn (debugger (or null element)) ((state debugger-state) (width real))
   "Declare the debugger overlay, tree, resize controls, and optional details."
   (when (activated-p (id :close-details)) (close-details state))
-  (panel (:id (id :debugger) :interactive-p t :keyboard-focus-p nil :position :absolute
-              :offset-y (context-page-top *context*) :offset-x (- (context-width *context*) width)
-              :width (fixed width) :height (fixed (context-viewport-height *context*))
-              :padding (units 1) :gap (units 0.5f0) :opacity 1 :radius 0 :frost 0)
+  (panel (:id (id :debugger) :interactive-p t
+              :keyboard-focus-p nil :position :absolute :offset-y (context-page-top *context*)
+              :offset-x (- (context-width *context*) width)
+              :width (fixed width)
+              :height (fixed (context-viewport-height *context*))
+              :padding (units 1) :gap (units 0.5f0) :opacity 1
+              :radius 0 :frost 0)
     (let ((header nil))
       (row (:id (id :header) :width (grow) :gap (units 0.5f0))
-        (setf header *parent*) (label "Layout debugger" :width (grow))
+        (setf header *parent*)
+        (label "Layout debugger" :width (grow))
         (when (button "Close" :id (id :close))
           (setf (debugger-state-open-p state) nil)
           (request-frame)))
-      (let* ((header-height (debugger-header-height header (- width (resolve-units (units 2)))))
+      (let* ((header-height
+              (debugger-header-height
+               header (- width (resolve-units (units 2)))))
              ;; Root/tree padding, three gaps and the divider also need room.
-             (maximum (max 0 (- (context-viewport-height *context*) header-height (resolve-units (units 6.5f0)))))
+             (maximum (max 0 (- (context-viewport-height *context*) header-height
+                                (resolve-units (units 6.5f0)))))
              (height (details-height state maximum)))
         (setf (element-height header) (fit header-height))
         (tree state width)
         (let ((node (gethash (debugger-state-selected state) (debugger-state-nodes state))))
-          (cond (node (details-divider height) (debugger-property-pane node width height))
+          (cond (node
+                 (details-divider height)
+                 (debugger-property-pane node width height))
                 (t (label "Select a tree row for properties." :width (grow) :font-size 14))))))))
 
 (fn (draw-debugger (or null element)) ((state debugger-state) (toolkit symbol) (previous (or null element)))
@@ -451,12 +587,14 @@
     (snapshot state previous)
     (with-toolkit (toolkit)
       (let* ((hover (widget-key (context-hover *context*)))
-             (key (when (and (consp hover) (eq (first hover) :lui.debug) (member (second hover) '(:row :collapse)))
+             (key (when (and (consp hover) (eq (first hover) :lui.debug)
+                             (member (second hover) '(:row :collapse)))
                     (third hover)))
              (node (gethash key (debugger-state-nodes state))))
         (when node
           (highlight (element-box node) :bounds 0.18f0 "#ff8c00")
-          (when (clipped-p node) (highlight (element-clip node) :clip 0 "#00c0ff")))
+          (when (clipped-p node)
+            (highlight (element-clip node) :clip 0 "#00c0ff")))
         (let ((width (debugger-width state)))
           (debugger state width)
           (resize-handle width))))))
@@ -476,9 +614,13 @@
           (when enabled
             (lambda (previous)
               (let* ((children (element-children (context-root context)))
-                     (first (when (plusp (length children)) (element-content (aref children 0))))
-                     (style (or toolkit (and (widget-p first) (widget-style first)) (current-toolkit))))
+                     (first (when (plusp (length children))
+                              (element-content (aref children 0))))
+                     (style (or toolkit (and (widget-p first)
+                                             (widget-style first))
+                                (current-toolkit))))
                 (draw-debugger state style previous)
-                (unless (debugger-state-open-p state) (setf (context-overlay context) nil))))))
+                (unless (debugger-state-open-p state)
+                  (setf (context-overlay context) nil))))))
     (let ((*context* context)) (request-frame))
     enabled))

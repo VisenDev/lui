@@ -25,20 +25,20 @@
   (unwind-protect (progn (funcall draw) (funcall draw) :done)
     (setf *closed* t)))
 (assert (eq :done (lui.protocols:backend-open
-                   (lambda () (incf *updates*)) :backend :test-engine
-                   :title "Engine" :width 320 :height 200)))
+                   (lambda () (incf *updates*)) :backend :test-engine :title "Engine" :width 320 :height 200)))
 (assert (= *updates* 2))
 (assert *closed*)
 (setf *closed* nil)
 (handler-case
     (lui.protocols:backend-open (lambda () (error "Application failed"))
-      :backend :test-engine :title "Engine" :width 320 :height 200)
+                                :backend :test-engine :title "Engine" :width 320 :height 200)
   (simple-error () nil))
 (assert *closed*)
 
 (let* ((allow-close nil)
        (backend (lui.protocols:backend-create :raw nil :on-close (lambda () allow-close))))
-  (lui.protocols:backend-update backend 100 80 (lambda () (lui.protocols:backend-request-close backend)))
+  (lui.protocols:backend-update backend 100 80
+                                (lambda () (lui.protocols:backend-request-close backend)))
   (lui.protocols:backend-draw backend nil)
   (assert (not (lui.protocols:backend-close-p backend)))
   (setf allow-close t)
@@ -54,7 +54,8 @@
 (asdf:load-system "lui/retained")
 ;; Custom loops may never create shared backend state; RUN still validates rates.
 (assert (handler-case
-            (progn (lui:run (lambda () (error "Must not run")) :backend :test-engine :min-fps 0) nil)
+            (progn (lui:run (lambda () (error "Must not run"))
+                            :backend :test-engine :min-fps 0) nil)
           (lui.protocols:configuration-error () t)))
 (assert (null (find-package "LUI.BACKEND")))
 ;; Contexts share the same state and deadline implementation as raw backends.
@@ -70,7 +71,8 @@
 ;; Readiness means a completed frame, including direct WITH-FRAME users.
 (let ((context (lui:make-context)))
   (assert (not (lui.protocols:backend-ready-p context)))
-  (lui:call-with-frame context 20 10 (lambda () (assert (not (lui.protocols:backend-ready-p context)))))
+  (lui:call-with-frame context 20 10
+                       (lambda () (assert (not (lui.protocols:backend-ready-p context)))))
   (assert (lui.protocols:backend-ready-p context))
   (handler-case
       (lui:call-with-frame context 20 10 (lambda () (error "Aborted frame")))

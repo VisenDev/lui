@@ -10,14 +10,16 @@
     (dolist (spec '(("Keys" :sine 60) ("Bass" :triangle 36) ("Organ" :organ 67)))
       (let ((track (make-track :name (first spec) :wave (second spec))))
         (dotimes (bar 4)
-          (add-note track (+ (third spec) (aref #(0 5 7 0) bar)) (* bar 4) (if (= (third spec) 36) 2 1) 90))
+          (add-note track (+ (third spec) (aref #(0 5 7 0) bar))
+                    (* bar 4) (if (= (third spec) 36) 2 1) 90))
         (vector-push-extend track (song-tracks song))))
     song))
 
 (defun make-editor-session (&rest options)
   "Use a small explicit editing fixture independently of the showcase music."
   (apply #'%lui.example.daw-state:make-session
-         (if (member :song options) options (append options (list :song (editor-song))))))
+         (if (member :song options) options
+             (append options (list :song (editor-song))))))
 
 (defun test-midi ()
   "Exercise channels, velocity-zero off, sustain, retrigger and stop cleanup."
@@ -41,7 +43,8 @@
     (assert (= 1 (note-duration (aref (track-notes track) 3))))
     (midi-event recorder 7.9 #x90 70 100)
     (finish-recording recorder 10)
-    (assert (= 16 (+ (note-start (aref (track-notes track) 4)) (note-duration (aref (track-notes track) 4)))))
+    (assert (= 16 (+ (note-start (aref (track-notes track) 4))
+                     (note-duration (aref (track-notes track) 4)))))
     (midi-event recorder 9 #x90 70 100)
     (finish-recording recorder 10)
     (assert (= 5 (length (track-notes track))))))
@@ -74,7 +77,9 @@
   (let ((found nil))
     (lui:walk-elements
      (lui:context-root context)
-     (lambda (node) (when (equal key (lui:widget-key (lui:element-id node))) (setf found (lui:element-id node)))))
+     (lambda (node)
+       (when (equal key (lui:widget-key (lui:element-id node)))
+         (setf found (lui:element-id node)))))
     (assert found)
     found))
 
@@ -97,7 +102,8 @@
         (assert (= 1/2 (note-duration note))))
       (activate :delete-note)
       (assert (null (%lui.example.daw-demo:session-selected session)))
-      (assert (null (note-at (aref (song-tracks (%lui.example.daw-demo:session-song session)) 0) 61 0)))
+      (assert (null (note-at (aref (song-tracks
+                                    (%lui.example.daw-demo:session-song session)) 0) 61 0)))
       (activate :add-track)
       (assert (= 4 (length (song-tracks (%lui.example.daw-demo:session-song session))))))))
 
@@ -106,10 +112,12 @@
   (let* ((session (make-editor-session))
          (context (%lui.tests.support:make-test-context))
          (lui:*context* context))
-    (setf (lui:context-on-close context) (lambda () (%lui.example.daw-demo:request-session-close session)))
+    (setf (lui:context-on-close context)
+          (lambda () (%lui.example.daw-demo:request-session-close session)))
     (unwind-protect
          (progn
-           (add-note (aref (song-tracks (%lui.example.daw-demo:session-song session)) 0) 79 3 1/2)
+           (add-note (aref (song-tracks (%lui.example.daw-demo:session-song session)) 0)
+                     79 3 1/2)
            (%lui.example.daw-demo:start-recording session)
            (cffi:foreign-funcall "lui_test_fail_read" :void)
            (assert (not (lui.protocols:backend-close-p context t)))
@@ -125,11 +133,13 @@
            (%lui.example.daw-demo:resolve-close session :cancel)
            (assert (%lui.example.daw-state:session-dirty-p session))
            (assert (not (lui.protocols:backend-close-p context t)))
-           (setf (%lui.example.daw-demo:session-path session) "build/daw-midi-close-test")
+           (setf (%lui.example.daw-demo:session-path session)
+                 "build/daw-midi-close-test")
            (%lui.example.daw-demo:resolve-close session :confirm)
            (assert (lui.protocols:backend-close-p context))
            (let ((loaded (load-song "build/daw-midi-close-test.lisp")))
-             (assert (= 1/2 (note-duration (note-at (aref (song-tracks loaded) 0) 79 3))))))
+             (assert (= 1/2 (note-duration
+                             (note-at (aref (song-tracks loaded) 0) 79 3))))))
       (%lui.example.daw-demo:close-session session))))
 
 (defun test-native-midi ()
@@ -150,7 +160,8 @@
            (%lui.example.daw-demo:drain-midi session)
            (%lui.example.daw-demo:stop-recording session)
            (assert (null (%lui.example.daw-demo:session-midi session)))
-           (let ((notes (track-notes (aref (song-tracks (%lui.example.daw-demo:session-song session)) 0))))
+           (let ((notes (track-notes (aref (song-tracks
+                                            (%lui.example.daw-demo:session-song session)) 0))))
              (assert (= 5 (length notes)))
              (assert (= 72 (note-pitch (aref notes 4))))
              (assert (= 1/2 (note-duration (aref notes 4))))))
@@ -204,7 +215,8 @@
   "Read little-endian signed PCM16 without using the demo's writer."
   (with-open-file (stream path :element-type '(unsigned-byte 8))
     (file-position stream skip)
-    (let ((samples (make-array (/ (- (file-length stream) skip) 2) :element-type '(signed-byte 16))))
+    (let ((samples (make-array (/ (- (file-length stream) skip) 2)
+                               :element-type '(signed-byte 16))))
       (dotimes (index (length samples))
         (let ((word (+ (read-byte stream) (* 256 (read-byte stream)))))
           (setf (aref samples index) (if (>= word 32768) (- word 65536) word))))
@@ -219,7 +231,8 @@
     (assert (> (reduce #'max samples) 1000))
     (assert (< (reduce #'max samples :key #'abs) 32767))
     (let ((crossings (loop :for index :from 24001 :below 40000
-                           :count (and (<= (aref samples (1- index)) 0) (> (aref samples index) 0)))))
+                           :count (and (<= (aref samples (1- index)) 0)
+                                       (> (aref samples index) 0)))))
       (assert (< (abs (- (* crossings (/ 44100 16000)) 440)) 4))))
   (assert (every #'zerop (read-pcm "build/daw-muted.wav" 44)))
   (let ((codec (uiop:run-program
@@ -228,7 +241,8 @@
                   "default=noprint_wrappers=1:nokey=1" "build/daw-test.mp3")
                 :output :string)))
     (assert (string= "mp3" (string-trim '(#\Return #\Newline) codec))))
-  (uiop:run-program '("ffmpeg" "-v" "error" "-y" "-i" "build/daw-test.mp3" "-f" "s16le" "build/daw-decoded.pcm"))
+  (uiop:run-program '("ffmpeg" "-v" "error" "-y" "-i" "build/daw-test.mp3"
+                      "-f" "s16le" "build/daw-decoded.pcm"))
   (let ((decoded (read-pcm "build/daw-decoded.pcm")))
     (assert (< (abs (- (length decoded) 88200)) 4410))
     (assert (> (reduce #'max decoded :key #'abs) 1000)))
@@ -245,26 +259,29 @@
     (assert (= 3 (length tracks)))
     (loop :for track :across tracks
           :do (assert (plusp (length (track-notes track))))
-              (loop :for note :across (track-notes track)
-                    :do (assert (<= 0 (note-start note)))
-                        (assert (plusp (note-duration note)))
-                        (assert (<= (+ (note-start note) (note-duration note)) 64))))
+          (loop :for note :across (track-notes track)
+                :do (assert (<= 0 (note-start note)))
+                (assert (plusp (note-duration note)))
+                (assert (<= (+ (note-start note) (note-duration note)) 64))))
     (loop :for root :across #(43 48 41 46 39 48 38 43)
           :for bar :from 0
           :do (assert (note-at bass root (* 4 bar)))
-              (assert (note-at bass root (+ 32 (* 4 bar)))))
-    (assert (> (count-if (lambda (note) (>= (note-start note) 32)) (track-notes melody))
-               (count-if (lambda (note) (< (note-start note) 32)) (track-notes melody))))
+          (assert (note-at bass root (+ 32 (* 4 bar)))))
+    (assert (> (count-if (lambda (note) (>= (note-start note) 32))
+                         (track-notes melody))
+               (count-if (lambda (note) (< (note-start note) 32))
+                         (track-notes melody))))
     (assert (= 4 (note-duration (note-at melody 67 60))))
     (save-song song "build/daw-showcase.lisp")
     (let ((copy (load-song "build/daw-showcase.lisp")))
       (assert (= 64 (%lui.example.daw-model:song-beats copy)))
       (loop :for original :across tracks :for loaded :across (song-tracks copy)
             :do (assert (= (length (track-notes original)) (length (track-notes loaded))))
-                (loop :for a :across (track-notes original)
-                      :for b :across (track-notes loaded)
-                      :do (dolist (reader (list #'note-pitch #'note-start #'note-duration #'note-velocity))
-                            (assert (= (funcall reader a) (funcall reader b)))))))))
+            (loop :for a :across (track-notes original)
+                  :for b :across (track-notes loaded)
+                  :do (dolist (reader (list #'note-pitch #'note-start
+                                            #'note-duration #'note-velocity))
+                        (assert (= (funcall reader a) (funcall reader b)))))))))
 
 (defun run-tests ()
   "Run DAW model, recording, public UI, persistence and audio integration checks."

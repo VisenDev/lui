@@ -45,7 +45,8 @@
 
 (defun increment ()
   "Increment the counter by editing its retained label."
-  (setf (lui.retained:label-text *counter*) (format nil "Clicks: ~D" (incf *clicks*)))
+  (setf (lui.retained:label-text *counter*)
+        (format nil "Clicks: ~D" (incf *clicks*)))
   (report-edit "Changed the counter node's text.")
   (values))
 
@@ -62,35 +63,43 @@
 
 (defun reverse-items ()
   "Reorder existing row nodes without changing their identities."
-  (setf (lui.retained:children *cards*) (reverse (lui.retained:children *cards*)))
+  (setf (lui.retained:children *cards*)
+        (reverse (lui.retained:children *cards*)))
   (report-edit "Reversed rows; keys preserve note state.")
   (values))
 
 (defun remove-item ()
   "Remove the last row if one is present."
   (let ((children (lui.retained:children *cards*)))
-    (setf (lui.retained:children *cards*) (subseq children 0 (max 0 (1- (length children))))))
+    (setf (lui.retained:children *cards*)
+          (subseq children 0 (max 0 (1- (length children))))))
   (report-edit "Removed the last row, if present.")
   (values))
 
 (defun cycle-toolkit ()
   "Select the next toolkit for the next frame."
-  (let ((names '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet lui.toolkit:macos lui.toolkit:qt)))
-    (setf *toolkit* (or (second (member *toolkit* names)) (first names))))
+  (let ((names '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+    lui.toolkit:macos lui.toolkit:qt)))
+    (setf *toolkit* (or (second (member *toolkit* names))
+                      (first names))))
   (values))
 
 (defun cycle-palette ()
   "Select the next palette independently of the toolkit."
   (let ((names (lui:available-palettes)))
-    (setf *palette* (aref names (mod (1+ (position *palette* names)) (length names)))))
+    (setf *palette*
+          (aref names (mod (1+ (position *palette* names)) (length names)))))
   (values))
 
 ;; UI data: allocated at load time, independently of rendering.
 ;; Unit descriptors are resolved by the retained layer for the active backend.
-(defparameter *toolkit-button* (lui.retained:make-button "Toolkit: Qt" :id :toolkit :on-activate 'cycle-toolkit))
-(defparameter *palette-button* (lui.retained:make-button "Palette: Default" :id :palette :on-activate 'cycle-palette))
+(defparameter *toolkit-button*
+  (lui.retained:make-button "Toolkit: Qt" :id :toolkit :on-activate 'cycle-toolkit))
+(defparameter *palette-button*
+  (lui.retained:make-button "Palette: Default" :id :palette :on-activate 'cycle-palette))
 (defparameter *metrics* (lui.retained:make-label "" :id :metrics))
-(defparameter *greeting* (lui.retained:make-label "Hello, retained world!"))
+(defparameter *greeting*
+  (lui.retained:make-label "Hello, retained world!"))
 (defparameter *counter* (lui.retained:make-label "Clicks: 0"))
 (defparameter *preview* (lui.retained:make-label ""))
 (defparameter *status* (lui.retained:make-label "Ready."))
@@ -105,8 +114,7 @@
    :children
    (cl:vector
     (lui.retained:make-label "Retained data playground" :font-weight :bold)
-    (lui.retained:make-row :gap (lui:units 1) :cross-align :center
-                       :children
+    (lui.retained:make-row :gap (lui:units 1) :cross-align :center :children
                        (cl:vector *toolkit-button* *palette-button*))
     *metrics*
     (lui.retained:make-label "Edit a stored tree and watch LUI redraw it.")
@@ -119,18 +127,17 @@
        (cl:vector
         (lui.retained:make-label "Callbacks update data")
         *greeting*
-        (lui.retained:make-text-field :id :name
-                           :default-value "retained world"
+        (lui.retained:make-text-field :id :name :default-value "retained world"
                        :padding (lui:units 0.5) :width (lui:grow)
                            :on-change 'rename-greeting)
         (lui.retained:make-row :gap (lui:units 1)
          :children
          (cl:vector
-          (lui.retained:make-button "Count" :id :count
-                             :on-activate 'increment
+          (lui.retained:make-button "Count" :id :count :on-activate 'increment
                              :context-menu
                              (lambda ()
-                               (when (lui:menu-item "Increment counter") (increment))
+                               (when (lui:menu-item "Increment counter")
+                                 (increment))
                                (when (lui:menu-item "Reset counter")
                                  (setf *clicks* 0
                                        (lui.retained:label-text *counter*)
@@ -159,8 +166,7 @@
 (defun reset-demo ()
   "Reset model values and dynamic rows without rebuilding the UI tree."
   (setf *toolkit* lui.toolkit:qt
-        *palette* :default
-        *clicks* 0
+        *palette* :default *clicks* 0
         *serial* 2
         (lui.retained:label-text *greeting*) "Hello, retained world!"
         (lui.retained:label-text *counter*) "Clicks: 0"
@@ -172,14 +178,16 @@
 (defun draw ()
   "Render the global tree each frame; callbacks edit it after traversal."
   (setf (lui.retained:button-text *toolkit-button*)
-        (format nil "Toolkit: ~A" (if (eq *toolkit* lui.toolkit:macos) "macOS" (string-capitalize *toolkit*)))
+        (format nil "Toolkit: ~A" (if (eq *toolkit* lui.toolkit:macos) "macOS"
+                                     (string-capitalize *toolkit*)))
         (lui.retained:button-text *palette-button*)
         (format nil "Palette: ~A" (string-capitalize *palette*))
         (lui.retained:label-text *metrics*) (lui:frame-rate-label))
   (lui:with-toolkit (*toolkit*)
     (lui:with-palette (*palette*)
       (let ((colors (lui:toolkit-palette)))
-        (setf (lui.retained:panel-background *tree*) (getf colors :window-background (getf colors :background))))
+        (setf (lui.retained:panel-background *tree*)
+              (getf colors :window-background (getf colors :background))))
       (lui.retained:draw *tree*)))
   (values))
 

@@ -1,6 +1,7 @@
 (defpackage #:%lui.example.daw-midi
   (:use #:cl)
-  (:export #:input #:list-inputs #:open-input #:close-input #:poll-input #:midi-error))
+  (:export #:input #:list-inputs #:open-input #:close-input #:poll-input
+           #:midi-error))
 (in-package #:%lui.example.daw-midi)
 
 (define-condition midi-error (simple-error)

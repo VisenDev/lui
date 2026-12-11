@@ -4,7 +4,10 @@
 (in-package #:%lui.tests.docs-data)
 
 (defun entry (entries package name)
-  (find-if (lambda (item) (and (string= package (getf item :package)) (string= name (getf item :name)))) entries))
+  (find-if (lambda (item)
+             (and (string= package (getf item :package))
+                  (string= name (getf item :name))))
+           entries))
 
 (defun run-tests ()
   (let ((fixture "build/docs-fixture.lisp")
@@ -43,7 +46,9 @@
 (defun (setf implemented) (new-value object) new-value)
 " stream))
            (let* ((paths (list (pathname fixture)))
-                  (policy '(("docs-fixture" . :all) ("docs-reexport" . :all) ("docs-interface" . :all)))
+                  (policy '(("docs-fixture" . :all)
+                            ("docs-reexport" . :all)
+                            ("docs-interface" . :all)))
                   (entries (%lui.docs.data:collect-entries paths policy))
                   (typed (entry entries "docs-fixture" "TYPED"))
                   (access (entry entries "docs-fixture" "ACCESS")))
@@ -52,7 +57,8 @@
                               (getf (entry entries "docs-interface" "IMPLEMENTED") :documentation)))
              (assert (search "((setf implemented) new-value object)"
                              (getf (entry entries "docs-interface" "IMPLEMENTED") :signature)))
-             (assert (notany (lambda (item) (string= "docs-internal" (getf item :package))) entries))
+             (assert (notany (lambda (item)
+                               (string= "docs-internal" (getf item :package))) entries))
              (assert (string= "Public reexport from an internal module."
                               (getf (entry entries "docs-reexport" "SHARED") :documentation)))
              (assert (null (find-package :docs-fixture)))
@@ -65,10 +71,12 @@
              (assert (entry entries "docs-fixture" "NATIVE"))
              (assert (string= "Setting documentation."
                               (getf (entry entries "docs-fixture" "*SETTING*") :documentation)))
-             (assert (string= "(binding pointer)" (getf (entry entries "docs-fixture" "BINDING") :signature)))
+             (assert (string= "(binding pointer)"
+                              (getf (entry entries "docs-fixture" "BINDING") :signature)))
              (assert (string= "(make-sample &key (value 3))"
                               (getf (entry entries "docs-fixture" "MAKE-SAMPLE") :signature)))
-             (assert (string= "Typed documentation." (getf (entry entries "docs-reexport" "TYPED") :documentation)))
+             (assert (string= "Typed documentation."
+                              (getf (entry entries "docs-reexport" "TYPED") :documentation)))
              (%lui.docs.data:write-data entries output)
              (let ((first (uiop:read-file-string output)))
                (%lui.docs.data:write-data entries output)
@@ -90,7 +98,8 @@
     (dolist (scope %lui.docs.data::*public-api*)
       (when (listp (cdr scope))
         (dolist (name (cdr scope))
-          (assert (entry entries (car scope) name) () "Stale public API entry ~A:~A." (car scope) name))))
+          (assert (entry entries (car scope) name) ()
+                  "Stale public API entry ~A:~A." (car scope) name))))
     (dolist (name '("SPACER" "HR" "VR"))
       (assert (entry entries "lui" name)))
     (dolist (name '("RENDERER" "FONT" "RENDER-PDF"))
@@ -100,7 +109,8 @@
           (slider (entry entries "lui.retained" "MAKE-SLIDER")))
       (assert (eq :structure (getf node :kind)))
       (assert (search "(make-label text &key" (getf label :signature)))
-      (assert (search "(make-radio choice text &key" (getf (entry entries "lui.retained" "MAKE-RADIO") :signature)))
+      (assert (search "(make-radio choice text &key"
+                      (getf (entry entries "lui.retained" "MAKE-RADIO") :signature)))
       (assert (search "padding" (getf label :signature)))
       (assert (search "text" (getf label :signature)))
       (assert (not (search "minimum" (getf label :signature))))
@@ -112,7 +122,8 @@
       (assert (entry entries "lui.retained" "VISIBLE-P"))
       (assert (entry entries "lui.retained" "NODE-VISIBLE-P"))
       (assert (entry entries "lui.retained" "CHILDREN"))
-      (assert (search "(clip-p t)" (getf (entry entries "lui.retained" "MAKE-TABLE-CELL") :signature)))
+      (assert (search "(clip-p t)"
+                      (getf (entry entries "lui.retained" "MAKE-TABLE-CELL") :signature)))
       (assert (entry entries "lui.retained" "USE-OWNED-VALUE"))
       (assert (entry entries "lui.retained" "DATE-PICKER-DISABLED-P"))
       (assert (search "disabled-p" (getf (entry entries "lui" "DATE-PICKER") :signature)))
@@ -148,7 +159,8 @@
     (dolist (package '("%lui.fn" "%lui.widgets" "%lui.gl"
                        "%lui.wayland-protocol" "lui.web.style"
                        "%lui.wayland" "%lui.x11" "%lui.win32" "%lui.cocoa"))
-      (assert (notany (lambda (item) (string= package (getf item :package))) entries)))
+      (assert (notany (lambda (item)
+                        (string= package (getf item :package))) entries)))
     (dolist (pair '(("%lui.layout" "ELEMENT-CHILDREN")
                     ("%lui.frame" "BEGIN-FRAME")
                     ("%lui.frame" "CONTEXT-STATE")

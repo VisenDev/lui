@@ -15,7 +15,8 @@ Activation keys retain their key identity alongside their control action."
   "Return a vector of control IDs with unconsumed events in the current frame.
 ID types are unrestricted and may differ between vector elements."
   (let ((ids nil))
-    (maphash (lambda (id events) (when events (push id ids))) (context-events *context*))
+    (maphash (lambda (id events) (when events (push id ids)))
+             (context-events *context*))
     (make-array (length ids) :element-type 'object-id :initial-contents ids)))
 
 (fn (reset-editor edit-state) ((id object-id) (text string))
@@ -24,12 +25,14 @@ ID is a resolved widget ID or a unique declared key."
   (setf id (widget-id id))
   (setf (gethash id (context-values *context*)) text)
   (let ((length (length text)))
-    (setf (gethash id (context-state *context*)) (make-edit-state :cursor length :anchor length))))
+    (setf (gethash id (context-state *context*))
+          (make-edit-state :cursor length :anchor length))))
 
 (fn (edit-value string) ((id object-id) (text string) &optional ((events sequence) (take-events id)))
   "Apply editor events without declaring a widget; preserve caret and kill state."
   (setf id (widget-id id))
-  (let* ((state (or (gethash id (context-state *context*)) (reset-editor id text)))
+  (let* ((state (or (gethash id (context-state *context*))
+                    (reset-editor id text)))
          (next (edit-text text state events)))
     (unless (equal text next) (request-frame))
     next))
@@ -43,11 +46,19 @@ outside editing. Return an event or NIL; printable input remains text."
         (cond
           ((and code (or (< code 32) (= code 127)))
            (when editing-p
-             (let ((key (if (= code 127) lui.key:backspace (readline-key (string (code-char (+ code 64))) :control t))))
-               (when key (event-make :kind :key :key key :modifiers (event-modifiers event))))))
+             (let ((key (if (= code 127) lui.key:backspace
+                            ;; else
+                            (readline-key
+                             (string (code-char (+ code 64))) :control t))))
+               (when key (event-make :kind :key :key key
+                                     :modifiers (event-modifiers event))))))
           (t
-           (let ((clean (remove-if (lambda (char) (or (< (char-code char) 32) (= (char-code char) 127))) text)))
-             (when (plusp (length clean)) (event-make :kind :text :value clean))))))
+           (let ((clean (remove-if (lambda (char)
+                                     (or (< (char-code char) 32)
+                                         (= (char-code char) 127)))
+                                   text)))
+             (when (plusp (length clean))
+               (event-make :kind :text :value clean))))))
 
       ;; else
       event))
@@ -77,7 +88,9 @@ outside editing. Return an event or NIL; printable input remains text."
   "Expose a rectangle in the outer browser page after its local scroll."
   (let* ((origin (+ (box-y viewport) top (- next-y)))
          (current (context-page-top *context*))
-         (target (reveal-offset origin height current (context-viewport-height *context*) leading-y)))
+         (target (reveal-offset
+                  origin height current
+                  (context-viewport-height *context*) leading-y)))
     (unless (= target current)
       (setf (context-page-top *context*) target
             (context-requested-page-top *context*) target)
@@ -94,7 +107,8 @@ outside editing. Return an event or NIL; printable input remains text."
       (let ((next-x (reveal-offset left width x (box-width viewport) leading-x))
             (next-y (reveal-offset top height y (box-height viewport) leading-y)))
         ;; Page scrolling and the widget's own viewport are independent.
-        (when (context-page-height-p *context*) (reveal-page-rect viewport top height next-y leading-y))
+        (when (context-page-height-p *context*)
+          (reveal-page-rect viewport top height next-y leading-y))
 
         ;; Report only changes to the widget's retained scroll offsets.
         (unless (and (= x next-x) (= y next-y))

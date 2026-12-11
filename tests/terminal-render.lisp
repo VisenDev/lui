@@ -4,22 +4,23 @@
 (in-package #:%lui.tests.terminal-render)
 
 (fn test-overlay ()
-  (let ((context (make-terminal-context)) (plain nil) (ansi nil))
+  (let ((context (make-terminal-context))
+        (plain nil)
+        (ansi nil))
     (labels ((text ()
-          (glass-cell
-            ""
-            :id :background
-            :position :absolute
-            :disabled-p t
-            :width (fixed 10)
-            :height (fixed 3)
-            :background "#303040")
+               (glass-cell
+                ""
+                :id :background :position :absolute :disabled-p t
+                :width (fixed 10)
+                :height (fixed 3)
+                :background "#303040")
                (glass-label "ABCDEFGHIJ" :width (fixed 10) :height (fixed 3)))
              (overlay (opacity)
                (emit (make-element
                       :id :overlay :position :absolute :width (fixed 10)
                       :height (fixed 3)
-                      :content (make-widget :kind :highlight :opacity opacity :accent "#ff8c00")))))
+                      :content (make-widget :kind :highlight :opacity opacity
+                                            :accent "#ff8c00")))))
       (with-frame (context 10 3) (text))
       (setf plain (render-terminal context)
             ansi (render-terminal context :ansi t))
@@ -36,10 +37,12 @@
       (assert (not (equal ansi (render-terminal context :ansi t)))))))
 
 (fn test-terminal-overlap ()
-  (let ((context (make-terminal-context)) (expected nil))
+  (let ((context (make-terminal-context))
+        (expected nil))
     (flet ((front ()
-             (glass-panel (:position :absolute :width (fixed 20) :height (fixed 8) :padding 1)
-               (glass-label (format nil "Front~%Second~%Third")))))
+             (glass-panel (:position :absolute :width (fixed 20)
+                                     :height (fixed 8) :padding 1)
+                          (glass-label (format nil "Front~%Second~%Third")))))
       (with-frame (context 20 8) (front))
       (setf expected (render-terminal context))
       (with-frame (context 20 8)
@@ -60,16 +63,17 @@
 
 (fn test-scrollbar-rendering ()
   (let ((context (make-terminal-context)))
-        (flet ((draw (show)
-                 (panel (:id :pane :scroll-p t :scrollbar-p show :width (fixed 10) :height (fixed 8))
-                   (dotimes (i 24) (label (write-to-string i) :id i)))))
-          (with-frame (context 10 8) (draw t))
-          (let ((start (render-terminal context)))
-            (assert (find #\█ start))
-            (with-frame (context 10 8) (scroll-to :pane 0 99) (draw t))
-            (assert (> (position #\█ (render-terminal context)) (position #\█ start))))
-          (with-frame (context 10 8) (draw nil))
-          (assert (null (find #\█ (render-terminal context)))))))
+    (flet ((draw (show)
+             (panel (:id :pane :scroll-p t :scrollbar-p show
+                         :width (fixed 10) :height (fixed 8))
+               (dotimes (i 24) (label (write-to-string i) :id i)))))
+      (with-frame (context 10 8) (draw t))
+      (let ((start (render-terminal context)))
+        (assert (find #\█ start))
+        (with-frame (context 10 8) (scroll-to :pane 0 99) (draw t))
+        (assert (> (position #\█ (render-terminal context)) (position #\█ start))))
+      (with-frame (context 10 8) (draw nil))
+      (assert (null (find #\█ (render-terminal context)))))))
 
 (fn test-text-rendering ()
   (let ((context (make-terminal-context)))
@@ -98,7 +102,8 @@
                (let ((*terminal-io* stream))
                  (terminal-display-frame context screen)))))
       (draw "ABCDEFGHIJ")
-      (let ((first (capture)) (unchanged (capture)))
+      (let ((first (capture))
+            (unchanged (capture)))
         (assert (search "ABCDEFGHIJ" first))
         (assert (not (search "ABCDEFGHIJ" unchanged)))
         (assert (< (length unchanged) (/ (length first) 4))))
@@ -109,7 +114,8 @@
       (assert (string= "X         "
                        (apply #'concatenate 'string
                               (loop :for column :below 10
-                                    :collect (uncursed::cell-string (aref (uncursed::screen screen) 0 column)))))))))
+                                    :collect (uncursed::cell-string
+                                              (aref (uncursed::screen screen) 0 column)))))))))
 
 (fn test-container-focus ()
   (let ((context (make-terminal-context)))
@@ -126,7 +132,10 @@
   (test-container-focus)
   (let ((context (make-terminal-context))
         (trigger nil))
-    (flet ((draw () (spinner :disabled-p t) (setf trigger (nth-value 2 (menu "File" () (menu-item "Open document"))))))
+    (flet ((draw ()
+             (spinner :disabled-p t)
+             (setf trigger
+                   (nth-value 2 (menu "File" () (menu-item "Open document"))))))
       (with-frame (context 30 8) (draw))
       (assert (search "|" (render-terminal context)))
       (setf (context-focus context) trigger)

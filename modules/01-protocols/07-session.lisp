@@ -41,7 +41,8 @@
   "Invalidate incomplete drawing and reset the shared clock and deadline."
   (setf (backend-ready-p backend) nil
         (backend-next-frame backend) nil
-        (backend-time backend) (/ (get-internal-real-time) internal-time-units-per-second))
+        (backend-time backend)
+        (/ (get-internal-real-time) internal-time-units-per-second))
   (values))
 
 (defmethod backend-update :before ((backend backend) width height draw &key events)
@@ -68,7 +69,7 @@
 (defgeneric backend-wait (backend &optional urgent now)
   (:documentation "Return seconds until the next frame, respecting active and idle limits."))
 (defmethod backend-wait ((backend backend) &optional urgent
-                        (now (/ (get-internal-real-time) internal-time-units-per-second)))
+                                             (now (/ (get-internal-real-time) internal-time-units-per-second)))
   (let* ((maximum (backend-max-fps backend))
          (first (+ (backend-time backend) (if maximum (/ 1 maximum) 0)))
          (idle (+ (backend-time backend) (/ 1 (backend-min-fps backend))))
@@ -86,7 +87,8 @@
 (defmethod backend-request-frame ((backend backend) &optional (delay 0))
   (assert (>= delay 0))
   (let ((deadline (+ (coerce (backend-time backend) 'double-float) (coerce delay 'double-float))))
-    (setf (backend-next-frame backend) (min deadline (or (backend-next-frame backend) deadline)))))
+    (setf (backend-next-frame backend)
+          (min deadline (or (backend-next-frame backend) deadline)))))
 
 (defgeneric backend-request-close (backend)
   (:documentation "Queue a guarded close request and wake the backend."))
@@ -102,7 +104,8 @@
     (setf (backend-close-requested-p backend) nil)
     (backend-request-frame backend)
     (let ((*active-backend* backend))
-      (or (null (backend-on-close backend)) (not (null (funcall (backend-on-close backend))))))))
+      (or (null (backend-on-close backend))
+          (not (null (funcall (backend-on-close backend))))))))
 
 (defgeneric backend-posted-events (backend)
   (:documentation "Backend capability: posted events."))

@@ -10,7 +10,7 @@
 (defun choose (session action path)
   "Drive a file action with a selected path or a canceled picker."
   (let ((*picker* (lambda (&rest arguments)
-                   (declare (ignore arguments)) path)))
+                    (declare (ignore arguments)) path)))
     (request-file-action session action)))
 
 (defun test-save (directory)
@@ -26,7 +26,7 @@
     (assert (not (session-dirty-p session)))
     ;; Repeat saves never invoke a picker or request overwrite confirmation.
     (let ((*picker* (lambda (&rest arguments)
-                     (declare (ignore arguments)) (error "Unexpected picker"))))
+                      (declare (ignore arguments)) (error "Unexpected picker"))))
       (setf (session-dirty-p session) t)
       (request-file-action session :save)
       (assert (not (session-dirty-p session)))
@@ -96,13 +96,13 @@
          (session (make-editor-session :dirty-p t :pending :close))
          (path (merge-pathnames "close-save.lisp" directory)))
     (let ((*picker* (lambda (&rest arguments)
-                     (declare (ignore arguments)) nil)))
+                      (declare (ignore arguments)) nil)))
       (resolve-close session :confirm))
     (assert (session-dirty-p session))
     (assert (not (lui.protocols:backend-close-p context)))
     (assert (not (session-close-after-save-p session)))
     (let ((*picker* (lambda (&rest arguments)
-                     (declare (ignore arguments)) path)))
+                      (declare (ignore arguments)) path)))
       (resolve-close session :confirm))
     (assert (probe-file path))
     (assert (lui.protocols:backend-close-p context))
@@ -121,7 +121,8 @@
     (request-file-action session :save)
     (assert (probe-file (make-pathname :type "lisp" :defaults path))))
   (assert (string= "\"a\\\"b\\\\c\"" (%lui.example.daw-files:apple-string "a\"b\\c")))
-  (let ((script (%lui.example.daw-files:macos-script nil "Save" (merge-pathnames "a b.lisp" directory) "lisp")))
+  (let ((script (%lui.example.daw-files:macos-script
+                 nil "Save" (merge-pathnames "a b.lisp" directory) "lisp")))
     (assert (search "choose file name" script))
     (assert (search "on error number -128" script))))
 
@@ -147,11 +148,11 @@
 (defun run-tests ()
   "Exercise the DAW file workflow without opening desktop dialogs."
   (let ((directory
-          (loop :for index :from 0
-                :for path := (merge-pathnames
-                              (format nil "build/daw-files-~D-~D/" (get-universal-time) index)
-                              (uiop:getcwd))
-                :unless (probe-file path) :return path)))
+         (loop :for index :from 0
+               :for path := (merge-pathnames
+                             (format nil "build/daw-files-~D-~D/" (get-universal-time) index)
+                             (uiop:getcwd))
+               :unless (probe-file path) :return path)))
     (ensure-directories-exist directory)
     (test-save directory)
     (test-overwrite-and-open directory)

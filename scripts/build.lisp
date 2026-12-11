@@ -13,7 +13,8 @@
       ((not (string= *backend* "core")) (asdf:load-system "lui/graphics")))
 (defvar *demo* (or (uiop:getenv "LUI_DEMO") "demo"))
 (asdf:load-system (concatenate 'string "lui/" *demo*))
-(defvar *demo-package* (concatenate 'string "%LUI.EXAMPLE." (string-upcase *demo*)))
+(defvar *demo-package*
+  (concatenate 'string "%LUI.EXAMPLE." (string-upcase *demo*)))
 
 (defun main ()
   (let ((lui.protocols:*backend* (intern (string-upcase *backend*) :keyword)))
@@ -21,4 +22,6 @@
      *demo-package* :main :interactive
      (not (member "--smoke-test" (uiop:command-line-arguments) :test #'string=)))))
 
-(sb-ext:save-lisp-and-die (uiop:getenv "LUI_OUTPUT") :toplevel #'main :executable t :save-runtime-options t)
+(sb-ext:save-lisp-and-die (uiop:getenv "LUI_OUTPUT")
+                          :toplevel #'main :executable t
+                          :save-runtime-options t)

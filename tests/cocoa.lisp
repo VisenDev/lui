@@ -25,18 +25,23 @@
             :do (assert (= value (sb-sys:sap-ref-double address offset))))))
   ;; NSString's UTF8String contract must not depend on the host locale.
   (assert (= 8 (sb-alien:alien-funcall
-                (sb-alien:extern-alien "strlen" (function sb-alien:unsigned-long lui.backend:cocoa-utf8-string))
+                (sb-alien:extern-alien "strlen"
+                                       (function sb-alien:unsigned-long lui.backend:cocoa-utf8-string))
                 "λ日本"))))
 
 (fn test-message-abi-selection ()
   (dolist (architecture '(:x86-64 :arm64))
-    (let* ((*features* (cons architecture (set-difference *features* '(:x86-64 :arm64))))
-           (rect (macroexpand-1 '(lui.backend:cocoa-message lui.backend:cocoa-rect receiver "bounds")))
+    (let* ((*features* (cons architecture
+                             (set-difference *features* '(:x86-64 :arm64))))
+           (rect (macroexpand-1
+                  '(lui.backend:cocoa-message lui.backend:cocoa-rect receiver "bounds")))
            (point (macroexpand-1
                    '(lui.backend:cocoa-message point receiver
                      "convertPoint:fromView:"
                      point location lui.backend:cocoa-object parent))))
-      (assert (string= (second (second rect)) (if (eq architecture :x86-64) "objc_msgSend_stret" "objc_msgSend")))
+      (assert (string= (second (second rect))
+                       (if (eq architecture :x86-64)
+                           "objc_msgSend_stret" "objc_msgSend")))
       (assert (string= "objc_msgSend" (second (second point))))
       (assert (equal (third (second point))
                      '(function point lui.backend:cocoa-object
@@ -64,7 +69,8 @@
                     rect)
          (echo-point point ((point point)) (incf calls) point))
       (lui.backend:cocoa-with-rect (rect 1.25 -2.5 640 480)
-        (let ((returned (sb-alien:alien-funcall echo-rect (sb-sys:int-sap 17) (sb-sys:int-sap 23) rect)))
+        (let ((returned
+               (sb-alien:alien-funcall echo-rect (sb-sys:int-sap 17) (sb-sys:int-sap 23) rect)))
           (assert (equal (rect-values returned) '(1.25d0 -2.5d0 640d0 480d0)))))
       (sb-alien:with-alien ((point point))
         (setf (sb-alien:slot point 'lui.backend:x) 3.75d0
@@ -79,7 +85,8 @@
          (context (make-context))
          (lui.backend:*cocoa-app* (lui.backend:cocoa-make-cocoa-app :view view :context context)))
     ;; The native delegate only queues the request; user code runs later.
-    (setf (context-on-close context) (lambda () (error "Guard ran inside foreign callback")))
+    (setf (context-on-close context)
+          (lambda () (error "Guard ran inside foreign callback")))
     (assert (zerop
              (sb-alien:alien-funcall
               (sb-alien:alien-callable-function 'lui.backend:window-should-close)
@@ -89,7 +96,9 @@
           (context-on-close context) nil)
     (lui.backend:cocoa-with-rect (dirty 0 0 10 10)
       ;; Display before the first frame and after disposal must be harmless.
-      (sb-alien:alien-funcall (sb-alien:alien-callable-function 'lui.backend:draw-view) view (sb-sys:int-sap 0) dirty)
+      (sb-alien:alien-funcall
+       (sb-alien:alien-callable-function 'lui.backend:draw-view)
+       view (sb-sys:int-sap 0) dirty)
       (assert (null (lui.backend:cocoa-app-error lui.backend:*cocoa-app*)))
       (let ((lui.backend:*cocoa-app* nil))
         (sb-alien:alien-funcall
@@ -131,14 +140,16 @@
         (traps '(:invalid :divide-by-zero :overflow :underflow :inexact)))
     (unwind-protect
          (progn
-           (sb-int:set-floating-point-modes :traps traps :current-exceptions nil :accrued-exceptions nil)
+           (sb-int:set-floating-point-modes
+            :traps traps :current-exceptions nil :accrued-exceptions nil)
            (let ((before (sb-int:get-floating-point-modes)))
              (sb-alien:with-alien-callable
                  ((divide sb-alien:double
                           ((numerator sb-alien:double) (denominator sb-alien:double))
                           (/ numerator denominator)))
                (lui.backend:cocoa-with-cocoa-float-mode
-                 (assert (null (intersection traps (getf (sb-int:get-floating-point-modes) :traps))))
+                 (assert (null (intersection
+                                traps (getf (sb-int:get-floating-point-modes) :traps))))
                  ;; This actually crosses a native C calling boundary.
                  (assert (sb-ext:float-infinity-p (sb-alien:alien-funcall divide 1d0 0d0)))
                  (sb-int:set-floating-point-modes :rounding-mode :zero)))
@@ -152,7 +163,8 @@
              (let* ((observed nil)
                     (view (sb-sys:int-sap 51))
                     (context (make-context))
-                    (lui.backend:*cocoa-app* (lui.backend:cocoa-make-cocoa-app :view view :context context)))
+                    (lui.backend:*cocoa-app*
+                     (lui.backend:cocoa-make-cocoa-app :view view :context context)))
                (call-with-frame context 1 1 (lambda () (values)))
                (setf (symbol-function 'lui.backend:cocoa-objc-class)
                      (lambda (name)
@@ -213,7 +225,9 @@
   (assert (eq lui.key:shift-left (event-key (lui.backend:cocoa-key-input 123 #x20000 "" t))))
   (assert (eq lui.key:shift-right (event-key (lui.backend:cocoa-key-input 124 #x20000 "" t))))
   (assert (eq lui.key:select-all (event-key (lui.backend:cocoa-key-input 0 #x100000 "a" t))))
-  (assert (event-shortcut-p (lui.backend:cocoa-key-input 6 #x120000 "Z" nil "z") lui.key:z :primary t :shift t))
+  (assert (event-shortcut-p
+           (lui.backend:cocoa-key-input 6 #x120000 "Z" nil "z")
+           lui.key:z :primary t :shift t))
   (assert (eq :activate (event-kind (lui.backend:cocoa-key-input 76 0 ""))))
   (assert (string= "λ日本" (event-value (lui.backend:cocoa-key-input 0 0 "λ日本"))))
   (assert (eq lui.key:escape (event-key (lui.backend:cocoa-key-input 53 0 ""))))
@@ -222,7 +236,8 @@
 #+darwin
 (fn test-macos-runtime ()
   ;; This branch is a real AppKit smoke test, run only on macOS's main thread.
-  (unless (sb-thread:main-thread-p) (error "Run the Cocoa runtime tests on the main thread."))
+  (unless (sb-thread:main-thread-p)
+    (error "Run the Cocoa runtime tests on the main thread."))
   (lui.backend:cocoa-with-cocoa-float-mode
     (sb-alien:load-shared-object "/System/Library/Frameworks/AppKit.framework/AppKit")
     (let ((pool (lui.backend:cocoa-message
@@ -234,7 +249,9 @@
       (unwind-protect
            (progn
              (let ((string (lui.backend:cocoa-ns-string "λ日本")))
-               (assert (string= "λ日本" (lui.backend:cocoa-message lui.backend:cocoa-utf8-string string "UTF8String"))))
+               (assert (string= "λ日本"
+                                (lui.backend:cocoa-message lui.backend:cocoa-utf8-string
+                                                           string "UTF8String"))))
              (lui.backend:cocoa-with-rect (rect 1.25 2.5 30 40)
                (let* ((path
                        (lui.backend:cocoa-message
@@ -245,8 +262,9 @@
                  (assert (equal (rect-values bounds) '(1.25d0 2.5d0 30d0 40d0))))))
         (lui.backend:cocoa-message sb-alien:void pool "drain"))))
   (asdf:load-system "lui/demo")
-(asdf:load-system "lui/graphics")
-  (let ((frames 0) (draw (uiop:symbol-call :%lui.example.demo :make-demo)))
+  (asdf:load-system "lui/graphics")
+  (let ((frames 0)
+        (draw (uiop:symbol-call :%lui.example.demo :make-demo)))
     (let ((context
            (run (lambda ()
                   (incf frames)
@@ -265,7 +283,8 @@
     (uiop:run-program
      (list (or (uiop:getenv "CC") "cc") "-shared" "-fPIC" "-std=c99"
            "-Wall" "-Wextra" "-Werror"
-           (namestring (merge-pathnames "tests/fixtures/cocoa-stacktrace.c" root)) "-o" (namestring library)))
+           (namestring (merge-pathnames "tests/fixtures/cocoa-stacktrace.c"
+                                        root)) "-o" (namestring library)))
     (uiop:run-program
      (list (namestring sb-ext:*runtime-pathname*) "--noinform"
            "--disable-debugger" "--script" "tests/cocoa-stacktrace.lisp"

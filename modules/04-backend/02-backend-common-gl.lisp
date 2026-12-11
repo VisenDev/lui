@@ -68,7 +68,8 @@
   (age-support :unknown :type (member :unknown nil t))
   (damage #() :type (vector box))
   (frame-size nil :type list)
-  (commands (make-array 0 :element-type 'gl-command) :type (vector gl-command))
+  (commands (make-array 0 :element-type 'gl-command)
+            :type (vector gl-command))
   (groups #() :type (vector gl-command-group))
   (text-bounds (make-hash-table :test 'equal) :type hash-table)
   (swap-interval -1 :type integer)
@@ -78,7 +79,8 @@
   (geometry-builds 0 :type integer)
   (program 0 :type integer)
   (clip (box-make) :type box)
-  (ink (make-array 0 :element-type 'gl-ink :adjustable t :fill-pointer 0) :type (vector gl-ink))
+  (ink (make-array 0 :element-type 'gl-ink :adjustable t :fill-pointer 0)
+       :type (vector gl-ink))
   (backdrops (make-hash-table :test 'equal) :type hash-table)
   (backdrop-bytes 0 :type integer)
   (backdrop-revision 0 :type integer)
@@ -127,16 +129,20 @@ void main() {
     (cffi:with-foreign-string (text source)
       (cffi:with-foreign-object (strings :pointer)
         (setf (cffi:mem-ref strings :pointer) text)
-        (call-gl "glShaderSource" :uint shader :int 1 :pointer strings :pointer (cffi:null-pointer) :void)))
+        (call-gl "glShaderSource" :uint shader :int 1
+                 :pointer strings :pointer (cffi:null-pointer) :void)))
     (call-gl "glCompileShader" :uint shader :void)
     (cffi:with-foreign-object (status :int)
-      (call-gl "glGetShaderiv" :uint shader :uint #x8b81 :pointer status :void)
+      (call-gl "glGetShaderiv" :uint shader :uint #x8b81
+               :pointer status :void)
       (when (zerop (cffi:mem-ref status :int))
         (cffi:with-foreign-object (log :char 4096)
-          (call-gl "glGetShaderInfoLog" :uint shader :int 4096 :pointer (cffi:null-pointer) :pointer log :void)
+          (call-gl "glGetShaderInfoLog" :uint shader :int 4096
+                   :pointer (cffi:null-pointer) :pointer log :void)
           (call-gl "glDeleteShader" :uint shader :void)
-          (error 'backend-error :backend :gl :operation :compile-shader
-                 :format-control "GL shader: ~A" :format-arguments (list (cffi:foreign-string-to-lisp log))))))
+          (error 'backend-error
+                 :backend :gl :operation :compile-shader :format-control "GL shader: ~A"
+                 :format-arguments (list (cffi:foreign-string-to-lisp log))))))
     shader))
 
 (fn (gl-make-program integer) ()
@@ -151,14 +157,16 @@ void main() {
            (call-gl "glAttachShader" :uint program :uint fragment :void)
            (call-gl "glLinkProgram" :uint program :void)
            (cffi:with-foreign-object (status :int)
-             (call-gl "glGetProgramiv" :uint program :uint #x8b82 :pointer status :void)
+             (call-gl "glGetProgramiv" :uint program :uint #x8b82
+                      :pointer status :void)
              (when (zerop (cffi:mem-ref status :int))
                (call-gl "glDeleteProgram" :uint program :void)
                (error 'backend-error
                       :backend :gl :operation :make-program :format-control "Cannot link the GL backdrop shader.")))
            program)
       (call-gl "glDeleteShader" :uint vertex :void)
-      (when (plusp fragment) (call-gl "glDeleteShader" :uint fragment :void)))))
+      (when (plusp fragment)
+        (call-gl "glDeleteShader" :uint fragment :void)))))
 
 (fn (gl-clear-geometry hash-table) ((gl-gpu gl-gpu) &optional ((cache hash-table) (gl-gpu-geometry gl-gpu)))
   "Delete cached OpenGL display lists and clear the selected geometry cache."
@@ -171,20 +179,24 @@ void main() {
 (fn (gl-color (values)) ((color string) (alpha real))
   "Set the current OpenGL color from a hexadecimal color and alpha."
   (let ((rgba (color-components color alpha)))
-    (call-gl "glColor4f" :float (aref rgba 0) :float (aref rgba 1) :float (aref rgba 2) :float (aref rgba 3) :void))
+    (call-gl "glColor4f" :float (aref rgba 0) :float (aref rgba 1)
+             :float (aref rgba 2) :float (aref rgba 3) :void))
   (values))
 
 (fn (gl-geometry (values))
     ((gl-gpu gl-gpu) (contours (or contours function))
-     &optional ((cache hash-table) (gl-gpu-geometry gl-gpu)) ((key (or list contours function)) contours))
+     &optional ((cache hash-table) (gl-gpu-geometry gl-gpu))
+     ((key (or list contours function)) contours))
   "Cache filled contours or a triangle emitter in an OpenGL display list."
   (let ((display-list (gethash key cache)))
     (unless display-list
       ;; Keep resize/animation variants bounded; glyphs use font-unit contours.
-      (when (>= (hash-table-count cache) 512) (gl-clear-geometry gl-gpu cache))
+      (when (>= (hash-table-count cache) 512)
+        (gl-clear-geometry gl-gpu cache))
       (setf display-list (call-gl "glGenLists" :int 1 :uint))
-      (when (zerop display-list) (error 'backend-error :backend :gl
-                                        :operation :gl-geometry :format-control "Cannot allocate GL geometry."))
+      (when (zerop display-list) (error 'backend-error
+                                        :backend :gl :operation :gl-geometry
+                                        :format-control "Cannot allocate GL geometry."))
       (call-gl "glNewList" :uint display-list :uint #x1300 :void)
       (unwind-protect
            (progn
@@ -193,12 +205,14 @@ void main() {
                   (if (functionp contours)
                       (funcall contours)
                       ;; else
-                      (%trapezoids contours
+                      (%trapezoids
+                       contours
                        (lambda (quad)
                          (dolist (index '(0 1 2 0 2 3))
                            (let ((point (aref quad index)))
                              (call-gl "glVertex2f"
-                                      :float (float (car point) 1.0f0) :float (float (cdr point) 1.0f0) :void))))))
+                                      :float (float (car point) 1.0f0)
+                                      :float (float (cdr point) 1.0f0) :void))))))
                (call-gl "glEnd" :void)))
         (call-gl "glEndList" :void))
       (incf (gl-gpu-geometry-builds gl-gpu))
@@ -216,31 +230,40 @@ void main() {
   "Record immutable drawing data so cached backgrounds detect content changes."
   (let ((clip (gl-gpu-clip gl-gpu)))
     (vector-push-extend
-     (gl-make-gl-ink :bounds clip :key (list (box-x clip) (box-y clip) (box-width clip) (box-height clip) key))
+     (gl-make-gl-ink :bounds clip
+                     :key (list (box-x clip) (box-y clip) (box-width clip) (box-height clip) key))
      (gl-gpu-ink gl-gpu)))
   (values))
 
 (fn (gl-shape (values)) ((gl-gpu gl-gpu) (contours contours) (color string) (alpha real))
   "Paint a rounded surface or outline using cached contour geometry."
   (gl-record-ink gl-gpu
-              (list :shape
-                    (map 'list (lambda (contour) (map 'list #'copy-list contour)) contours) (copy-seq color) alpha))
+                 (list :shape
+                       (map 'list (lambda (contour)
+                                    (map 'list #'copy-list contour))
+                            contours)
+                       (copy-seq color) alpha))
   ;; Stipples reuse large contour batches in screen coordinates.
   ;; Submit them directly instead of copying thousands of points per frame.
-  (when (> (length contours) 8) (return-from gl-shape (gl-polygons gl-gpu contours color alpha)))
+  (when (> (length contours) 8)
+    (return-from gl-shape (gl-polygons gl-gpu contours color alpha)))
   ;; Cache the shape, not every screen position of a cell or debugger row.
-  (let ((origin (let ((contour (find-if (lambda (points) (plusp (length points))) contours)))
+  (let ((origin (let ((contour (find-if (lambda (points) (plusp (length points)))
+                                        contours)))
                   (when contour (aref contour 0)))))
     (when origin
       (let* ((x (car origin))
              (y (cdr origin))
              (local (map 'contours (lambda (contour)
-                                     (map 'contour (lambda (point) (cons (- (car point) x) (- (cdr point) y))) contour))
+                                     (map 'contour (lambda (point)
+                                                     (cons (- (car point) x) (- (cdr point) y)))
+                                          contour))
                          contours)))
         (call-gl "glPushMatrix" :void)
         (unwind-protect
              (progn
-               (call-gl "glTranslatef" :float (float x 1.0f0) :float (float y 1.0f0) :float 0.0f0 :void)
+               (call-gl "glTranslatef" :float (float x 1.0f0)
+                        :float (float y 1.0f0) :float 0.0f0 :void)
                (gl-polygons gl-gpu local color alpha))
           (call-gl "glPopMatrix" :void)))))
   (values))
@@ -250,7 +273,10 @@ void main() {
   (let* ((box (box-make :width width :height height))
          (outer (rounded-polygon box radius)))
     (if thickness
-        (%typed-vector contour outer (reverse (rounded-polygon (inset-box box thickness) (max 0 (- radius thickness)))))
+        (%typed-vector contour outer
+                       (reverse (rounded-polygon
+                                 (inset-box box thickness)
+                                 (max 0 (- radius thickness)))))
 
         ;; else
         (%typed-vector contour outer))))
@@ -265,11 +291,13 @@ void main() {
     (call-gl "glPushMatrix" :void)
     (unwind-protect
          (progn
-           (call-gl "glTranslatef" :float (float (box-x box) 1.0f0) :float (float (box-y box) 1.0f0) :float 0.0f0 :void)
+           (call-gl "glTranslatef" :float (float (box-x box) 1.0f0)
+                    :float (float (box-y box) 1.0f0) :float 0.0f0 :void)
            (if display-list
                (call-gl "glCallList" :uint display-list :void)
                ;; else
-               (gl-geometry gl-gpu (gl-surface-contours (box-width box) (box-height box) radius thickness)
+               (gl-geometry gl-gpu
+                            (gl-surface-contours (box-width box) (box-height box) radius thickness)
                             (gl-gpu-geometry gl-gpu) key)))
       (call-gl "glPopMatrix" :void)))
   (values))
@@ -284,14 +312,17 @@ void main() {
     (call-gl "glPushMatrix" :void)
     (unwind-protect
          (progn
-           (call-gl "glTranslatef" :float (float x 1.0f0) :float (float y 1.0f0) :float 0.0f0 :void)
-           (call-gl "glScalef" :float scale :float (- scale) :float 1.0f0 :void)
+           (call-gl "glTranslatef" :float (float x 1.0f0)
+                    :float (float y 1.0f0) :float 0.0f0 :void)
+           (call-gl "glScalef" :float scale :float (- scale) :float 1.0f0
+                    :void)
            (loop :for char :across text
                  :do (multiple-value-bind (width kerning)
                          (font-glyph-metrics font char previous)
                        (when previous
                          (call-gl "glTranslatef"
-                                  :float (float (+ advance kerning) 1.0f0) :float 0.0f0 :float 0.0f0 :void))
+                                  :float (float (+ advance kerning) 1.0f0)
+                                  :float 0.0f0 :float 0.0f0 :void))
                        ;; Font-unit outlines are stable objects.
                        (gl-geometry gl-gpu (font-glyph-polygons font char) (gl-gpu-glyphs gl-gpu))
                        (setf advance width previous char))))
@@ -307,16 +338,21 @@ void main() {
          (key (list :stipple left top right bottom border)))
     (gl-record-ink gl-gpu (list key (copy-seq color)))
     (gl-color color 1)
-    (gl-geometry gl-gpu
+    (gl-geometry
+     gl-gpu
      (lambda ()
        (loop :for y :from top :below bottom
              :do (loop :for x :from (+ left (mod (+ left y) 2))
                        :below right :by 2
-                       :when (or (null border) (< x (+ left border)) (>= x (- right border))
+                       :when (or (null border)
+                                 (< x (+ left border)) (>= x (- right border))
                                  (< y (+ top border)) (>= y (- bottom border)))
-                       :do (dolist (corner '((0 . 0) (1 . 0) (1 . 1) (0 . 0) (1 . 1) (0 . 1)))
-                             (call-gl "glVertex2f" :float (float (+ x (car corner)) 1.0f0)
-                                      :float (float (+ y (cdr corner)) 1.0f0) :void)))))
+                       :do (dolist (corner '((0 . 0) (1 . 0) (1 . 1)
+                                             (0 . 0) (1 . 1) (0 . 1)))
+                             (call-gl "glVertex2f"
+                                      :float (float (+ x (car corner)) 1.0f0)
+                                      :float (float (+ y (cdr corner)) 1.0f0)
+                                      :void)))))
      (gl-gpu-geometry gl-gpu) key))
   (values))
 
@@ -325,7 +361,8 @@ void main() {
   (let ((sx (/ (gl-gpu-width gl-gpu) (gl-gpu-logical-width gl-gpu)))
         (sy (/ (gl-gpu-height gl-gpu) (gl-gpu-logical-height gl-gpu))))
     (box-make :x (* sx (box-x box)) :y (* sy (box-y box))
-              :width (* sx (box-width box)) :height (* sy (box-height box)))))
+              :width (* sx (box-width box))
+              :height (* sy (box-height box)))))
 
 (fn (gl-scissor-box box) ((gl-gpu gl-gpu) (box box))
   "Return the outward-rounded physical clip in top-left coordinates."
@@ -334,14 +371,17 @@ void main() {
          (top (floor (box-y pixels)))
          (right (ceiling (box-right pixels)))
          (bottom (ceiling (box-bottom pixels))))
-    (box-make :x left :y (min top (- (gl-gpu-height gl-gpu) (max 0 (- bottom top))))
-              :width (max 0 (- right left)) :height (max 0 (- bottom top)))))
+    (box-make :x left
+              :y (min top (- (gl-gpu-height gl-gpu) (max 0 (- bottom top))))
+              :width (max 0 (- right left))
+              :height (max 0 (- bottom top)))))
 
 (fn (gl-clip-pixels (values)) ((gl-gpu gl-gpu) (pixels box))
   "Apply a physical scissor without rounding an intersection a second time."
   (setf (gl-gpu-clip gl-gpu) pixels)
   (call-gl "glScissor" :int (box-x pixels)
-           :int (- (gl-gpu-height gl-gpu) (box-bottom pixels)) :int (box-width pixels) :int (box-height pixels) :void)
+           :int (- (gl-gpu-height gl-gpu) (box-bottom pixels))
+           :int (box-width pixels) :int (box-height pixels) :void)
   (values))
 
 (fn (gl-clip (values)) ((gl-gpu gl-gpu) (box box))
@@ -351,7 +391,8 @@ void main() {
 
 (fn (gl-uniform integer) ((gl-gpu gl-gpu) (name string))
   "Look up a named uniform location in GPU's backdrop shader program."
-  (call-gl "glGetUniformLocation" :uint (gl-gpu-program gl-gpu) :string name :int))
+  (call-gl "glGetUniformLocation" :uint (gl-gpu-program gl-gpu)
+           :string name :int))
 
 (fn (gl-backdrop-area box) ((gl-gpu gl-gpu) (box box) (frost real))
   "Bound the visible background and all refraction, blur, and bilinear samples."
@@ -365,7 +406,8 @@ void main() {
          (top (max 0 (- (floor (box-y area)) margin)))
          (right (min w (+ (ceiling (box-right area)) margin)))
          (bottom (min h (+ (ceiling (box-bottom area)) margin))))
-    (box-make :x x :y top :width (max 0 (- right x)) :height (max 0 (- bottom top)))))
+    (box-make :x x :y top :width (max 0 (- right x))
+              :height (max 0 (- bottom top)))))
 
 (fn (gl-clear-backdrops (values)) ((gl-gpu gl-gpu))
   "Delete cached regional textures and their retained drawing dependencies."
@@ -391,13 +433,18 @@ void main() {
       (setf (gl-backdrop-texture entry) (cffi:mem-ref texture :uint)))
     (setf (gethash key (gl-gpu-backdrops gl-gpu)) entry)
     (incf (gl-gpu-backdrop-bytes gl-gpu) bytes)
-    (call-gl "glBindTexture" :uint #x0de1 :uint (gl-backdrop-texture entry) :void)
+    (call-gl "glBindTexture" :uint #x0de1
+             :uint (gl-backdrop-texture entry) :void)
     (dolist (parameter '(#x2801 #x2800))
-      (call-gl "glTexParameteri" :uint #x0de1 :uint parameter :int #x2601 :void))
+      (call-gl "glTexParameteri" :uint #x0de1
+               :uint parameter :int #x2601 :void))
     (dolist (parameter '(#x2802 #x2803))
-      (call-gl "glTexParameteri" :uint #x0de1 :uint parameter :int #x812f :void))
-    (call-gl "glTexImage2D" :uint #x0de1 :int 0 :int #x8058 :int (box-width area) :int (box-height area)
-             :int 0 :uint #x1908 :uint #x1401 :pointer (cffi:null-pointer) :void)
+      (call-gl "glTexParameteri" :uint #x0de1
+               :uint parameter :int #x812f :void))
+    (call-gl "glTexImage2D" :uint #x0de1 :int 0 :int #x8058
+             :int (box-width area) :int (box-height area)
+             :int 0 :uint #x1908 :uint #x1401
+             :pointer (cffi:null-pointer) :void)
     entry))
 
 (fn (gl-select-backdrop-sources (vector gl-ink)) ((gl-gpu gl-gpu) (area box))
@@ -406,19 +453,25 @@ void main() {
    (lambda (ink)
      (let ((box (gl-ink-bounds ink)))
        (and (< (box-x box) (box-right area))
-            (< (box-x area) (box-right box)) (< (box-y box) (box-bottom area)) (< (box-y area) (box-bottom box)))))
+            (< (box-x area) (box-right box))
+            (< (box-y box) (box-bottom area))
+            (< (box-y area) (box-bottom box)))))
    (gl-gpu-ink gl-gpu)))
 
 (fn (gl-cached-backdrop gl-backdrop) ((gl-gpu gl-gpu) (area box))
   "Copy a background only when its preceding drawing commands changed."
   (let* ((key (list (box-x area) (box-y area) (box-width area) (box-height area)))
-         (entry (or (gethash key (gl-gpu-backdrops gl-gpu)) (gl-allocate-backdrop gl-gpu area key)))
+         (entry (or (gethash key (gl-gpu-backdrops gl-gpu))
+                    (gl-allocate-backdrop gl-gpu area key)))
          (sources (gl-select-backdrop-sources gl-gpu area))
          (previous (gl-backdrop-sources entry)))
-    (call-gl "glBindTexture" :uint #x0de1 :uint (gl-backdrop-texture entry) :void)
+    (call-gl "glBindTexture" :uint #x0de1
+             :uint (gl-backdrop-texture entry) :void)
     ;; EQUAL is intentional: EQUALP would miss case-only text/color changes.
-    (unless (and (plusp (gl-backdrop-revision entry)) (= (length sources) (length previous))
-                 (every (lambda (a b) (equal (gl-ink-key a) (gl-ink-key b))) sources previous))
+    (unless (and (plusp (gl-backdrop-revision entry))
+                 (= (length sources) (length previous))
+                 (every (lambda (a b) (equal (gl-ink-key a) (gl-ink-key b)))
+                        sources previous))
       (call-gl "glCopyTexSubImage2D" :uint #x0de1 :int 0 :int 0 :int 0
                :int (box-x area) :int (- (gl-gpu-height gl-gpu) (box-bottom area))
                :int (box-width area) :int (box-height area) :void)
@@ -429,37 +482,51 @@ void main() {
 (fn (gl-backdrop-effect (values)) ((gl-gpu gl-gpu) (box box) (radius real) (frost real))
   "Sample and blur the existing framebuffer behind a rounded translucent surface."
   (let ((area (gl-backdrop-area gl-gpu box frost)))
-    (unless (and (plusp (box-width area)) (plusp (box-height area))) (return-from gl-backdrop-effect (values)))
+    (unless (and (plusp (box-width area)) (plusp (box-height area)))
+      (return-from gl-backdrop-effect (values)))
     (let ((entry (gl-cached-backdrop gl-gpu area)))
       (gl-record-ink gl-gpu (list :backdrop (gl-backdrop-revision entry)
-                            (box-x box) (box-y box) (box-width box) (box-height box) radius frost)))
+                                  (box-x box) (box-y box) (box-width box)
+                                  (box-height box) radius frost)))
 
     ;; Configure the blur shader in physical pixels, then paint its contour.
     (call-gl "glUseProgram" :uint (gl-gpu-program gl-gpu) :void)
     (unwind-protect
          (progn
-           (call-gl "glUniform1i" :int (gl-uniform gl-gpu "backdrop") :int 0 :void)
+           (call-gl "glUniform1i" :int (gl-uniform gl-gpu "backdrop")
+                    :int 0 :void)
            (call-gl "glUniform2f" :int (gl-uniform gl-gpu "resolution")
-                    :float (float (box-width area) 1.0f0) :float (float (box-height area) 1.0f0) :void)
-           (call-gl "glUniform2f" :int (gl-uniform gl-gpu "origin") :float (float (box-x area) 1.0f0)
+                    :float (float (box-width area) 1.0f0)
+                    :float (float (box-height area) 1.0f0) :void)
+           (call-gl "glUniform2f" :int (gl-uniform gl-gpu "origin")
+                    :float (float (box-x area) 1.0f0)
                     :float (float (- (gl-gpu-height gl-gpu) (box-bottom area)) 1.0f0) :void)
            (let ((scale (/ (gl-gpu-width gl-gpu) (gl-gpu-logical-width gl-gpu))))
-             (call-gl "glUniform1f" :int (gl-uniform gl-gpu "pixelScale") :float (float scale 1.0f0) :void)
-             (call-gl "glUniform1f" :int (gl-uniform gl-gpu "frost") :float (float (* frost scale) 1.0f0) :void))
+             (call-gl "glUniform1f" :int (gl-uniform gl-gpu "pixelScale")
+                      :float (float scale 1.0f0) :void)
+             (call-gl "glUniform1f" :int (gl-uniform gl-gpu "frost")
+                      :float (float (* frost scale) 1.0f0) :void))
            (let ((box (gl-pixel-box gl-gpu box)))
-             (call-gl "glUniform4f" :int (gl-uniform gl-gpu "bounds") :float (float (box-x box) 1.0f0)
+             (call-gl "glUniform4f" :int (gl-uniform gl-gpu "bounds")
+                      :float (float (box-x box) 1.0f0)
                       :float (float (- (gl-gpu-height gl-gpu) (box-y box) (box-height box)) 1.0f0)
-                      :float (float (box-width box) 1.0f0) :float (float (box-height box) 1.0f0) :void))
-           (gl-polygons gl-gpu (make-array 1 :element-type 'contour :initial-element (rounded-polygon box radius))
+                      :float (float (box-width box) 1.0f0)
+                      :float (float (box-height box) 1.0f0) :void))
+           (gl-polygons gl-gpu
+                        (make-array 1 :element-type 'contour
+                                    :initial-element
+                                    (rounded-polygon box radius))
                         "#ffffff" 1))
       (call-gl "glUseProgram" :uint 0 :void)))
   (values))
 
 (fn (gl-egl-check t) (result (operation string))
   "Return a successful EGL result or signal BACKEND-ERROR with the EGL status."
-  (when (or (null result) (eql result 0) (and (cffi:pointerp result) (cffi:null-pointer-p result)))
-    (error 'backend-error :backend :gl :operation :egl-check
-           :format-control "~A failed (EGL ~X)." :format-arguments (list operation (gl-call-egl "eglGetError" :int))))
+  (when (or (null result) (eql result 0)
+            (and (cffi:pointerp result) (cffi:null-pointer-p result)))
+    (error 'backend-error
+           :backend :gl :operation :egl-check :format-control "~A failed (EGL ~X)."
+           :format-arguments (list operation (gl-call-egl "eglGetError" :int))))
   result)
 
 (defstruct (gl-renderer (:include renderer) (:constructor gl-make-gl-renderer) (:copier gl-copy-gl-renderer)) (gpu nil :type (or null gl-gpu)))
@@ -471,15 +538,19 @@ void main() {
 (fn (gl-record-command (values)) ((key list) (bounds (or box function)))
   "Reuse matching command snapshots; compute bounds only for changed output."
   (let* ((index (length *gl-commands*))
-         (old (when (< index (length *gl-previous-commands*)) (aref *gl-previous-commands* index)))
+         (old (when (< index (length *gl-previous-commands*))
+                (aref *gl-previous-commands* index)))
          (command
-           (if (and old (equal key (gl-command-key old)) (equalp *gl-command-clip* (gl-command-clip old)))
-               old
-               ;; else
-               (make-gl-command
-                :key (mapcar (lambda (item) (if (stringp item) (copy-seq item) item)) key) :clip *gl-command-clip*
-                ;; Logical clipping can erase pixels admitted by the scissor.
-                :bounds (box-copy (if (functionp bounds) (funcall bounds) bounds))))))
+          (if (and old (equal key (gl-command-key old))
+                   (equalp *gl-command-clip* (gl-command-clip old)))
+              old
+              ;; else
+              (make-gl-command
+               :key (mapcar (lambda (item)
+                              (if (stringp item) (copy-seq item) item)) key)
+               :clip *gl-command-clip*
+               ;; Logical clipping can erase pixels admitted by the scissor.
+               :bounds (box-copy (if (functionp bounds) (funcall bounds) bounds))))))
     (vector-push-extend command *gl-commands*))
   (values))
 
@@ -499,7 +570,11 @@ void main() {
                             ;; else
                             (setf left (car point) right left
                                   top (cdr point) bottom top))))
-    (if left (box-make :x (1- left) :y (1- top) :width (+ 2 (- right left)) :height (+ 2 (- bottom top))) (box-make))))
+    (if left
+        (box-make :x (1- left) :y (1- top)
+                  :width (+ 2 (- right left)) :height (+ 2 (- bottom top)))
+        ;; else
+        (box-make))))
 
 (fn (gl-text-bounds box) ((gpu gl-gpu) (font font) (text string))
   "Cache exact glyph-outline bounds relative to the run's baseline."
@@ -517,7 +592,8 @@ void main() {
                       (loop :for path :across (font-glyph-polygons font char)
                             :do (push (map 'contour
                                            (lambda (point)
-                                             (cons (* scale (+ cursor (car point))) (- (* scale (cdr point)))))
+                                             (cons (* scale (+ cursor (car point)))
+                                                   (- (* scale (cdr point)))))
                                            path) paths))
                       (incf cursor advance))
                 :do (setf previous char))
@@ -530,7 +606,8 @@ void main() {
       (gl-record-command (list :surface (gl-box-key box) radius color alpha thickness) box)
 
       ;; else
-      (gl-surface (gl-renderer-gpu renderer) box radius color alpha thickness)))
+      (gl-surface (gl-renderer-gpu renderer) box radius
+                  color alpha thickness)))
 (defmethod renderer-stipple ((renderer gl-renderer) box border color)
   (if *gl-commands*
       (gl-record-command (list :stipple (gl-box-key box) border color) box)
@@ -539,14 +616,18 @@ void main() {
       (gl-stipple (gl-renderer-gpu renderer) box border color)) t)
 (defmethod renderer-polygons ((renderer gl-renderer) paths color alpha)
   (if *gl-commands*
-      (gl-record-command (list :polygons (map 'list (lambda (path) (map 'list #'copy-list path)) paths) color alpha)
+      (gl-record-command
+       (list :polygons (map 'list
+                            (lambda (path) (map 'list #'copy-list path)) paths)
+             color alpha)
        (gl-contour-bounds paths))
 
       ;; else
       (gl-shape (gl-renderer-gpu renderer) paths color alpha)))
 (defmethod renderer-text ((renderer gl-renderer) font text x y color)
   (if *gl-commands*
-      (gl-record-command (list :text font (font-size font) text x y color)
+      (gl-record-command
+       (list :text font (font-size font) text x y color)
        (lambda ()
          (let ((bounds (box-copy (gl-text-bounds (gl-renderer-gpu renderer) font text))))
            (incf (box-x bounds) x)
@@ -556,7 +637,10 @@ void main() {
       ;; else
       (gl-text (gl-renderer-gpu renderer) font text x y color)))
 (defmethod renderer-clip ((renderer gl-renderer) box)
-  (if *gl-commands* (setf *gl-command-clip* (box-copy box)) (gl-clip (gl-renderer-gpu renderer) box)))
+  (if *gl-commands*
+      (setf *gl-command-clip* (box-copy box))
+      ;; else
+      (gl-clip (gl-renderer-gpu renderer) box)))
 (defmethod renderer-backdrop-effect ((renderer gl-renderer) box radius frost)
   (if *gl-commands*
       (gl-record-command (list :backdrop (gl-box-key box) radius frost) box)
@@ -565,7 +649,8 @@ void main() {
 
 (fn (gl-command-box box) ((coordinates list))
   "Restore a command rectangle from its immutable scalar coordinates."
-  (box-make :x (first coordinates) :y (second coordinates) :width (third coordinates) :height (fourth coordinates)))
+  (box-make :x (first coordinates) :y (second coordinates)
+            :width (third coordinates) :height (fourth coordinates)))
 
 (fn (gl-execute-command (values)) ((gpu gl-gpu) (key list))
   "Replay an immutable drawing command against the current framebuffer."
@@ -574,8 +659,10 @@ void main() {
       (:surface (apply #'gl-surface gpu (gl-command-box (first args)) (rest args)))
       (:stipple (apply #'gl-stipple gpu (gl-command-box (first args)) (rest args)))
       (:backdrop (apply #'gl-backdrop-effect gpu (gl-command-box (first args)) (rest args)))
-      (:polygons (gl-shape gpu (map 'contours (lambda (path) (coerce path 'contour)) (first args))
-                          (second args) (third args)))
+      (:polygons (gl-shape gpu
+                           (map 'contours (lambda (path) (coerce path 'contour))
+                                (first args))
+                           (second args) (third args)))
       (:text
        (let* ((font (first args))
               (size (font-size font)))
@@ -597,19 +684,22 @@ void main() {
         ((or (zerop (box-width b)) (zerop (box-height b))) a)
         (t (let ((x (min (box-x a) (box-x b)))
                  (y (min (box-y a) (box-y b))))
-             (box-make :x x :y y :width (- (max (box-right a) (box-right b)) x)
+             (box-make :x x :y y
+                       :width (- (max (box-right a) (box-right b)) x)
                        :height (- (max (box-bottom a) (box-bottom b)) y))))))
 
 (fn (gl-command-damage box) ((gpu gl-gpu) (commands (vector gl-command)) (surface box))
   "Union old and new bounds for changed commands in the completed frame."
   (let ((previous (gl-gpu-commands gpu))
         (damage (box-make)))
-    (when (/= (length commands) (length previous)) (return-from gl-command-damage surface))
+    (when (/= (length commands) (length previous))
+      (return-from gl-command-damage surface))
     (loop :for command :across commands :for old :across previous
           :unless (and (equal (gl-command-key command) (gl-command-key old))
                        (equalp (gl-command-clip command) (gl-command-clip old)))
-            :do (setf damage
-                      (gl-union-damage damage (gl-union-damage (gl-command-bounds command) (gl-command-bounds old)))))
+          :do (setf damage
+                    (gl-union-damage damage
+                                     (gl-union-damage (gl-command-bounds command) (gl-command-bounds old)))))
     ;; Round once, in framebuffer coordinates, when applying the scissor.
     (intersect-boxes surface damage)))
 
@@ -622,13 +712,14 @@ void main() {
     ;; Include neighbors touched by outward physical-pixel rounding.
     (let ((scissor (gl-gpu-clip gpu))
           (coverage (inset-box damage
-                     (- (max (/ (gl-gpu-logical-width gpu) (gl-gpu-width gpu))
-                             (/ (gl-gpu-logical-height gpu) (gl-gpu-height gpu)))))))
+                               (- (max (/ (gl-gpu-logical-width gpu) (gl-gpu-width gpu))
+                                       (/ (gl-gpu-logical-height gpu) (gl-gpu-height gpu)))))))
       (loop :for command :across commands
             :for bounds = (intersect-boxes coverage (gl-command-bounds command))
             :when (and (plusp (box-width bounds)) (plusp (box-height bounds)))
-              :do (gl-clip-pixels gpu (intersect-boxes scissor (gl-scissor-box gpu (gl-command-clip command))))
-                  (gl-execute-command gpu (gl-command-key command)))))
+            :do (gl-clip-pixels gpu
+                                (intersect-boxes scissor (gl-scissor-box gpu (gl-command-clip command))))
+            (gl-execute-command gpu (gl-command-key command)))))
   (values))
 
 (defmethod renderer-call-with-cache ((renderer gl-renderer) key draw)
@@ -637,19 +728,26 @@ void main() {
     (return-from renderer-call-with-cache (values)))
   (let* ((key (funcall key))
          (index (length *gl-groups*))
-         (old (when (< index (length *gl-previous-groups*)) (aref *gl-previous-groups* index))))
-    (cond ((and old (equal key (gl-command-group-key old)) (equalp *gl-command-clip* (gl-command-group-input-clip old)))
+         (old (when (< index (length *gl-previous-groups*))
+                (aref *gl-previous-groups* index))))
+    (cond ((and old (equal key (gl-command-group-key old))
+                (equalp *gl-command-clip* (gl-command-group-input-clip old)))
            (loop :for command :across (gl-command-group-commands old)
                  :do (vector-push-extend command *gl-commands*))
-           (setf *gl-command-clip* (gl-command-group-clip old)) (vector-push-extend old *gl-groups*))
+           (setf *gl-command-clip* (gl-command-group-clip old))
+           (vector-push-extend old *gl-groups*))
 
           (t (let ((start (length *gl-commands*))
                    (clip *gl-command-clip*))
                ;; A containing key owns nested calls as a single group.
                (let ((*gl-groups* nil)) (funcall draw))
                (vector-push-extend
-                (make-gl-command-group :key (mapcar (lambda (item) (if (stringp item) (copy-seq item) item)) key)
-                 :input-clip clip :commands (subseq *gl-commands* start) :clip *gl-command-clip*)
+                (make-gl-command-group
+                 :key (mapcar (lambda (item)
+                                (if (stringp item) (copy-seq item) item)) key)
+                 :input-clip clip
+                 :commands (subseq *gl-commands* start)
+                 :clip *gl-command-clip*)
                 *gl-groups*)))))
   (values))
 
@@ -665,18 +763,23 @@ void main() {
 
 (fn (gl-render-commands (values)) ((gpu gl-gpu) (commands (vector gl-command)) (surface box))
   "Repair the host buffer using its age and the intervening frame damage."
-  (let ((size (list (gl-gpu-width gpu) (gl-gpu-height gpu) (gl-gpu-logical-width gpu) (gl-gpu-logical-height gpu))))
+  (let ((size (list (gl-gpu-width gpu) (gl-gpu-height gpu)
+                    (gl-gpu-logical-width gpu) (gl-gpu-logical-height gpu))))
     (unless (equal size (gl-gpu-frame-size gpu))
       (gl-release-frame gpu)
       (setf (gl-gpu-buffer-age gpu) 0 (gl-gpu-frame-size gpu) size)))
   (let ((damage (gl-command-damage gpu commands surface))
-         (backdrop (find :backdrop commands :key (lambda (command) (first (gl-command-key command))))))
+        (backdrop (find :backdrop commands
+                        :key (lambda (command)
+                               (first (gl-command-key command))))))
     ;; Backdrop sampling depends on pixels outside the visible paint bounds.
     (when backdrop (setf damage surface))
     (gl-repaint-commands gpu commands (gl-buffer-damage gpu damage surface))
     (setf (gl-gpu-damage gpu)
-          (concatenate '(vector box) (make-array 1 :element-type 'box :initial-element damage)
-                       (subseq (gl-gpu-damage gpu) 0 (min 7 (length (gl-gpu-damage gpu)))))
+          (concatenate '(vector box)
+                       (make-array 1 :element-type 'box :initial-element damage)
+                       (subseq (gl-gpu-damage gpu) 0
+                               (min 7 (length (gl-gpu-damage gpu)))))
           (gl-gpu-commands gpu) commands))
   (values))
 
@@ -694,7 +797,8 @@ void main() {
            (funcall draw)
            (gl-render-commands gpu *gl-commands* surface)
            (setf (gl-gpu-groups gpu) *gl-groups* complete t))
-      (unless complete (gl-release-frame gpu))))
+      (unless complete
+        (gl-release-frame gpu))))
   (values))
 
 (fn (gl-initialize-gpu gl-gpu) ((gl-gpu gl-gpu) (font font))
@@ -705,7 +809,8 @@ void main() {
 
 (fn (gl-attach-gpu gl-gpu) ((font font) (width integer) (height integer))
   "Attach the shared renderer to a current OpenGL compatibility context."
-  (let ((gl-gpu (gl-make-gpu :width width :height height :logical-width width :logical-height height))
+  (let ((gl-gpu (gl-make-gpu :width width :height height
+                             :logical-width width :logical-height height))
         (done nil))
     (unwind-protect
          (prog1 (gl-initialize-gpu gl-gpu font) (setf done t))
@@ -714,17 +819,23 @@ void main() {
 (fn (gl-choose-egl-config (values)) (display native-window attributes config count)
   "Choose a multisampled EGL configuration, falling back when unavailable."
   (loop :for value :in
-        (list #x3024 8 #x3023 8 #x3022 8 #x3021 8 #x3033 (if native-window 4 1) #x3040 8 #x3032 1 #x3031 4 #x3038)
+        (list #x3024 8 #x3023 8 #x3022 8 #x3021 8
+              #x3033 (if native-window 4 1) #x3040 8
+              #x3032 1 #x3031 4 #x3038)
         :for i :from 0
         :do (setf (cffi:mem-aref attributes :int i) value))
   (gl-egl-check
-   (gl-call-egl "eglChooseConfig" :pointer display :pointer attributes :pointer config :int 1 :pointer count :uint)
+   (gl-call-egl "eglChooseConfig" :pointer display
+                :pointer attributes :pointer config
+                :int 1 :pointer count :uint)
    "eglChooseConfig")
   (when (zerop (cffi:mem-ref count :int))
     ;; Multisampling is optional; retain the same rendering API.
     (setf (cffi:mem-aref attributes :int 12) #x3038)
     (gl-egl-check
-     (gl-call-egl "eglChooseConfig" :pointer display :pointer attributes :pointer config :int 1 :pointer count :uint)
+     (gl-call-egl "eglChooseConfig" :pointer display
+                  :pointer attributes :pointer config
+                  :int 1 :pointer count :uint)
      "eglChooseConfig without multisampling"))
   (assert (plusp (cffi:mem-ref count :int)))
   (values))
@@ -735,8 +846,10 @@ void main() {
     (gl-choose-egl-config display native-window attributes config count)
     (setf (gl-gpu-context gl-gpu)
           (gl-egl-check
-           (gl-call-egl "eglCreateContext" :pointer display :pointer (cffi:mem-ref config :pointer)
-                     :pointer (cffi:null-pointer) :pointer (cffi:null-pointer) :pointer)
+           (gl-call-egl "eglCreateContext" :pointer display
+                        :pointer (cffi:mem-ref config :pointer)
+                        :pointer (cffi:null-pointer)
+                        :pointer (cffi:null-pointer) :pointer)
            "eglCreateContext"))
     (setf (cffi:mem-aref attributes :int 0) #x3057
           (cffi:mem-aref attributes :int 1) width
@@ -746,40 +859,48 @@ void main() {
     (setf (gl-gpu-surface gl-gpu)
           (gl-egl-check
            (if native-window
-               (gl-call-egl "eglCreateWindowSurface" :pointer display :pointer (cffi:mem-ref config :pointer)
-                         :pointer native-window :pointer (cffi:null-pointer) :pointer)
+               (gl-call-egl "eglCreateWindowSurface"
+                            :pointer display
+                            :pointer (cffi:mem-ref config :pointer)
+                            :pointer native-window
+                            :pointer (cffi:null-pointer) :pointer)
 
                ;; else
                (gl-call-egl "eglCreatePbufferSurface"
-                         :pointer display :pointer (cffi:mem-ref config :pointer) :pointer attributes :pointer))
+                            :pointer display
+                            :pointer (cffi:mem-ref config :pointer)
+                            :pointer attributes :pointer))
            "eglCreateSurface")))
   (values))
 
 (fn (gl-open-gpu gl-gpu) (native-display native-window font (width integer) (height integer))
   "Use a Wayland EGL window, or NIL/NIL for a surfaceless test buffer."
-  (gl-with-driver-float-mode (cffi:use-foreign-library gl-egl)
+  (gl-with-driver-float-mode
+    (cffi:use-foreign-library gl-egl)
     (let* ((display
             (if native-display
                 (gl-call-egl "eglGetDisplay" :pointer native-display :pointer)
                 ;; else
                 (gl-call-egl "eglGetPlatformDisplay" :uint #x31dd
-                          :pointer (cffi:null-pointer) :pointer (cffi:null-pointer) :pointer)))
+                             :pointer (cffi:null-pointer)
+                             :pointer (cffi:null-pointer) :pointer)))
            (gl-gpu (gl-make-gpu :display display :width width :height height
-                          :logical-width width :logical-height height))
+                                :logical-width width :logical-height height))
            (complete nil))
       (unwind-protect
            (progn
              (gl-egl-check display "eglGetDisplay")
              (gl-egl-check
               (gl-call-egl "eglInitialize" :pointer display
-                        :pointer (cffi:null-pointer) :pointer (cffi:null-pointer) :uint)
+                           :pointer (cffi:null-pointer)
+                           :pointer (cffi:null-pointer) :uint)
               "eglInitialize")
              (gl-egl-check (gl-call-egl "eglBindAPI" :uint #x30a2 :uint) "eglBindAPI")
              (gl-create-egl-surface gl-gpu display native-window width height)
              (gl-egl-check
               (gl-call-egl "eglMakeCurrent" :pointer display
-                        :pointer (gl-gpu-surface gl-gpu) :pointer (gl-gpu-surface gl-gpu)
-                        :pointer (gl-gpu-context gl-gpu) :uint)
+                           :pointer (gl-gpu-surface gl-gpu) :pointer (gl-gpu-surface gl-gpu)
+                           :pointer (gl-gpu-context gl-gpu) :uint)
               "eglMakeCurrent")
              (gl-initialize-gpu gl-gpu font)
              (setf complete t)
@@ -794,22 +915,30 @@ void main() {
       (gl-clear-backdrops gl-gpu)
       (setf (gl-gpu-backdrop-size gl-gpu) size)))
   (setf (fill-pointer (gl-gpu-ink gl-gpu)) 0)
-  (call-gl "glViewport" :int 0 :int 0 :int (gl-gpu-width gl-gpu) :int (gl-gpu-height gl-gpu) :void)
+  (call-gl "glViewport" :int 0 :int 0 :int (gl-gpu-width gl-gpu)
+           :int (gl-gpu-height gl-gpu) :void)
   (call-gl "glDisable" :uint #x0c11 :void)
-  (call-gl "glClearColor" :float 0.12f0 :float 0.14f0 :float 0.19f0 :float 1.0f0 :void)
-  (setf (gl-gpu-buffer-age gl-gpu) (if (plusp (length (gl-gpu-commands gl-gpu))) buffer-age 0))
-  (when (zerop (gl-gpu-buffer-age gl-gpu)) (call-gl "glClear" :uint #x4000 :void))
+  (call-gl "glClearColor" :float 0.12f0 :float 0.14f0
+           :float 0.19f0 :float 1.0f0 :void)
+  (setf (gl-gpu-buffer-age gl-gpu)
+        (if (plusp (length (gl-gpu-commands gl-gpu))) buffer-age 0))
+  (when (zerop (gl-gpu-buffer-age gl-gpu))
+    (call-gl "glClear" :uint #x4000 :void))
   ;; Glyphs and rounded borders are polygons; use available sample coverage.
   (call-gl "glEnable" :uint #x809d :void)
   (call-gl "glEnable" :uint #x0be2 :void)
   ;; Keep the opaque destination alpha while blending translucent RGB overlays.
-  (call-gl "glBlendFuncSeparate" :uint #x0302 :uint #x0303 :uint 1 :uint #x0303 :void)
+  (call-gl "glBlendFuncSeparate" :uint #x0302 :uint #x0303
+           :uint 1 :uint #x0303 :void)
   (call-gl "glEnable" :uint #x0c11 :void)
-  (gl-clip gl-gpu (box-make :width (gl-gpu-logical-width gl-gpu) :height (gl-gpu-logical-height gl-gpu)))
+  (gl-clip gl-gpu (box-make :width (gl-gpu-logical-width gl-gpu)
+                            :height (gl-gpu-logical-height gl-gpu)))
   (call-gl "glMatrixMode" :uint #x1701 :void)
   (call-gl "glLoadIdentity" :void)
-  (call-gl "glOrtho" :double 0.0d0 :double (float (gl-gpu-logical-width gl-gpu) 1.0d0)
-           :double (float (gl-gpu-logical-height gl-gpu) 1.0d0) :double 0.0d0 :double -1.0d0 :double 1.0d0 :void)
+  (call-gl "glOrtho" :double 0.0d0
+           :double (float (gl-gpu-logical-width gl-gpu) 1.0d0)
+           :double (float (gl-gpu-logical-height gl-gpu) 1.0d0)
+           :double 0.0d0 :double -1.0d0 :double 1.0d0 :void)
   (call-gl "glMatrixMode" :uint #x1700 :void)
   (call-gl "glLoadIdentity" :void)
   (values))
@@ -819,11 +948,15 @@ void main() {
   (when (eq (gl-gpu-age-support gpu) :unknown)
     (setf (gl-gpu-age-support gpu)
           (not (null (search "EGL_EXT_buffer_age"
-                             (gl-call-egl "eglQueryString" :pointer (gl-gpu-display gpu) :int #x3055 :string))))))
+                             (gl-call-egl "eglQueryString"
+                                          :pointer (gl-gpu-display gpu)
+                                          :int #x3055 :string))))))
   (if (gl-gpu-age-support gpu)
       (cffi:with-foreign-object (age :int)
-        (if (plusp (gl-call-egl "eglQuerySurface" :pointer (gl-gpu-display gpu)
-                               :pointer (gl-gpu-surface gpu) :int #x313d :pointer age :uint))
+        (if (plusp (gl-call-egl "eglQuerySurface"
+                                :pointer (gl-gpu-display gpu)
+                                :pointer (gl-gpu-surface gpu)
+                                :int #x313d :pointer age :uint))
             (cffi:mem-ref age :int)
             ;; else
             0))
@@ -835,9 +968,11 @@ void main() {
   (let ((interval (if vsync-p 1 0)))
     (unless (= interval (gl-gpu-swap-interval gl-gpu))
       (gl-egl-check (gl-call-egl "eglSwapInterval" :pointer (gl-gpu-display gl-gpu)
-                           :int interval :uint) "eglSwapInterval")
+                                 :int interval :uint) "eglSwapInterval")
       (setf (gl-gpu-swap-interval gl-gpu) interval)))
-  (gl-egl-check (gl-call-egl "eglSwapBuffers" :pointer (gl-gpu-display gl-gpu) :pointer (gl-gpu-surface gl-gpu) :uint)
+  (gl-egl-check
+   (gl-call-egl "eglSwapBuffers" :pointer (gl-gpu-display gl-gpu)
+                :pointer (gl-gpu-surface gl-gpu) :uint)
    "eglSwapBuffers"))
 
 (fn (gl-close-gpu (or null integer)) ((gl-gpu gl-gpu))
@@ -846,12 +981,16 @@ void main() {
   (gl-clear-geometry gl-gpu)
   (gl-clear-geometry gl-gpu (gl-gpu-glyphs gl-gpu))
   (gl-clear-backdrops gl-gpu)
-  (when (plusp (gl-gpu-program gl-gpu)) (call-gl "glDeleteProgram" :uint (gl-gpu-program gl-gpu) :void))
+  (when (plusp (gl-gpu-program gl-gpu))
+    (call-gl "glDeleteProgram" :uint (gl-gpu-program gl-gpu) :void))
   (when (gl-gpu-display gl-gpu)
     (gl-call-egl "eglMakeCurrent" :pointer (gl-gpu-display gl-gpu)
-              :pointer (cffi:null-pointer) :pointer (cffi:null-pointer) :pointer (cffi:null-pointer) :uint)
+                 :pointer (cffi:null-pointer) :pointer (cffi:null-pointer)
+                 :pointer (cffi:null-pointer) :uint)
     (when (gl-gpu-surface gl-gpu)
-      (gl-call-egl "eglDestroySurface" :pointer (gl-gpu-display gl-gpu) :pointer (gl-gpu-surface gl-gpu) :uint))
+      (gl-call-egl "eglDestroySurface" :pointer (gl-gpu-display gl-gpu)
+                   :pointer (gl-gpu-surface gl-gpu) :uint))
     (when (gl-gpu-context gl-gpu)
-      (gl-call-egl "eglDestroyContext" :pointer (gl-gpu-display gl-gpu) :pointer (gl-gpu-context gl-gpu) :uint))
+      (gl-call-egl "eglDestroyContext" :pointer (gl-gpu-display gl-gpu)
+                   :pointer (gl-gpu-context gl-gpu) :uint))
     (gl-call-egl "eglTerminate" :pointer (gl-gpu-display gl-gpu) :uint)))

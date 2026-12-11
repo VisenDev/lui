@@ -2,29 +2,29 @@
   (:use #:cl)
   (:import-from #:%lui.example.daw-model #:song #:note #:track #:make-song #:make-track #:make-note #:demo-song #:clone-song #:clone-track #:clone-note #:song-tracks #:song-beats #:track-notes #:note-start #:note-duration #:note-pitch #:note-velocity #:add-note #:remove-note)
   (:export #:session #:make-session #:session-song #:session-track
-    #:session-selected #:session-selection #:session-page #:session-octave
-    #:session-duration #:session-velocity #:session-path #:session-port
-    #:session-status #:session-preview #:session-preview-song
-    #:preview-note #:stop-preview #:update-preview
-    #:session-player #:session-midi #:session-recorder
-    #:session-started #:session-last-time #:session-scratch #:session-playhead
-    #:session-play-start #:session-play-end #:session-play-loop-p
-    #:session-cycle-p #:session-cycle-start #:session-cycle-end
-    #:session-metronome-p #:session-snap #:session-view-bars #:session-tool
-    #:session-undo #:session-redo #:session-dirty-p #:session-gesture
-    #:session-pending #:session-pending-path #:session-close-after-save-p
-    #:session-file-input #:session-effects-p #:session-editor-p #:session-pending-track
-    #:session-devices #:session-device-index
-    #:gesture #:make-gesture #:gesture-kind #:gesture-beat #:gesture-pitch
-    #:gesture-end-beat #:gesture-end-pitch #:gesture-originals
-    #:gesture-snapshot #:gesture-notes #:gesture-changed-p
-    #:gesture-frame-width #:gesture-frame-height
-    #:current-track #:recording-p #:playing-p #:editable-p #:checkpoint
-    #:undo-edit #:redo-edit #:select-notes #:clear-selection #:delete-selected
-    #:copy-selected #:paste-notes #:duplicate-selected #:quantize-selected
-    #:move-selected #:set-note-property #:change-bars #:select-track
-    #:reset-session-song #:snap-beat #:commit-gesture #:cancel-gesture
-    #:edit-note #:push-history))
+           #:session-selected #:session-selection #:session-page #:session-octave
+           #:session-duration #:session-velocity #:session-path #:session-port
+           #:session-status #:session-preview #:session-preview-song
+           #:preview-note #:stop-preview #:update-preview
+           #:session-player #:session-midi #:session-recorder
+           #:session-started #:session-last-time #:session-scratch #:session-playhead
+           #:session-play-start #:session-play-end #:session-play-loop-p
+           #:session-cycle-p #:session-cycle-start #:session-cycle-end
+           #:session-metronome-p #:session-snap #:session-view-bars #:session-tool
+           #:session-undo #:session-redo #:session-dirty-p #:session-gesture
+           #:session-pending #:session-pending-path #:session-close-after-save-p
+           #:session-file-input #:session-effects-p #:session-editor-p #:session-pending-track
+           #:session-devices #:session-device-index
+           #:gesture #:make-gesture #:gesture-kind #:gesture-beat #:gesture-pitch
+           #:gesture-end-beat #:gesture-end-pitch #:gesture-originals
+           #:gesture-snapshot #:gesture-notes #:gesture-changed-p
+           #:gesture-frame-width #:gesture-frame-height
+           #:current-track #:recording-p #:playing-p #:editable-p #:checkpoint
+           #:undo-edit #:redo-edit #:select-notes #:clear-selection #:delete-selected
+           #:copy-selected #:paste-notes #:duplicate-selected #:quantize-selected
+           #:move-selected #:set-note-property #:change-bars #:select-track
+           #:reset-session-song #:snap-beat #:commit-gesture #:cancel-gesture
+           #:edit-note #:push-history))
 (in-package #:%lui.example.daw-state)
 
 (defstruct gesture
@@ -56,7 +56,8 @@
   (path "" :type string)
   (file-input "build/daw-project" :type string)
   (port "0" :type string)
-  (devices (make-array 0 :element-type 'string :initial-element "") :type (vector string))
+  (devices (make-array 0 :element-type 'string :initial-element "")
+           :type (vector string))
   (device-index 0 :type fixnum)
   (status "Draw notes; drag to move; drag the right edge to resize." :type string)
   (preview nil :type (or null %lui.example.daw-audio:player))
@@ -78,8 +79,10 @@
   (effects-p nil :type boolean)
   (editor-p t :type boolean)
   (pending-track nil :type (or null track))
-  (undo (make-array 0 :element-type 'song :adjustable t :fill-pointer 0) :type (vector song))
-  (redo (make-array 0 :element-type 'song :adjustable t :fill-pointer 0) :type (vector song))
+  (undo (make-array 0 :element-type 'song :adjustable t :fill-pointer 0)
+        :type (vector song))
+  (redo (make-array 0 :element-type 'song :adjustable t :fill-pointer 0)
+        :type (vector song))
   (dirty-p nil :type boolean)
   (gesture nil :type (or null gesture))
   (pending-path nil :type (or null pathname))
@@ -136,11 +139,13 @@
 (defun restore-history (session source destination)
   "Restore a snapshot while clamping view and transport state to its bounds."
   (declare (values))
-  (when (and (editable-p session) (not (playing-p session)) (plusp (length source)))
+  (when (and (editable-p session) (not (playing-p session))
+             (plusp (length source)))
     (push-history (clone-song (session-song session)) destination)
     (setf (session-song session) (vector-pop source)
           (session-track session)
-          (min (session-track session) (1- (length (song-tracks (session-song session)))))
+          (min (session-track session)
+               (1- (length (song-tracks (session-song session)))))
           (session-page session)
           (min (session-page session) (1- (/ (song-beats (session-song session)) 4)))
           (session-playhead session) 0
@@ -170,7 +175,8 @@
     (clear-selection session)
     (let ((notes (track-notes (current-track session))))
       (when (plusp (length notes))
-        (setf (session-octave session) (max -1 (min 8 (- (floor (note-pitch (aref notes 0)) 12) 2)))))))
+        (setf (session-octave session)
+              (max -1 (min 8 (- (floor (note-pitch (aref notes 0)) 12) 2)))))))
   (values))
 
 (defun snap-beat (session beat)
@@ -210,10 +216,10 @@
       (loop :for note :across source
             :for onset := (+ start (note-start note))
             :when (< onset end)
-              :do (vector-push-extend
-                   (add-note (current-track session) (note-pitch note) onset
-                             (min (note-duration note) (- end onset))
-                             (note-velocity note)) notes))
+            :do (vector-push-extend
+                 (add-note (current-track session) (note-pitch note) onset
+                           (min (note-duration note) (- end onset))
+                           (note-velocity note)) notes))
       (select-notes session notes)))
   (values))
 
@@ -235,7 +241,8 @@
     (loop :for note :across (session-selection session)
           :for end := (song-beats (session-song session))
           :do (setf (note-start note)
-                    (max 0 (min (- end (session-snap session)) (snap-beat session (note-start note))))
+                    (max 0 (min (- end (session-snap session))
+                                (snap-beat session (note-start note))))
                     (note-duration note)
                     (min (- end (note-start note))
                          (max (session-snap session) (snap-beat session (note-duration note)))))))
@@ -247,16 +254,16 @@
   (let ((notes (session-selection session)))
     (when (and (editable-p session) (plusp (length notes)))
       (let ((delta (max (- (reduce #'min notes :key #'note-start))
-                       (min beats (- (song-beats (session-song session))
-                                     (loop :for note :across notes :maximize
-                                           (+ (note-start note) (note-duration note)))))))
+                        (min beats (- (song-beats (session-song session))
+                                      (loop :for note :across notes :maximize
+                                            (+ (note-start note) (note-duration note)))))))
             (pitch (max (- (reduce #'min notes :key #'note-pitch))
-                       (min semitones (- 127 (reduce #'max notes :key #'note-pitch))))))
+                        (min semitones (- 127 (reduce #'max notes :key #'note-pitch))))))
         (when (or (/= delta 0) (/= pitch 0))
           (checkpoint session)
           (loop :for note :across notes
                 :do (incf (note-start note) delta)
-                    (incf (note-pitch note) pitch))
+                (incf (note-pitch note) pitch))
           (unless (zerop pitch) (preview-note session (aref notes 0)))))))
   (values))
 
@@ -276,16 +283,20 @@
             (:pitch (setf (note-pitch note) value))
             (:velocity (setf (note-velocity note) value)))
           (setf (note-duration note)
-                (min (note-duration note) (- (song-beats (session-song session)) (note-start note))))))))
+                (min (note-duration note)
+                     (- (song-beats (session-song session)) (note-start note))))))))
   (values))
 
 (defun change-bars (session bars)
   "Resize the project; refuse to truncate notes when reducing its length."
   (declare (values))
   (let ((end (* 4 bars)))
-    (when (and (editable-p session) (not (playing-p session)) (/= end (song-beats (session-song session))))
+    (when (and (editable-p session) (not (playing-p session))
+               (/= end (song-beats (session-song session))))
       (if (loop :for track :across (song-tracks (session-song session))
-                :thereis (some (lambda (note) (> (+ (note-start note) (note-duration note)) end)) (track-notes track)))
+                :thereis (some (lambda (note)
+                                 (> (+ (note-start note) (note-duration note)) end))
+                               (track-notes track)))
           (setf (session-status session) "Move or delete later notes first.")
           ;; else
           (progn
@@ -314,7 +325,8 @@
   "Insert and select one note as a discrete undoable edit."
   (checkpoint session)
   (let ((note (add-note (current-track session) pitch beat
-                        (min (session-duration session) (- (song-beats (session-song session)) beat))
+                        (min (session-duration session)
+                             (- (song-beats (session-song session)) beat))
                         (session-velocity session))))
     (select-notes session (make-array 1 :element-type 'note :initial-element note))
     (preview-note session note)
@@ -336,7 +348,8 @@
   (declare (values))
   (when (session-gesture session)
     (when (gesture-changed-p (session-gesture session))
-      (setf (session-song session) (gesture-snapshot (session-gesture session)))
+      (setf (session-song session)
+            (gesture-snapshot (session-gesture session)))
       (clear-selection session))
     (setf (session-gesture session) nil))
   (values))
@@ -381,7 +394,8 @@
   (declare (values))
   (when (session-preview session)
     (handler-case
-        (unless (%lui.example.daw-audio:pump (session-preview session) (session-preview-song session))
+        (unless (%lui.example.daw-audio:pump
+                 (session-preview session) (session-preview-song session))
           (stop-preview session))
       (error (condition)
         (stop-preview session)

@@ -29,8 +29,13 @@
 (defun parse-number (source)
   "Parse a finite decimal/scientific number without invoking the Lisp reader."
   (let* ((text (string-trim *whitespace* source))
-         (length (length text)) (at 0) (sign 1)
-         (mantissa 0) (digits 0) (fraction 0) (exponent 0))
+         (length (length text))
+         (at 0)
+         (sign 1)
+         (mantissa 0)
+         (digits 0)
+         (fraction 0)
+         (exponent 0))
     (when (or (zerop length) (> length 256)) (return-from parse-number nil))
     (labels ((peek () (when (< at length) (char text at)))
              (digit () (and (peek) (digit-char-p (peek)))))
@@ -48,7 +53,8 @@
       (when (zerop digits) (return-from parse-number nil))
       (when (and (peek) (find (peek) "eE"))
         (incf at)
-        (let ((negative (eql (peek) #\-)) (count 0))
+        (let ((negative (eql (peek) #\-))
+              (count 0))
           (when (and (peek) (find (peek) "+-")) (incf at))
           (loop :while (digit)
                 :do (setf exponent (+ (* exponent 10) (digit)))
@@ -58,7 +64,8 @@
           (when negative (setf exponent (- exponent)))))
       (unless (= at length) (return-from parse-number nil))
       (handler-case
-          (let ((number (/ (* sign mantissa (expt 10 (- exponent fraction))) 1.0d0)))
+          (let ((number (/ (* sign mantissa (expt 10 (- exponent fraction)))
+                           1.0d0)))
             (when (finite-number-p number) number))
         (arithmetic-error () nil)))))
 
@@ -71,9 +78,12 @@
     (let* ((year (parse-integer text :end 4))
            (month (parse-integer text :start 5 :end 7))
            (day (parse-integer text :start 8))
-           (leap (or (zerop (mod year 400)) (and (zerop (mod year 4)) (not (zerop (mod year 100)))))))
+           (leap (or (zerop (mod year 400))
+                     (and (zerop (mod year 4))
+                          (not (zerop (mod year 100)))))))
       (when (and (<= 1 year 9999) (<= 1 month 12)
-                 (<= 1 day (if (and (= month 2) leap) 29 (nth (1- month) '(31 28 31 30 31 30 31 31 30 31 30 31)))))
+                 (<= 1 day (if (and (= month 2) leap) 29
+                               (nth (1- month) '(31 28 31 30 31 30 31 31 30 31 30 31)))))
         (+ (* year 10000) (* month 100) day)))))
 
 (defun temperature (text from)
@@ -88,7 +98,8 @@
         (arithmetic-error () nil)))))
 
 (defun flight-valid-p (start end &optional return-p)
-  (let ((departure (parse-date start)) (arrival (parse-date end)))
+  (let ((departure (parse-date start))
+        (arrival (parse-date end)))
     (and departure (or (not return-p) (and arrival (>= arrival departure))))))
 
 (defstruct timer
@@ -98,19 +109,22 @@
 (defun advance-timer (timer now &key duration reset)
   "Integrate the old running state up to NOW, then apply duration/reset input.
 A stopped timer never includes paused wall time when its duration is increased."
-  (assert (and (>= now 0) (or (null duration) (and (realp duration) (>= duration 0)))))
+  (assert (and (>= now 0) (or (null duration) (and (realp duration)
+                                                   (>= duration 0)))))
   (when (timer-last-time timer)
     (assert (>= now (timer-last-time timer)))
     (when (< (timer-elapsed timer) (timer-duration timer))
       (setf (timer-elapsed timer)
-            (min (timer-duration timer) (+ (timer-elapsed timer) (- now (timer-last-time timer)))))))
+            (min (timer-duration timer)
+                 (+ (timer-elapsed timer) (- now (timer-last-time timer)))))))
   (setf (timer-last-time timer) now)
   (when duration (setf (timer-duration timer) duration))
   (when reset (setf (timer-elapsed timer) 0))
   (values (timer-elapsed timer) (< (timer-elapsed timer) (timer-duration timer))))
 
 (defun timer-fraction (timer)
-  (if (zerop (timer-duration timer)) 1 (min 1 (/ (timer-elapsed timer) (timer-duration timer)))))
+  (if (zerop (timer-duration timer)) 1
+      (min 1 (/ (timer-elapsed timer) (timer-duration timer)))))
 
 (defstruct person (id 0 :type integer) (name "" :type string)
            (surname "" :type string))
@@ -122,7 +136,8 @@ A stopped timer never includes paused wall time when its duration is increased."
     record))
 
 (defun crud-create (model name surname)
-  (let ((record (make-person :id (incf (crud-next-id model)) :name name :surname surname)))
+  (let ((record (make-person :id (incf (crud-next-id model))
+                             :name name :surname surname)))
     (setf (crud-records model) (append (crud-records model) (list record)))
     record))
 
@@ -135,7 +150,8 @@ A stopped timer never includes paused wall time when its duration is increased."
 (defun crud-delete (model id)
   (let ((found (find id (crud-records model) :key #'person-id)))
     (when found
-      (setf (crud-records model) (remove id (crud-records model) :key #'person-id))
+      (setf (crud-records model)
+            (remove id (crud-records model) :key #'person-id))
       (when (eql id (crud-selected model)) (setf (crud-selected model) nil))
       t)))
 
@@ -143,7 +159,8 @@ A stopped timer never includes paused wall time when its duration is increased."
   (remove-if-not
    (lambda (person)
      (let ((surname (person-surname person)))
-       (and (<= (length prefix) (length surname)) (string= prefix surname :end2 (length prefix)))))
+       (and (<= (length prefix) (length surname))
+            (string= prefix surname :end2 (length prefix)))))
    (crud-records model)))
 
 (defstruct circle
@@ -162,16 +179,20 @@ A stopped timer never includes paused wall time when its duration is increased."
 
 (defun circle-add (model x y &optional (radius 20))
   (assert (and (null (circles-editing model)) (>= radius 0)))
-  (let ((circle (make-circle :id (incf (circles-next-id model)) :x x :y y :radius radius)))
+  (let ((circle (make-circle :id (incf (circles-next-id model))
+                             :x x :y y :radius radius)))
     (setf (circles-items model) (append (circles-items model) (list circle)))
     (record-circle-change model (list :create circle))
     circle))
 
 (defun circle-hit (model x y)
-  (let ((nearest nil) (distance nil))
+  (let ((nearest nil)
+        (distance nil))
     (dolist (circle (circles-items model))
-      (let ((d (+ (expt (- x (circle-x circle)) 2) (expt (- y (circle-y circle)) 2))))
-        (when (and (< d (expt (circle-radius circle) 2)) (or (null distance) (< d distance)))
+      (let ((d (+ (expt (- x (circle-x circle)) 2)
+                  (expt (- y (circle-y circle)) 2))))
+        (when (and (< d (expt (circle-radius circle) 2))
+                   (or (null distance) (< d distance)))
           (setf nearest circle distance d))))
     nearest))
 
@@ -183,7 +204,8 @@ A stopped timer never includes paused wall time when its duration is increased."
 
 (defun circle-preview (model radius)
   (assert (and (circles-editing model) (>= radius 0)))
-  (setf (circle-radius (circle-find model (car (circles-editing model)))) radius))
+  (setf (circle-radius (circle-find model (car (circles-editing model))))
+        radius))
 
 (defun circle-commit (model)
   (when (circles-editing model)
@@ -205,7 +227,9 @@ A stopped timer never includes paused wall time when its duration is increased."
        (setf (circles-items model)
              (if forward (append (circles-items model) (list circle))
                  (remove (circle-id circle) (circles-items model) :key #'circle-id)))))
-    (:resize (setf (circle-radius (circle-find model (second change))) (if forward (fourth change) (third change))))))
+    (:resize
+     (setf (circle-radius (circle-find model (second change)))
+           (if forward (fourth change) (third change))))))
 
 (defun circle-undo (model)
   (assert (null (circles-editing model)))
@@ -238,11 +262,14 @@ A stopped timer never includes paused wall time when its duration is increased."
     (integer (when (<= 0 address 2599) address))
     (string
      (when (and (> (length address) 1)
-                (<= (char-code #\A) (char-code (char-upcase (char address 0))) (char-code #\Z))
+                (<= (char-code #\A) (char-code (char-upcase (char address 0)))
+                    (char-code #\Z))
                 (loop :for at :from 1 :below (length address)
                       :always (digit-char-p (char address at))))
        (let ((row (parse-integer address :start 1)))
-         (when (< row 100) (+ (* row 26) (- (char-code (char-upcase (char address 0))) 65))))))))
+         (when (< row 100)
+           (+ (* row 26)
+              (- (char-code (char-upcase (char address 0))) 65))))))))
 
 (defun cell-address (index)
   (assert (<= 0 index 2599))
@@ -256,17 +283,22 @@ A stopped timer never includes paused wall time when its duration is increased."
                       :collect (+ (* row 26) column))))
 
 (defparameter *operations*
-  '(("add" . :add) ("sub" . :sub) ("mul" . :mul) ("div" . :div) ("mod" . :mod) ("sum" . :sum) ("prod" . :prod)))
+  '(("add" . :add) ("sub" . :sub) ("mul" . :mul) ("div" . :div)
+    ("mod" . :mod) ("sum" . :sum) ("prod" . :prod)))
 
 (defun parse-formula (source)
   "Return AST, distinct dependency indices, and NIL or an error keyword.
 Numeric/text literals and =function(arguments), references and ranges follow SCells.
 No input is passed to READ, EVAL, or INTERN. Limit text length and nesting."
   (let* ((text (string-trim *whitespace* source))
-         (length (length text)) (at 1) (refs (make-hash-table)))
+         (length (length text))
+         (at 1)
+         (refs (make-hash-table)))
     (when (> length 4096) (return-from parse-formula (values nil nil :parse)))
     (unless (and (plusp length) (char= (char text 0) #\=))
-      (return-from parse-formula (values (or (parse-number text) (list :text (copy-seq source))) nil nil)))
+      (return-from parse-formula
+        (values (or (parse-number text) (list :text (copy-seq source)))
+                nil nil)))
     (catch 'formula-error
       (labels ((fail (reason) (throw 'formula-error (values nil nil reason)))
                (peek () (when (< at length) (char text at)))
@@ -293,9 +325,11 @@ No input is passed to READ, EVAL, or INTERN. Limit text length and nesting."
                  (cond
                    ((and (peek) (find (peek) "+-.0123456789"))
                     (let ((start at))
-                      (loop :while (and (peek) (find (peek) "+-.eE0123456789"))
+                      (loop :while (and (peek)
+                                        (find (peek) "+-.eE0123456789"))
                             :do (incf at))
-                      (or (parse-number (subseq text start at)) (fail :parse))))
+                      (or (parse-number (subseq text start at))
+                          (fail :parse))))
                    ((and (peek) (alpha-char-p (peek)))
                     (let ((name (word)))
                       (cond
@@ -326,10 +360,12 @@ No input is passed to READ, EVAL, or INTERN. Limit text length and nesting."
 (defun sheet-cell (model address)
   (let ((index (cell-index address)))
     (assert index () "Invalid cell address ~S." address)
-    (or (gethash index (sheet-cells model)) (setf (gethash index (sheet-cells model)) (make-cell)))))
+    (or (gethash index (sheet-cells model))
+        (setf (gethash index (sheet-cells model)) (make-cell)))))
 
 (defun apply-operation (operation arguments)
-  (when (and (member operation '(:add :sub :mul :div :mod)) (/= (length arguments) 2))
+  (when (and (member operation '(:add :sub :mul :div :mod))
+             (/= (length arguments) 2))
     (return-from apply-operation (values nil :value)))
   (when (and (member operation '(:div :mod)) (zerop (second arguments)))
     (return-from apply-operation (values nil :division)))
@@ -364,7 +400,8 @@ No input is passed to READ, EVAL, or INTERN. Limit text length and nesting."
                       (let* ((arguments
                               (loop :for arg :in (cddr node)
                                     :for value := (evaluate arg)
-                                    :append (if (listp value) value (list value)))))
+                                    :append (if (listp value) value
+                                                (list value)))))
                         (multiple-value-bind (value problem)
                             (apply-operation (second node) arguments)
                           (when problem (fail problem))
@@ -373,7 +410,8 @@ No input is passed to READ, EVAL, or INTERN. Limit text length and nesting."
         (if (listp value) (values nil :value) value)))))
 
 (defun affected-cells (model start)
-  (let ((seen (make-hash-table)) (pending (list start)))
+  (let ((seen (make-hash-table))
+        (pending (list start)))
     (loop :for index := (pop pending)
           :while index
           :unless (gethash index seen)
@@ -385,9 +423,12 @@ No input is passed to READ, EVAL, or INTERN. Limit text length and nesting."
 (defun sheet-set (model address text)
   "Edit one cell and return changed value/error indices. Recompute only affected
 cells whose inputs changed. SHEET-RECOMPUTED exposes evaluation work for tests."
-  (let* ((index (cell-index address)) (cell (sheet-cell model address))
-         (changed (make-hash-table)) (remaining (make-hash-table))
-         (queue nil) (evaluated nil))
+  (let* ((index (cell-index address))
+         (cell (sheet-cell model address))
+         (changed (make-hash-table))
+         (remaining (make-hash-table))
+         (queue nil)
+         (evaluated nil))
     (setf (sheet-recomputed model) nil)
     (when (string= text (cell-text cell)) (return-from sheet-set nil))
     (multiple-value-bind (ast dependencies problem) (parse-formula text)
@@ -405,7 +446,8 @@ cells whose inputs changed. SHEET-RECOMPUTED exposes evaluation work for tests."
       (maphash
        (lambda (id present)
          (declare (ignore present))
-         (let ((degree (count-if (lambda (dep) (gethash dep affected)) (cell-dependencies (sheet-cell model id)))))
+         (let ((degree (count-if (lambda (dep) (gethash dep affected))
+                                 (cell-dependencies (sheet-cell model id)))))
            (setf (gethash id remaining) degree)
            (when (zerop degree) (push id queue))))
        affected)
@@ -413,7 +455,8 @@ cells whose inputs changed. SHEET-RECOMPUTED exposes evaluation work for tests."
                  (let ((target (sheet-cell model id)))
                    (push id evaluated)
                    (incf (cell-revision target))
-                   (unless (and (equalp value (cell-value target)) (eq problem (cell-problem target)))
+                   (unless (and (equalp value (cell-value target))
+                                (eq problem (cell-problem target)))
                      (setf (gethash id changed) t))
                    (setf (cell-value target) value
                          (cell-problem target) problem))))
@@ -421,18 +464,23 @@ cells whose inputs changed. SHEET-RECOMPUTED exposes evaluation work for tests."
               :for target := (when id (sheet-cell model id))
               :while id
               :do (remhash id remaining)
-              (when (or (= id index) (some (lambda (dep) (gethash dep changed)) (cell-dependencies target)))
+              (when (or (= id index)
+                        (some (lambda (dep) (gethash dep changed)) (cell-dependencies target)))
                 (multiple-value-bind (value problem)
                     (if (cell-parse-problem target)
                         (values nil (cell-parse-problem target))
                         (evaluate-formula model (cell-ast target)))
                   (assign id value problem)))
               (dolist (user (cell-users target))
-                (when (gethash user remaining) (when (zerop (decf (gethash user remaining))) (push user queue)))))
+                (when (gethash user remaining)
+                  (when (zerop (decf (gethash user remaining)))
+                    (push user queue)))))
         (maphash
          (lambda (id degree)
            (declare (ignore degree))
-           (when (or (= id index) (not (eq :cycle (cell-problem (sheet-cell model id))))) (assign id nil :cycle)))
+           (when (or (= id index)
+                     (not (eq :cycle (cell-problem (sheet-cell model id)))))
+             (assign id nil :cycle)))
          remaining)))
     (setf (sheet-recomputed model) (sort evaluated #'<))
     (sort (loop :for id :being :the :hash-keys :of changed :collect id) #'<)))

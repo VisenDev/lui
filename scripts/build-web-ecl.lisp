@@ -5,11 +5,14 @@
   (:use #:cl))
 (in-package #:%lui.build.web.ecl)
 
-(unless (fboundp 'c::read-target-info) (error "ECL needs cross-compilation support; build a matching host ECL."))
-#+threads (error "Build the host ECL with --disable-threads to match WebAssembly.")
+(unless (fboundp 'c::read-target-info)
+  (error "ECL needs cross-compilation support; build a matching host ECL."))
+#+threads
+(error "Build the host ECL with --disable-threads to match WebAssembly.")
 
 (defparameter *target*
-  (or (uiop:getenv "ECL_TARGET_INFO") (error "Set ECL_TARGET_INFO to the wasm ECL target-info.lsp file.")))
+  (or (uiop:getenv "ECL_TARGET_INFO")
+      (error "Set ECL_TARGET_INFO to the wasm ECL target-info.lsp file.")))
 (defparameter *docs-p* (equal (uiop:getenv "ECL_WEB_KIND") "docs"))
 (defparameter *daw-p* (equal (uiop:getenv "ECL_WEB_KIND") "daw"))
 (when *daw-p* (pushnew :lui-web *features*))
@@ -76,7 +79,8 @@
                   '("examples/seven-model.lisp" "examples/seven-circles.lisp"
                     "examples/seven-cells.lisp" "examples/seven.lisp"
                     "examples/demo.lisp"))
-              (when *docs-p* '("examples/docs.lisp" "build/docs-data.lisp"))))
+              (when *docs-p*
+                '("examples/docs.lisp" "build/docs-data.lisp"))))
 
 (when *raw-p*
   (setf *sources*
@@ -96,11 +100,14 @@
 ;; link still runs spill-pointers so ECL's collector can find live references.
 (setf (cdr (assoc 'c:*cc-optimize* *target-info*)) "-O3"
       (cdr (assoc 'c::*cc-flags* *target-info*))
-      (concatenate 'string (cdr (assoc 'c::*cc-flags* *target-info*)) " -O3 -g0"))
+      (concatenate 'string (cdr (assoc 'c::*cc-flags* *target-info*))
+                   " -O3 -g0"))
 (proclaim '(optimize (speed 3) (debug 0) (space 0) (safety 2)))
 (defun source-target-info (source)
   "Keep allocating DAW synthesis locals visible to the wasm conservative GC."
-  (if (and *daw-p* (member source '("examples/daw/daw-model.lisp" "examples/daw/daw-audio.lisp") :test #'equal))
+  (if (and *daw-p*
+           (member source '("examples/daw/daw-model.lisp"
+                            "examples/daw/daw-audio.lisp") :test #'equal))
       (let ((target (copy-tree *target-info*)))
         ;; At -O3, collecting during a full-song render can lose a live Lisp
         ;; object even with spill-pointers. Keep this workaround demo-local.
@@ -118,7 +125,8 @@
     (let* ((package (symbol-package name))
            (access (si:get-sysprop name 'si::structure-access)))
       (when (and package
-                 (or (equal "LUI" (package-name package)) (search "LUI." (package-name package)))
+                 (or (equal "LUI" (package-name package))
+                     (search "LUI." (package-name package)))
                  (consp access) (symbolp (car access))
                  (not (member (car access) '(list vector)))
                  (integerp (cdr access)))
@@ -127,7 +135,8 @@
                 (declare (ignore environment))
                 (if (= (length form) 2)
                     `(locally (declare (optimize ext:inline-slot-access))
-                       (si:structure-ref (the ,(car access) ,(second form)) ',(car access) ,(cdr access)))
+                       (si:structure-ref (the ,(car access) ,(second form))
+                                         ',(car access) ,(cdr access)))
                     form)))))))
 
 (load "modules/01-protocols/01-package.lisp")
@@ -143,28 +152,30 @@
 (load "modules/01-protocols/09-renderer.lisp")
 (let ((*features* (cons :lui-ecl-host *features*)))
   (load "modules/04-backend/01-package.lisp")
-(load "modules/04-backend/10-backend-ecl-emscripten.lisp"))
+  (load "modules/04-backend/10-backend-ecl-emscripten.lisp"))
 (load "scripts/ecl-web-reader.lisp")
 (inline-structure-readers)
 
 (defun prepare-source (source)
   (if (member source '("modules/04-backend/11-backend-web-font.lisp"
-                      "modules/04-backend/12-backend-common-web.lisp"
-                      "modules/03-immediate/23-web-input.lisp"
-    "modules/03-immediate/24-web-ui.lisp"
-                      "tests/backend-web-app.lisp") :test #'equal)
+                       "modules/04-backend/12-backend-common-web.lisp"
+                       "modules/03-immediate/23-web-input.lisp"
+                       "modules/03-immediate/24-web-ui.lisp"
+                       "tests/backend-web-app.lisp") :test #'equal)
       (let ((output (merge-pathnames (file-namestring source) *output*)))
         (with-open-file (in source)
           (with-open-file (out output :direction :output :if-exists :supersede)
-            (let ((*package* (find-package :cl-user)) (*print-case* :upcase)
-                  (*print-pretty* nil) (*print-readably* t))
+            (let ((*package* (find-package :cl-user))
+                  (*print-case* :upcase)
+                  (*print-pretty* nil)
+                  (*print-readably* t))
               (loop :for form := (%lui.ecl.web.reader:read-web-form in in)
                     :until (eq form in)
                     :do (write form :stream out) (terpri out)
-                        (when (and (consp form)
-                                   (member (car form)
-                                           '(defpackage in-package)))
-                          (eval form))))))
+                    (when (and (consp form)
+                               (member (car form)
+                                       '(defpackage in-package)))
+                      (eval form))))))
         output)
       source))
 
@@ -174,20 +185,25 @@
   (dolist (source (append *sources* (list *entry*)))
     (let* ((prepared (prepare-source source))
            (object (merge-pathnames
-                    (make-pathname :name (substitute #\- #\/ (subseq source 0 (- (length source) 5))) :type "o")
+                    (make-pathname :name (substitute #\- #\/
+                                                     (subseq source 0 (- (length source) 5)))
+                                   :type "o")
                     *output*)))
       (unless (equal source *entry*)
         (let ((*features* (cons :lui-ecl-host *features*)))
           (load prepared)
           (inline-structure-readers)))
       (multiple-value-bind (output warnings failure)
-          (compile-file prepared :output-file object :system-p t :target (source-target-info source))
+          (compile-file prepared :output-file object :system-p t
+                        :target (source-target-info source))
         (declare (ignore warnings))
-        (when (or failure (null output)) (error "ECL compilation failed: ~A" source))
+        (when (or failure (null output))
+          (error "ECL compilation failed: ~A" source))
         (push output objects))))
   ;; Replacing archive members leaves an old generated initializer behind.
   (let ((archive (merge-pathnames "liblui-web.a" *output*)))
-    (when (probe-file archive) (delete-file archive)))
+    (when (probe-file archive)
+      (delete-file archive)))
   (with-compilation-unit (:target *target-info*)
     (c:build-static-library
      (merge-pathnames "liblui-web.a" *output*)

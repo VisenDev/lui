@@ -2,7 +2,9 @@
 
 (fn (widget-font font) ((renderer renderer) (widget widget))
   "Select the widget’s font face and size for this renderer."
-  (let ((font (font-face (renderer-font renderer) (widget-font-family widget) (widget-font-weight widget))))
+  (let ((font (font-face (renderer-font renderer)
+                         (widget-font-family widget)
+                         (widget-font-weight widget))))
     (setf (font-size font) (widget-font-size widget))
     font))
 
@@ -14,7 +16,8 @@
 (fn (widget-geometry geometry) ((widget widget))
   "Return the active toolkit's shared text geometry for WIDGET."
   (funcall (or (toolkit-geometry (widget-style widget))
-               (error 'configuration-error :setting :geometry :value (widget-style widget)
+               (error 'configuration-error
+                      :setting :geometry :value (widget-style widget)
                       :operation :widget-geometry :format-control "Toolkit ~S has no graphical geometry."
                       :format-arguments (list (widget-style widget))))
            widget))
@@ -29,10 +32,13 @@
                  (if (geometry-value-p g) (widget-display-value widget) (widget-text widget))))
          (size (memoized
                 (list :measure font (font-size font)
-                      text width horizontal vertical (geometry-min-width g) (geometry-min-height g))
+                      text width horizontal vertical
+                      (geometry-min-width g) (geometry-min-height g))
                 (lambda ()
                   (let ((lines (if text
-                                   (font-wrap-text font text (when width (max 0 (- width horizontal))))
+                                   (font-wrap-text font text
+                                                   (when width
+                                                     (max 0 (- width horizontal))))
 
                                    ;; else
                                    #()))
@@ -40,7 +46,8 @@
                     (dotimes (i (length lines))
                       (setf widest (max widest (font-text-width font (aref lines i)))))
                     (cons (max (geometry-min-width g) (+ horizontal widest))
-                          (max (geometry-min-height g) (+ vertical (* (length lines) (font-line-height font))))))))))
+                          (max (geometry-min-height g)
+                               (+ vertical (* (length lines) (font-line-height font))))))))))
     (values (car size) (cdr size))))
 
 (fn (text-box box) ((widget widget) (box box) &optional ((pressed boolean) nil))
@@ -53,14 +60,18 @@
 
 (fn (focused-p boolean) ((node element))
   "Return true when NODE has input focus in the current frame."
-  (and (element-interactive-p node) (boundp '*context*)
-       (equal (element-id node) (context-focus *context*)) (not (widget-disabled-p (element-content node)))))
+  (and (element-interactive-p node)
+       (boundp '*context*)
+       (equal (element-id node) (context-focus *context*))
+       (not (widget-disabled-p (element-content node)))))
 
 (fn (paint-widget t) ((renderer renderer) (node element))
   "Dispatch widget painting to its explicit painter or its registered toolkit painter."
   (let* ((widget (element-content node))
-         (paint (or (widget-painter widget) (toolkit-paint (widget-style widget))
-                    (error 'configuration-error :setting :painter :value (widget-style widget)
+         (paint (or (widget-painter widget)
+                    (toolkit-paint (widget-style widget))
+                    (error 'configuration-error
+                           :setting :painter :value (widget-style widget)
                            :operation :paint-widget :format-control "Toolkit ~S has no graphical painter."
                            :format-arguments (list (widget-style widget)))))
          (font (renderer-font renderer)))
@@ -82,53 +93,72 @@
   (let* ((root (context-root context))
          (widget (when root (frame-first-widget root)))
          (palette (if widget (widget-palette widget) (toolkit-palette))))
-    (or (palette-color palette :window-background) (palette-color palette :background) "#ffffff")))
+    (or (palette-color palette :window-background)
+        (palette-color palette :background)
+        "#ffffff")))
 
 (fn (%paint-frame-contents t)
-    ((renderer renderer) (context context) &optional
-     ((external-labels (or null hash-table)) nil) ((viewport (or null box)) nil))
+    ((renderer renderer) (context context)
+     &optional
+     ((external-labels (or null hash-table)) nil)
+     ((viewport (or null box)) nil))
   "Paint the visible elements of a solved frame and its text selection."
   (unless (context-input-handler context)
-    (setf (context-input-handler context) (lambda (context event) (selection-input renderer context event))))
-  (setf (context-default-menu context) (lambda (node event) (text-menu-provider renderer context node event)))
+    (setf (context-input-handler context)
+          (lambda (context event)
+            (selection-input renderer context event))))
+  (setf (context-default-menu context)
+        (lambda (node event) (text-menu-provider renderer context node event)))
   (let ((*context* context)
         (selection (finish-selection context))
-        (surface (or viewport (box-make :width (context-width context) :height (context-height context)))))
+        (surface (or viewport
+                     (box-make :width (context-width context) :height (context-height context)))))
     (renderer-clip renderer surface)
     (renderer-shape renderer surface 0 (frame-background context) 1)
-    (visible-elements (context-root context)
+    (visible-elements
+     (context-root context)
      (lambda (node)
        (when (and (widget-p (element-content node))
                   (or (null viewport)
                       (let ((clip (element-clip node)))
-                        (and (< (box-y clip) (box-bottom viewport)) (< (box-y viewport) (box-bottom clip)))))
+                        (and (< (box-y clip) (box-bottom viewport))
+                             (< (box-y viewport) (box-bottom clip)))))
                   (not (and external-labels (gethash node external-labels))))
          (paint-widget renderer node)
          (let ((range (when selection (gethash node selection))))
-           (when range (paint-node-selection renderer node (selection-text node) (car range) (cdr range)))))))
+           (when range
+             (paint-node-selection renderer node (selection-text node) (car range) (cdr range)))))))
     ;; Draw container focus last so child backgrounds cannot cover it.
     (let ((node (gethash (context-focus context) (context-ids context))))
-      (when (and node (element-clickable-p node) (context-focus-visible-p context))
+      (when (and node (element-clickable-p node)
+                 (context-focus-visible-p context))
         (renderer-clip renderer (element-clip node))
-        (renderer-outline renderer (inset-box (element-box node) 1) 0 (element-focus-color node) 1 2)))))
+        (renderer-outline renderer (inset-box (element-box node) 1) 0
+                          (element-focus-color node) 1 2)))))
 
 (defvar *paint-memo* nil)
 (defvar *previous-paint-memo* #())
 
 (fn (paint-memoized t) ((key list) (compute function))
   "Reuse painting measurements only when this frame's call-slot inputs match."
-  (if *paint-memo* (memoized-value key compute *previous-paint-memo* *paint-memo*) (funcall compute)))
+  (if *paint-memo*
+      (memoized-value key compute *previous-paint-memo* *paint-memo*)
+      ;; else
+      (funcall compute)))
 
 (fn (%paint-frame t)
-    ((renderer renderer) (context context) &optional
-     ((external-labels (or null hash-table)) nil) ((viewport (or null box)) nil))
+    ((renderer renderer) (context context)
+     &optional
+     ((external-labels (or null hash-table)) nil)
+     ((viewport (or null box)) nil))
   "Replace the renderer surface with this frame's visible contents."
   (let ((*paint-memo* (make-array 0 :element-type 'memo-entry :adjustable t :fill-pointer 0))
         (*previous-paint-memo* (context-paint-memo context)))
     (setf (context-paint-memo context) #())
     (prog1
         (renderer-call-with-frame
-         renderer (lambda () (%paint-frame-contents renderer context external-labels viewport)))
+         renderer (lambda ()
+                    (%paint-frame-contents renderer context external-labels viewport)))
       (setf (context-paint-memo context) *paint-memo*))))
 
 (defstruct selection-endpoint
@@ -154,11 +184,15 @@
 (fn (request-paste (values)) ((context context) (id object-id))
   "Request clipboard text, retaining the destination across an async transfer."
   (when (and id (context-paste context))
-    (funcall (context-paste context)
+    (funcall
+     (context-paste context)
      (lambda (text)
        (let ((node (gethash id (context-ids context))))
-         (when (and (stringp text) node (equal id (context-focus context)) (modal-member-p context id)
-                    (widget-p (element-content node)) (eq (widget-kind (element-content node)) :text-field)
+         (when (and (stringp text) node
+                    (equal id (context-focus context))
+                    (modal-member-p context id)
+                    (widget-p (element-content node))
+                    (eq (widget-kind (element-content node)) :text-field)
                     (not (widget-disabled-p (element-content node))))
            (push (event-make :kind :text :id id :value text) (context-posted-events context))
            (setf (context-next-frame context) 0))))))
@@ -166,12 +200,19 @@
 
 (fn (draw-text-menu boolean) ((context context) (field object-id) (modal object-id))
   "Declare ordinary clipboard menu items while their source remains valid."
-  (when (and (context-menu-p context) (equal modal (when (context-modal context) (element-id (context-modal context))))
+  (when (and (context-menu-p context)
+             (equal modal (when (context-modal context)
+                            (element-id (context-modal context))))
              (or (null field) (gethash field (context-ids context))))
-    (let ((text (selected-text context (%selectable-nodes context) (context-selection context) field)))
-      (when (menu-item "Copy" :disabled-p (not (and (context-copy context) (plusp (length text)))))
+    (let ((text (selected-text context (%selectable-nodes context)
+                               (context-selection context) field)))
+      (when (menu-item "Copy" :disabled-p
+                       (not (and (context-copy context)
+                                 (plusp (length text)))))
         (funcall (context-copy context) text)))
-    (when (menu-item "Paste" :disabled-p (not (and field (context-paste context)))) (request-paste context field))
+    (when (menu-item "Paste" :disabled-p
+                     (not (and field (context-paste context))))
+      (request-paste context field))
     t))
 
 (fn (text-menu-provider (or null function)) ((renderer renderer) (context context) (target element) (event event))
@@ -180,17 +221,22 @@
   #+lui-ecl-web nil
   #-lui-ecl-web
   (let ((widget (element-content target)))
-    (when (and (widget-p widget) (member (widget-kind widget) '(:label :text-field)))
-      (let ((field (when (eq (widget-kind widget) :text-field) (element-id target)))
-            (modal (when (context-modal context) (element-id (context-modal context)))))
+    (when (and (widget-p widget)
+               (member (widget-kind widget) '(:label :text-field)))
+      (let ((field (when (eq (widget-kind widget) :text-field)
+                     (element-id target)))
+            (modal (when (context-modal context)
+                     (element-id (context-modal context)))))
         (when field
           (unless (equal field (context-focus context))
-            (start-text-selection renderer context (%selectable-nodes context) (event-x event) (event-y event) 1))
+            (start-text-selection renderer context (%selectable-nodes context)
+                                  (event-x event) (event-y event) 1))
           (setf (context-focus context) field)
           (when (context-selection context)
             (setf (text-selection-anchor (context-selection context)) nil
                   (text-selection-focus (context-selection context)) nil)))
-        (when (context-selection context) (setf (text-selection-dragging-p (context-selection context)) nil))
+        (when (context-selection context)
+          (setf (text-selection-dragging-p (context-selection context)) nil))
         (lambda () (draw-text-menu context field modal))))))
 
 (fn (clipboard-input boolean) ((context context) (event event))
@@ -199,25 +245,30 @@
   #+lui-ecl-web nil
   #-lui-ecl-web
   (when (and (null (context-popup-draw context))
-             (eq (event-kind event) :key) (eq (event-key event) lui.key:paste) (text-field-focused-p context))
+             (eq (event-kind event) :key)
+             (eq (event-key event) lui.key:paste)
+             (text-field-focused-p context))
     (request-paste context (context-focus context)) t))
 
 (fn (%selectable-nodes (values (vector element) (or null hash-table)))
     ((context context) &optional ((keys-p boolean) nil))
   "Collect selectable text in layout order, restricted to the active modal."
   (let ((nodes (make-array 0 :element-type 'element :adjustable t :fill-pointer 0))
-        (keys (when keys-p (make-hash-table :test 'eq))))
+        (keys (when keys-p
+                (make-hash-table :test 'eq))))
     (labels ((visit (node anchor path)
                (when (element-id node)
                  (setf anchor (element-id node) path nil))
                (let ((widget (element-content node)))
                  (when (and (widget-p widget)
-                            (member (widget-kind widget) '(:label :text-field)) (not (widget-disabled-p widget)))
+                            (member (widget-kind widget) '(:label :text-field))
+                            (not (widget-disabled-p widget)))
                    (vector-push-extend node nodes)
                    (when keys
                      ;; Anonymous nodes retain position under the closest ID.
                      ;; Identical siblings at unchanged positions cannot differ.
-                     (setf (gethash node keys) (list anchor (reverse path))))))
+                     (setf (gethash node keys)
+                           (list anchor (reverse path))))))
                (loop :for child :across (element-children node)
                      :for index :from 0
                      :do (visit child anchor (when keys (cons index path))))))
@@ -228,15 +279,21 @@
 (fn (selection-target (or null element)) ((context context) (x real) (y real))
   "Find the selectable text node under a pointer position."
   (let ((target nil))
-    (walk-elements (or (context-modal context) (context-root context))
+    (walk-elements
+     (or (context-modal context) (context-root context))
      (lambda (node)
-       (when (and (widget-p (element-content node)) (contains-p (element-clip node) x y)) (setf target node))))
+       (when (and (widget-p (element-content node))
+                  (contains-p (element-clip node) x y))
+         (setf target node))))
     target))
 
 (fn (selection-text string) ((node element))
   "Return the text represented by a selectable node."
   (let ((widget (element-content node)))
-    (if (eq (widget-kind widget) :text-field) (widget-display-value widget) (widget-text widget))))
+    (if (eq (widget-kind widget) :text-field)
+        (widget-display-value widget)
+        ;; else
+        (widget-text widget))))
 
 (fn (%selection-area box) ((renderer renderer) (node element))
   "Compute the text selection bounds using the widget's resolved geometry."
@@ -246,7 +303,10 @@
          (g (widget-geometry widget)))
     (when (geometry-center-y g)
       (incf (box-y area) (max 0 (/ (- (box-height area)
-                                      (* (length (font-wrap-text font (selection-text node) (box-width area)))
+                                      (* (length
+                                          (font-wrap-text font
+                                                          (selection-text node)
+                                                          (box-width area)))
                                          (font-line-height font))) 2))))
     area))
 
@@ -262,16 +322,19 @@
   "Find the nearest caret or containing character for unit selection."
   (let ((left 0)
         #-lui-ecl-web (previous nil)
-        #-lui-ecl-web (scale (/ (font-size font) (font-units-per-em font))))
+        #-lui-ecl-web
+        (scale (/ (font-size font) (font-units-per-em font))))
     (dotimes (i (length line) (length line))
       ;; Browsers measure prefixes; native fonts advance with pair kerning.
-      (let ((right #+lui-ecl-web (font-text-width font (subseq line 0 (1+ i)))
-                   #-lui-ecl-web
-                   (multiple-value-bind (advance kerning)
-                       (font-glyph-metrics font (char line i) previous)
-                     (+ left (* scale (+ advance kerning))))))
+      (let ((right #+lui-ecl-web
+              (font-text-width font (subseq line 0 (1+ i)))
+              #-lui-ecl-web
+              (multiple-value-bind (advance kerning)
+                  (font-glyph-metrics font (char line i) previous)
+                (+ left (* scale (+ advance kerning))))))
         ;; Each glyph's midpoint separates the two adjacent caret positions.
-        (when (< at (if (eq unit :character) (/ (+ left right) 2) right)) (return-from line-selection-index i))
+        (when (< at (if (eq unit :character) (/ (+ left right) 2) right))
+          (return-from line-selection-index i))
         (setf left right)
         #-lui-ecl-web (setf previous (char line i))))))
 
@@ -285,13 +348,14 @@
          (start 0)
          (top (box-y area)))
     (loop :for line :across lines :do
-      ;; Only the line under the pointer needs per-character measurement.
-      (when (< y (+ top (font-line-height font)))
-        (return-from selection-index
-          (+ start (line-selection-index font line (- x (selection-left font node area line)) unit))))
+          ;; Only the line under the pointer needs per-character measurement.
+          (when (< y (+ top (font-line-height font)))
+            (return-from selection-index
+              (+ start (line-selection-index
+                        font line (- x (selection-left font node area line)) unit))))
 
-      (incf start (1+ (length line)))
-      (incf top (font-line-height font)))
+          (incf start (1+ (length line)))
+          (incf top (font-line-height font)))
     (length text)))
 
 (fn (selection-range (values (or null integer) &optional (or null integer)))
@@ -300,13 +364,18 @@
   (when (text-selection-anchor selection)
     (let ((a (selection-endpoint-position (text-selection-anchor selection)))
           (b (selection-endpoint-position (text-selection-focus selection))))
-      (when (or (> (car a) (car b)) (and (= (car a) (car b)) (> (cdr a) (cdr b)))) (rotatef a b))
+      (when (or (> (car a) (car b))
+                (and (= (car a) (car b)) (> (cdr a) (cdr b))))
+        (rotatef a b))
       (when (<= (car a) index (car b))
-        (values (min length (if (= index (car a)) (cdr a) 0)) (min length (if (= index (car b)) (cdr b) length)))))))
+        (values (min length (if (= index (car a)) (cdr a) 0))
+                (min length (if (= index (car b)) (cdr b) length)))))))
 
 (fn (selected-text (or null string))
     ((context context) (nodes (vector element))
-     (selection (or null text-selection)) &optional ((id object-id) (context-focus context)))
+     (selection (or null text-selection))
+     &optional
+     ((id object-id) (context-focus context)))
   "Extract displayed selection text for both Copy availability and delivery."
   (if (and selection (text-selection-anchor selection))
       (with-output-to-string (out)
@@ -325,14 +394,19 @@
             (state (gethash id (context-state context))))
         (when (and node (typep state 'edit-state))
           (let ((text (selection-text node)))
-            (subseq text (min (length text) (edit-state-anchor state) (edit-state-cursor state))
-                    (min (length text) (max (edit-state-anchor state) (edit-state-cursor state)))))))))
+            (subseq text
+                    (min (length text) (edit-state-anchor state) (edit-state-cursor state))
+                    (min (length text)
+                         (max (edit-state-anchor state) (edit-state-cursor state)))))))))
 
 (fn (%copy-selection t) ((context context) (nodes (vector element))
-                        (selection text-selection) &optional ((id object-id) (context-focus context)))
+                         (selection text-selection)
+                         &optional
+                         ((id object-id) (context-focus context)))
   "Copy selected text to the registered clipboard callback."
   (let ((text (selected-text context nodes selection id)))
-    (when (and (plusp (length text)) (context-copy context)) (funcall (context-copy context) text))))
+    (when (and (plusp (length text)) (context-copy context))
+      (funcall (context-copy context) text))))
 
 (fn (nearest-selection-node (or null element))
     ((nodes (vector element)) (x real) (y real) &optional ((target (or null element)) nil))
@@ -344,14 +418,17 @@
                  (dx (max 0 (- (box-x box) x) (- x (box-right box))))
                  (dy (max 0 (- (box-y box) y) (- y (box-bottom box))))
                  (d dy))
-            (when (and (plusp (box-width box)) (plusp (box-height box))
-                       (or (null distance) (< d distance) (and (= d distance) (< dx horizontal))))
+            (when (and (plusp (box-width box))
+                       (plusp (box-height box))
+                       (or (null distance) (< d distance)
+                           (and (= d distance) (< dx horizontal))))
               (setf target node distance d horizontal dx)))))
   target)
 
 (fn (selection-unit-range (values integer integer)) ((text string) (at integer) (unit symbol))
   "Return the caret, word, or newline-delimited paragraph containing AT."
-  (when (eq unit :character) (return-from selection-unit-range (values at at)))
+  (when (eq unit :character)
+    (return-from selection-unit-range (values at at)))
   (let* ((length (length text))
          (at (min at (max 0 (1- length))))
          (start at)
@@ -376,16 +453,21 @@
   (let ((scope nil)
         (blocked nil))
     (labels ((visit (node inherited-block)
-               (let ((block (or inherited-block (element-interactive-p node) (element-disabled-p node))))
+               (let ((block (or inherited-block
+                                (element-interactive-p node)
+                                (element-disabled-p node))))
                  (when (contains-p (element-clip node) x y)
                    (setf scope node blocked block))
                  (loop :for child :across (element-children node)
                        :do (visit child block)))))
       (visit (or (context-modal context) (context-root context)) nil))
-    (when (and scope (not blocked) (contains-p (inset-box (element-box scope) (element-padding scope)) x y))
+    (when (and scope (not blocked)
+               (contains-p (inset-box (element-box scope) (element-padding scope)) x y))
       (let ((candidates (make-array 0 :element-type 'element :adjustable t :fill-pointer 0)))
-        (walk-elements scope (lambda (node)
-                 (when (and (find node nodes) (eq (widget-kind (element-content node)) :label))
+        (walk-elements
+         scope (lambda (node)
+                 (when (and (find node nodes)
+                            (eq (widget-kind (element-content node)) :label))
                    (vector-push-extend node candidates))))
         (nearest-selection-node candidates x y)))))
 
@@ -394,7 +476,8 @@
   (let ((hit (selection-target context x y)))
     (if (find hit nodes) hit
         ;; else
-        (when (or (null hit) (eq (widget-kind (element-content hit)) :panel))
+        (when (or (null hit)
+                  (eq (widget-kind (element-content hit)) :panel))
           (blank-selection-target context nodes x y)))))
 
 (fn (initialize-selection-click (values))
@@ -403,13 +486,16 @@
   "Track up to three nearby presses and select their text granularity."
   (when (and previous (plusp (text-selection-click-count previous))
              (<= 0 (- (context-time context) (text-selection-click-time previous)) 0.4f0)
-             (< (abs (- x (text-selection-click-x previous))) 4) (< (abs (- y (text-selection-click-y previous))) 4))
-    (setf clicks (max clicks (1+ (mod (text-selection-click-count previous) 3)))))
+             (< (abs (- x (text-selection-click-x previous))) 4)
+             (< (abs (- y (text-selection-click-y previous))) 4))
+    (setf clicks (max clicks
+                      (1+ (mod (text-selection-click-count previous) 3)))))
   (setf (text-selection-click-time selection) (context-time context)
         (text-selection-click-x selection) x
         (text-selection-click-y selection) y
         (text-selection-click-count selection) clicks
-        (text-selection-unit selection) (case clicks (2 :word) (3 :paragraph) (otherwise :character)))
+        (text-selection-unit selection)
+        (case clicks (2 :word) (3 :paragraph) (otherwise :character)))
   (values))
 
 (fn (selection-endpoint selection-endpoint) ((context context) (nodes (vector element)) (target element) (at integer))
@@ -417,19 +503,22 @@
   (multiple-value-bind (snapshot keys) (%selectable-nodes context t)
     (declare (ignore snapshot))
     (make-selection-endpoint :position (cons (position target nodes) at)
-                             :key (gethash target keys) :text (copy-seq (selection-text target)))))
+                             :key (gethash target keys)
+                             :text (copy-seq (selection-text target)))))
 
 (fn (start-text-selection text-selection)
     ((renderer renderer) (context context) (nodes (vector element)) (x real) (y real) (clicks integer))
   "Begin a pointer selection in an editor or across selectable text nodes."
   (let ((selection (%make-text-selection))
         (target (selection-start-target context nodes x y)))
-    (initialize-selection-click context selection (context-selection context) x y clicks)
+    (initialize-selection-click context selection (context-selection context)
+                                x y clicks)
     (setf (context-selection context) selection)
     (when target
       (multiple-value-bind (start end)
           (selection-unit-range (selection-text target)
-                                (selection-index renderer target x y (text-selection-unit selection))
+                                (selection-index renderer target x y
+                                                 (text-selection-unit selection))
                                 (text-selection-unit selection))
         (setf (text-selection-dragging-p selection) t
               (text-selection-start selection) start
@@ -439,7 +528,8 @@
             (setf (context-focus context) (element-id target)
                   (text-selection-field selection) (element-id target))
             ;; else
-            (setf (text-selection-anchor selection) (selection-endpoint context nodes target start)))
+            (setf (text-selection-anchor selection)
+                  (selection-endpoint context nodes target start)))
         (extend-text-selection renderer context selection nodes target x y)))
     selection))
 
@@ -448,7 +538,9 @@
   "Extend from the original unit, preserving it when dragging backwards."
   (multiple-value-bind (start end)
       (selection-unit-range text at (text-selection-unit selection))
-    (values (if backward (text-selection-end selection) (text-selection-start selection)) (if backward start end))))
+    (values (if backward (text-selection-end selection)
+                (text-selection-start selection))
+            (if backward start end))))
 
 (fn (extend-text-selection (values))
     ((renderer renderer) (context context) (selection text-selection)
@@ -460,51 +552,73 @@
     (when node
       (let* ((index (position node nodes))
              (at (selection-index renderer node x y (text-selection-unit selection)))
-             (origin (if anchor (car (selection-endpoint-position anchor)) index)))
+             (origin (if anchor
+                         (car (selection-endpoint-position anchor))
+                         ;; else
+                         index)))
         (multiple-value-bind (start end)
             (selection-extension selection (selection-text node) at
-                                 (or (< index origin) (and (= index origin) (< at (text-selection-start selection)))))
+                                 (or (< index origin)
+                                     (and (= index origin)
+                                          (< at (text-selection-start selection)))))
           (if id
               (let ((state (or (gethash id (context-state context))
-                               (setf (gethash id (context-state context)) (make-edit-state)))))
+                               (setf (gethash id (context-state context))
+                                     (make-edit-state)))))
                 (setf (edit-state-anchor state) start
                       (edit-state-cursor state) end))
               ;; else
               (setf (cdr (selection-endpoint-position anchor)) start
-                    (text-selection-focus selection) (selection-endpoint context nodes node end)))))))
+                    (text-selection-focus selection)
+                    (selection-endpoint context nodes node end)))))))
   (values))
 
 (fn (selection-event text-selection)
     ((renderer renderer) (context context) (nodes (vector element)) (selection text-selection) (event event))
   "Apply one unconsumed pointer or copy event in arrival order."
-  (when (pointer-cancel-p event) (setf (text-selection-dragging-p selection) nil))
+  (when (pointer-cancel-p event)
+    (setf (text-selection-dragging-p selection) nil))
   (let* ((kind (event-kind event))
          (x (event-x event))
          (y (event-y event))
-         (target (find-if (lambda (node) (contains-p (element-clip node) x y)) nodes :from-end t)))
-    (when (and (null target) (text-selection-dragging-p selection) (member kind '(:move :release)))
+         (target
+          (find-if (lambda (node)
+                     (contains-p (element-clip node) x y))
+                   nodes :from-end t)))
+    (when (and (null target) (text-selection-dragging-p selection)
+               (member kind '(:move :release)))
       (setf target (nearest-selection-node nodes x y)))
     (cond
-      ((and (eq kind :key) (eq (event-key event) lui.key:copy)) (setf (text-selection-pending-copy-p selection) t))
+      ((and (eq kind :key) (eq (event-key event) lui.key:copy))
+       (setf (text-selection-pending-copy-p selection) t))
       ((and (eq kind :press) (eq (event-button event) :primary))
-       (setf selection (start-text-selection renderer context nodes x y (event-clicks event))))
-      ((and (member kind '(:move :release)) (text-selection-dragging-p selection))
+       (setf selection
+             (start-text-selection renderer context nodes x y
+                                   (event-clicks event))))
+      ((and (member kind '(:move :release))
+            (text-selection-dragging-p selection))
        (extend-text-selection renderer context selection nodes target x y)
        (when (or (>= (abs (- x (text-selection-click-x selection))) 4)
                  (>= (abs (- y (text-selection-click-y selection))) 4))
          (setf (text-selection-click-count selection) 0))
-       (when (eq kind :release) (setf (text-selection-dragging-p selection) nil)))))
+       (when (eq kind :release)
+         (setf (text-selection-dragging-p selection) nil)))))
   selection)
 
 (fn (selection-input (or null event)) ((renderer renderer) (context context) (event event))
   "Apply native selection input before routing this event to its control."
-  (when (clipboard-input context event) (return-from selection-input nil))
+  (when (clipboard-input context event)
+    (return-from selection-input nil))
   (when (and (null (context-popup-draw context))
-             (or (and (context-selection context) (text-selection-dragging-p (context-selection context)))
-                 (eq (event-kind event) :press) (and (eq (event-kind event) :key) (eq (event-key event) lui.key:copy))))
+             (or (and (context-selection context)
+                      (text-selection-dragging-p (context-selection context)))
+                 (eq (event-kind event) :press)
+                 (and (eq (event-kind event) :key)
+                      (eq (event-key event) lui.key:copy))))
     (setf (context-selection context)
           (selection-event renderer context (%selectable-nodes context)
-                           (or (context-selection context) (%make-text-selection)) event)))
+                           (or (context-selection context)
+                               (%make-text-selection)) event)))
   event)
 
 (fn (paint-node-selection (values)) ((renderer renderer) (node element) (text string) (start integer) (end integer))
@@ -523,9 +637,12 @@
             (when (< left right)
               (let ((x (font-text-width font (subseq text offset left))))
                 (renderer-shape renderer
-                       (box-make :x (+ (selection-left font node area line) x) :y y
-                        :width (- (font-text-width font (subseq text offset right)) x) :height (font-line-height font))
-                       0 (widget-color (element-content node) :accent) 0.4f0)))
+                                (box-make
+                                 :x (+ (selection-left font node area line) x) :y y
+                                 :width (- (font-text-width font (subseq text offset right)) x)
+                                 :height (font-line-height font))
+                                0 (widget-color (element-content node) :accent)
+                                0.4f0)))
             (incf offset (1+ (length line))))))
   (values))
 
@@ -547,23 +664,28 @@
           (loop :for node :across nodes :for i :from 0
                 :do (multiple-value-bind (start end)
                         (selection-range selection i (length (selection-text node)))
-                      (when (and start (< start end)) (setf (gethash node ranges) (cons start end)))))
+                      (when (and start (< start end))
+                        (setf (gethash node ranges) (cons start end)))))
           ranges)))))
 
 (fn (finish-selection (or null hash-table)) ((context context))
   "Reconcile selection against the completed frame and synchronize editor selection."
   (let* ((selection (context-selection context))
          (input (context-focus-input context))
-         (focused (and input (equal (car input) (context-focus context)) (cdr input)))
+         (focused (and input (equal (car input) (context-focus context))
+                       (cdr input)))
          (nodes (when (and selection
                            (or (text-selection-pending-copy-p selection)
-                               (and (text-selection-anchor selection) focused)))
+                               (and (text-selection-anchor selection)
+                                    focused)))
                   (%selectable-nodes context)))
          (field (find (context-focus context) nodes :key #'element-id :test #'equal)))
-    (when (and selection field (eq (widget-kind (element-content field)) :text-field)
+    (when (and selection field
+               (eq (widget-kind (element-content field)) :text-field)
                (some (lambda (event)
                        (or (member (event-kind event) '(:text :change))
-                           (and (eq (event-kind event) :key) (not (eq (event-key event) lui.key:copy)))))
+                           (and (eq (event-kind event) :key)
+                                (not (eq (event-key event) lui.key:copy)))))
                      focused))
       (setf (text-selection-anchor selection) nil
             (text-selection-focus selection) nil
@@ -572,7 +694,8 @@
       (when (and selection (eq selection (context-selection context))
                  (shiftf (text-selection-pending-copy-p selection) nil))
         (%copy-selection context (or nodes (%selectable-nodes context))
-                         selection (or (car input) (context-focus context)))))))
+                         selection (or (car input)
+                                       (context-focus context)))))))
 
 (fn (%standard-geometry geometry) ((widget widget))
   "Return shared widget geometry for standard toolkit painting and measurement."
@@ -581,10 +704,16 @@
                      (:cell 4) (:list-item 6) ((:checkbox :radio) 36)
                      (otherwise 12)))
          (right (case kind ((:checkbox :radio) 12) (otherwise left)))
-         (top (if (member kind '(:label :panel :canvas :gauge :highlight :splitter :scrollbar)) 0 6)))
-    (make-geometry :value-p (eq kind :text-field) :text-p (not (eq kind :panel))
-     :left left :right right :top top :bottom top :min-width (if (member kind '(:slider :text-field)) 160 0)
-     :center-x (or (member kind '(:button :tab)) (and (eq kind :list-item) (widget-center-text-p widget)))
+         (top (if (member kind '(:label :panel :canvas :gauge :highlight :splitter :scrollbar)) 0
+                  ;; else
+                  6)))
+    (make-geometry
+     :value-p (eq kind :text-field) :text-p (not (eq kind :panel))
+     :left left :right right :top top :bottom top
+     :min-width (if (member kind '(:slider :text-field)) 160 0)
+     :center-x (or (member kind '(:button :tab))
+                   (and (eq kind :list-item)
+                        (widget-center-text-p widget)))
      :center-y (member kind '(:button :tab)))))
 
 (fn (%paint-widget-text t) ((renderer renderer) (node element) (color string))
@@ -594,16 +723,21 @@
          (pressed (and (not (widget-disabled-p widget)) (hovered-p (element-id node))
                        (equal (element-id node) (context-active *context*))))
          (area (text-box widget (element-box node) pressed)))
-    (paint-paragraph renderer (widget-text widget) (box-x area) (box-y area) (box-width area) color
-                     (when (geometry-center-x g) (box-width area)) (when (geometry-center-y g) (box-height area)))))
+    (paint-paragraph renderer (widget-text widget) (box-x area) (box-y area)
+                     (box-width area) color
+                     (when (geometry-center-x g) (box-width area))
+                     (when (geometry-center-y g) (box-height area)))))
 
 (fn (paint-paragraph (values))
-    ((renderer renderer) (text string) (x real) (y real) (wrap-width real) (color string)
-     &optional ((center-width (or null real)) nil) ((center-height (or null real)) nil))
+    ((renderer renderer) (text string) (x real) (y real)
+     (wrap-width real) (color string)
+     &optional ((center-width (or null real)) nil)
+     ((center-height (or null real)) nil))
   "Paint wrapped text, optionally centered within the supplied dimensions."
   (let* ((font (renderer-font renderer))
          (font-line-height (font-line-height font))
-         (lines (paint-memoized (list :paragraph font (font-size font) text wrap-width)
+         (lines (paint-memoized
+                 (list :paragraph font (font-size font) text wrap-width)
                  (lambda () (font-wrap-text font text wrap-width))))
          (top (+ y (if center-height
                        (max 0 (/ (- center-height (* (length lines) font-line-height)) 2))
@@ -613,24 +747,29 @@
     (loop :for line :across lines
           :for font-baseline :from (+ top (font-baseline font)) :by font-line-height
           :do (renderer-paint-text renderer line
-                          (+ x
-                             (if center-width
-                                 (max 0 (/ (- center-width (font-text-width font line)) 2))
+                                   (+ x
+                                      (if center-width
+                                          (max 0
+                                               (/ (- center-width (font-text-width font line)) 2))
 
-                                 ;; else
-                                 0))
-                          font-baseline color)))
+                                          ;; else
+                                          0))
+                                   font-baseline color)))
   (values))
 
 (fn (paint-calendar-icon t) ((renderer renderer) (box box) (color string))
   "Draw the compact calendar glyph used by date-picker buttons."
   (let ((x (+ (box-x box) (/ (- (box-width box) 14) 2)))
         (y (+ (box-y box) (/ (- (box-height box) 14) 2))))
-    (flet ((bar (dx dy w h) (renderer-shape renderer (box-make :x (+ x dx) :y (+ y dy) :width w :height h) 0 color 1)))
-      (renderer-outline renderer (box-make :x x :y (+ y 2) :width 14 :height 12) 1 color 1 1.5f0)
+    (flet ((bar (dx dy w h)
+             (renderer-shape renderer (box-make :x (+ x dx) :y (+ y dy) :width w
+                                                :height h)
+                             0 color 1)))
+      (renderer-outline renderer (box-make :x x :y (+ y 2) :width 14 :height 12) 1
+                        color 1 1.5f0)
       (bar 1 5 12 1.5f0) (bar 3 0 2 4) (bar 9 0 2 4))))
 
-(fn (%paint-text-field (values))     ((renderer renderer) (node element))
+(fn (%paint-text-field (values)) ((renderer renderer) (node element))
   "Paint editor contents, selection, and caret within the text field's inner clip."
   (let* ((widget (element-content node))
          (font (renderer-font renderer))
@@ -639,15 +778,18 @@
          (y (box-y area))
          (width (box-width area))
          (text (widget-display-value widget))
-         (state (when (focused-p node) (gethash (element-id node) (context-state *context*))))
-         (cursor (when (typep state 'edit-state) (max 0 (min (length text) (edit-state-cursor state)))))
-         (anchor (when cursor (max 0 (min (length text) (edit-state-anchor state)))))
+         (state (when (focused-p node)
+                  (gethash (element-id node) (context-state *context*))))
+         (cursor (when (typep state 'edit-state)
+                   (max 0 (min (length text) (edit-state-cursor state)))))
+         (anchor (when cursor
+                   (max 0 (min (length text) (edit-state-anchor state)))))
          (start 0))
 
     ;; Empty editors show their placeholder instead of an empty value.
     (when (zerop (length text))
       (renderer-paint-text renderer (widget-text widget) x (+ y (font-baseline font))
-                  (muted-ink (widget-foreground widget) (widget-background widget))))
+                           (muted-ink (widget-foreground widget) (widget-background widget))))
 
     ;; Paint each wrapped line's selection behind its glyphs.
     (loop :for line :across (font-wrap-text font text width)
@@ -658,23 +800,25 @@
                       (right (min end (max cursor anchor))))
                   (when (< left right)
                     (renderer-shape renderer
-                           (box-make :x (+ x (font-text-width font (subseq text start left)))
-                            :y top :width (- (font-text-width font (subseq text start right))
-                                      (font-text-width font (subseq text start left)))
-                            :height (font-line-height font))
-                           0 (widget-accent widget) 0.35f0))))
+                                    (box-make
+                                     :x (+ x (font-text-width font (subseq text start left)))
+                                     :y top
+                                     :width (- (font-text-width font (subseq text start right))
+                                               (font-text-width font (subseq text start left)))
+                                     :height (font-line-height font))
+                                    0 (widget-accent widget) 0.35f0))))
           (renderer-paint-text renderer line x (+ top (font-baseline font))
-                      (if (widget-disabled-p widget) (widget-color widget :disabled)
+                               (if (widget-disabled-p widget) (widget-color widget :disabled)
 
-                          ;; else
-                          (widget-foreground widget)))
+                                   ;; else
+                                   (widget-foreground widget)))
 
           ;; Draw the caret last so it remains visible over text and selection.
           (when (and cursor (<= start cursor end))
             (renderer-shape renderer
-                   (box-make :x (+ x (font-text-width font (subseq text start cursor)))
-                             :y top :width 1 :height (font-line-height font))
-                   0 (widget-foreground widget) 1))
+                            (box-make :x (+ x (font-text-width font (subseq text start cursor)))
+                                      :y top :width 1 :height (font-line-height font))
+                            0 (widget-foreground widget) 1))
           ;; Wrapping and explicit newlines each consume one separator.
           (setf start (min (length text) (1+ end)))))
   (values))
@@ -688,7 +832,8 @@
       (destructuring-bind (kind cx cy radius stroke fill) command
         (assert (eq kind :circle))
         (let ((circle (box-make :x (+ (box-x box) cx (- radius))
-                                :y (+ (box-y box) cy (- radius)) :width (* 2 radius) :height (* 2 radius))))
+                                :y (+ (box-y box) cy (- radius))
+                                :width (* 2 radius) :height (* 2 radius))))
           (when fill (renderer-shape renderer circle radius fill 1))
           (when stroke (renderer-outline renderer circle radius stroke 1 1))))))
   (values))
@@ -699,17 +844,24 @@
          (box (element-box node))
          (selected (widget-value widget))
          (text (widget-text widget)))
-    (renderer-shape renderer box 0 (if selected (widget-color widget :selection) (widget-background widget)) 1)
-    (renderer-outline renderer box 0 (if selected (widget-accent widget) (widget-color widget :border))
-             1 (if selected 2 1))
-    (when (plusp (length text)) (%paint-widget-text renderer node (widget-foreground widget)))))
+    (renderer-shape renderer box 0 (if selected (widget-color widget :selection)
+                                       ;; else
+                                       (widget-background widget)) 1)
+    (renderer-outline renderer box 0 (if selected (widget-accent widget)
+                                         ;; else
+                                         (widget-color widget :border))
+                      1 (if selected 2 1))
+    (when (plusp (length text))
+      (%paint-widget-text renderer node (widget-foreground widget)))))
 
 (fn (paint-focus-ring t) ((renderer renderer) (node element) (radius real))
   "Paint a keyboard-focus outline inside the widget bounds."
-  (when (and (not (element-clickable-p node)) (focused-p node) (context-focus-visible-p *context*))
+  (when (and (not (element-clickable-p node))
+             (focused-p node) (context-focus-visible-p *context*))
     (let ((widget (element-content node))
           (box (element-box node)))
-      (renderer-outline renderer (inset-box box 2) (max 0 (- radius 2)) (widget-accent widget) 1 2))))
+      (renderer-outline renderer (inset-box box 2) (max 0 (- radius 2))
+                        (widget-accent widget) 1 2))))
 
 (fn (paint-calendar-button (values)) ((renderer renderer) (node element) (box box) (shadow real) (foreground string))
   "Paint the calendar button icon with hover and keyboard-focus feedback."
@@ -717,8 +869,10 @@
          (height (max 0 (- (box-height box) shadow)))
          (size (min 20 width height))
          (mark (box-make :x (+ (box-x box) (/ (- width size) 2))
-                         :y (+ (box-y box) (/ (- height size) 2)) :width size :height size)))
-    (when (hovered-p (element-id node)) (renderer-shape renderer mark (/ size 2) foreground 0.12f0))
+                         :y (+ (box-y box) (/ (- height size) 2))
+                         :width size :height size)))
+    (when (hovered-p (element-id node))
+      (renderer-shape renderer mark (/ size 2) foreground 0.12f0))
     (when (and (focused-p node) (context-focus-visible-p *context*))
       (renderer-outline renderer mark (/ size 2) foreground 1 1))
     (paint-calendar-icon renderer mark foreground))
@@ -726,17 +880,22 @@
 
 (fn (paint-list-item (values)) ((renderer renderer) (node element) (widget widget) (box box) (foreground string))
   "Paint a selectable list row, its focus outline, and its text."
-  (renderer-shape renderer box 0 (if (widget-value widget) (widget-accent widget) (widget-background widget)) 1)
-  (when (and (not (widget-value widget)) (hovered-p (element-id node)))
+  (renderer-shape renderer box 0
+                  (if (widget-value widget) (widget-accent widget)
+                      ;; else
+                      (widget-background widget)) 1)
+  (when (and (not (widget-value widget))
+             (hovered-p (element-id node)))
     (renderer-shape renderer box 0 foreground 0.12f0))
-  (when (and (widget-center-text-p widget) (focused-p node) (context-focus-visible-p *context*))
+  (when (and (widget-center-text-p widget) (focused-p node)
+             (context-focus-visible-p *context*))
     (renderer-outline renderer box 1 (if (widget-value widget)
-                                (widget-color widget :on-accent)
+                                         (widget-color widget :on-accent)
 
-                                ;; else
-                                foreground) 1 1))
+                                         ;; else
+                                         foreground) 1 1))
   (%paint-widget-text renderer node (if (widget-value widget)
-                                       (widget-color widget :on-accent)
+                                        (widget-color widget :on-accent)
 
                                         ;; else
                                         foreground))
@@ -750,17 +909,23 @@
          (center-x (+ (box-x box) (/ (box-width box) 2)))
          (center-y (+ (box-y box) (/ (box-height box) 2)))
          (phase (widget-value widget))
-         (color (if (widget-disabled-p widget) (widget-color widget :disabled) (widget-foreground widget))))
+         (color (if (widget-disabled-p widget)
+                    (widget-color widget :disabled)
+                    ;; else
+                    (widget-foreground widget))))
     ;; The leading dot is opaque; older positions fade along the ring.
     (when (plusp size)
       (dotimes (i 8)
-        (let* ((dx (aref #(1.0f0 0.707107f0 0.0f0 -0.707107f0 -1.0f0 -0.707107f0 0.0f0 0.707107f0) i))
-               (dy (aref #(0.0f0 0.707107f0 1.0f0 0.707107f0 0.0f0 -0.707107f0 -1.0f0 -0.707107f0) i))
+        (let* ((dx (aref #(1.0f0 0.707107f0 0.0f0 -0.707107f0
+                           -1.0f0 -0.707107f0 0.0f0 0.707107f0) i))
+               (dy (aref #(0.0f0 0.707107f0 1.0f0 0.707107f0
+                           0.0f0 -0.707107f0 -1.0f0 -0.707107f0) i))
                (x (- (+ center-x (* orbit dx)) (/ diameter 2)))
                (y (- (+ center-y (* orbit dy)) (/ diameter 2)))
                (opacity (- 1 (* 0.11f0 (mod (- phase i) 8)))))
           (renderer-shape renderer
-                 (box-make :x x :y y :width diameter :height diameter) (/ diameter 2) color opacity)))))
+                          (box-make :x x :y y :width diameter :height diameter)
+                          (/ diameter 2) color opacity)))))
   (values))
 
 (fn (paint-splitter t) ((renderer renderer) (node element))
@@ -769,41 +934,52 @@
          (box (element-box node))
          (rail (if (eq (widget-orientation widget) :horizontal)
                    (box-make :x (box-x box) :width (box-width box)
-                             :y (+ (box-y box) (/ (box-height box) 2) -1) :height 2)
+                             :y (+ (box-y box) (/ (box-height box) 2) -1)
+                             :height 2)
 
                    ;; else
                    (box-make :x (+ (box-x box) (/ (box-width box) 2) -1)
-                             :y (box-y box) :width 2 :height (box-height box)))))
-    (renderer-shape renderer rail 0 (widget-accent widget) (if (hovered-p (element-id node)) 1 0.5f0))))
+                             :y (box-y box) :width 2
+                             :height (box-height box)))))
+    (renderer-shape renderer rail 0 (widget-accent widget)
+                    (if (hovered-p (element-id node)) 1 0.5f0))))
 
 (fn (%paint-shared-widget t) ((renderer renderer) (node element) (radius real)
-                             (shadow real) (scrollbar function) (body function))
+                              (shadow real)
+                              (scrollbar function) (body function))
   "Paint shared controls, delegate toolkit bodies, and finish keyboard-focus feedback."
   (let* ((widget (element-content node))
          (box (element-box node))
          (kind (widget-kind widget))
          (disabled (widget-disabled-p widget))
-         (foreground (if disabled (widget-color widget :disabled) (widget-foreground widget))))
+         (foreground (if disabled (widget-color widget :disabled)
+                         ;; else
+                         (widget-foreground widget))))
 
     ;; Shared controls bypass toolkit-specific bodies but use resolved colors.
     (cond
       ((eq kind :cell) (paint-cell renderer node))
       ((eq kind :scrollbar) (funcall scrollbar renderer node))
       ((eq kind :splitter) (paint-splitter renderer node))
-      ((eq kind :highlight) (renderer-shape renderer box 0 (widget-accent widget) (widget-opacity widget))
+      ((eq kind :highlight)
+       (renderer-shape renderer box 0 (widget-accent widget) (widget-opacity widget))
        (renderer-outline renderer box 0 (widget-accent widget) 1 1))
       ((eq (widget-icon widget) :calendar)
        ;; The field owns the surface and its rounded border.
        (paint-calendar-button renderer node box shadow foreground))
-      ((eq kind :list-item) (paint-list-item renderer node widget box foreground))
+      ((eq kind :list-item)
+       (paint-list-item renderer node widget box foreground))
 
       ;; Progress and drawing primitives render directly into their solved boxes.
-      ((eq kind :gauge) (renderer-shape renderer box radius (widget-background widget) 1)
+      ((eq kind :gauge)
+       (renderer-shape renderer box radius (widget-background widget) 1)
        (let ((fill (box-make :x (box-x box) :y (box-y box)
-                             :width (* (box-width box) (widget-value widget)) :height (box-height box))))
+                             :width (* (box-width box) (widget-value widget))
+                             :height (box-height box))))
          (renderer-shape renderer fill radius (widget-accent widget) 1))
        (renderer-outline renderer box radius foreground 1 1))
-      ((member kind '(:hr :vr)) (renderer-shape renderer box 0 (widget-foreground widget) 1))
+      ((member kind '(:hr :vr))
+       (renderer-shape renderer box 0 (widget-foreground widget) 1))
       ((eq kind :spinner) (paint-spinner renderer widget box))
       ((eq kind :canvas) (draw-paint-canvas renderer node))
       (t (funcall body renderer node)))
@@ -816,22 +992,36 @@
   "Paint the standard slider indicator using the toolkit surface policy."
   (let ((fraction (/ (- (widget-value widget) (widget-minimum widget))
                      (- (widget-maximum widget) (widget-minimum widget))))
-        (track (box-make :x (+ (box-x box) 8)
-                :y (+ (box-y box) (/ (box-height box) 2) -2) :width (max 0 (- (box-width box) 16)) :height 4)))
+        (track (box-make
+                :x (+ (box-x box) 8)
+                :y (+ (box-y box) (/ (box-height box) 2) -2)
+                :width (max 0 (- (box-width box) 16)) :height 4)))
     (renderer-shape renderer track 2 (widget-color widget :track) 1)
     (setf (box-width track) (* fraction (box-width track)))
-    (renderer-shape renderer track 2 (if disabled (widget-color widget :disabled-accent) (widget-accent widget)) 1)
-    (let ((thumb (box-make :x (+ (box-x track) (box-width track) -7) :y (- (box-y track) 5) :width 14 :height 14)))
+    (renderer-shape renderer track 2
+                    (if disabled (widget-color widget :disabled-accent)
+                        ;; else
+                        (widget-accent widget)) 1)
+    (let ((thumb (box-make :x (+ (box-x track) (box-width track) -7)
+                           :y (- (box-y track) 5) :width 14 :height 14)))
       (renderer-shape renderer thumb (if (or translucent flat) 7 0)
-             (widget-color widget (if disabled :disabled-surface (if flat :thumb :light))) 1)
-      (when flat (renderer-outline renderer thumb 7 (widget-color widget :border) 0.6f0 1))))
+                      (widget-color widget (if disabled :disabled-surface
+                                               ;; else
+                                               (if flat
+                                                   :thumb
+                                                   ;; else
+                                                   :light))) 1)
+      (when flat (renderer-outline renderer thumb 7 (widget-color widget :border)
+                                   0.6f0 1))))
   (values))
 
 (fn (checkbox-fill-color string) ((widget widget) (translucent boolean) (flat boolean) (disabled boolean))
   "Resolve the checkbox indicator fill for toolkit style, selection, and disabled state."
   (if (or translucent flat)
       (if (widget-value widget)
-          (if (and flat disabled) (widget-color widget :disabled-accent) (widget-accent widget))
+          (if (and flat disabled) (widget-color widget :disabled-accent)
+              ;; else
+              (widget-accent widget))
 
           ;; else
           (widget-color widget (if flat :light :track)))
@@ -846,50 +1036,67 @@
   "Paint the standard checkbox indicator using the toolkit surface policy."
   (let ((indicator (box-make :x x :y y :width 16 :height 16)))
     (renderer-shape renderer indicator (if (or translucent flat) 4 0)
-           (checkbox-fill-color widget translucent flat disabled) 1)
+                    (checkbox-fill-color widget translucent flat disabled)
+                    1)
     (unless (or translucent (and flat (widget-value widget)))
-      (funcall bevel renderer widget indicator (or pressed (not (null (widget-value widget)))) disabled))
+      (funcall bevel renderer widget indicator
+               (or pressed (not (null (widget-value widget)))) disabled))
     (when (widget-value widget)
       (renderer-polygons renderer (make-array 1 :element-type 'contour :initial-element
-                   (make-array 6 :element-type 'point :initial-contents
-                               (mapcar (lambda (point) (cons (+ x (car point)) (+ y (cdr point))))
-                                '((3 . 7) (6 . 10) (12 . 3) (14 . 5)
-                                  (6 . 13) (2 . 9))))) (if (or translucent flat) (widget-color widget :on-accent) foreground) 1)))
+                                              (make-array 6 :element-type 'point :initial-contents
+                                                          (mapcar
+                                                           (lambda (point)
+                                                             (cons (+ x (car point)) (+ y (cdr point))))
+                                                           '((3 . 7) (6 . 10) (12 . 3) (14 . 5)
+                                                             (6 . 13) (2 . 9))))) (if (or translucent flat) (widget-color widget :on-accent) foreground) 1)))
   (%paint-widget-text renderer node foreground)
   (values))
 
 (fn (paint-standard-radio (values))
     ((renderer renderer) (node element) (widget widget) (x real) (y real)
-     (disabled boolean) (translucent boolean) (flat boolean) (foreground string))
+     (disabled boolean) (translucent boolean) (flat boolean)
+     (foreground string))
   "Paint the standard radio indicator using the toolkit surface policy."
   (let ((indicator (box-make :x x :y (+ y 1) :width 16 :height 16)))
     (renderer-shape renderer indicator 8
-           (if (or translucent flat) (widget-color widget :light) (widget-background widget)) 1)
+                    (if (or translucent flat) (widget-color widget :light)
+                        ;; else
+                        (widget-background widget)) 1)
     (renderer-outline renderer indicator 8
-             (if disabled (widget-color widget :disabled) (if flat (widget-color widget :border) foreground)) 1 1)
+                      (if disabled (widget-color widget :disabled)
+                          ;; else
+                          (if flat (widget-color widget :border) foreground)) 1 1)
     (when (widget-value widget)
       (renderer-shape renderer (inset-box indicator 5) 3
-             (if disabled (widget-color widget :disabled)
-                 ;; else
-                 (if (or translucent flat) (widget-accent widget) foreground)) 1))
+                      (if disabled (widget-color widget :disabled)
+                          ;; else
+                          (if (or translucent flat) (widget-accent widget)
+                              ;; else
+                              foreground)) 1))
     (%paint-widget-text renderer node foreground))
   (values))
 
 (fn (paint-standard-surface (values))
     ((renderer renderer) (widget widget) (box box) (kind symbol)
-     (radius real) (disabled boolean) (pressed boolean) (translucent boolean) (flat boolean) (bevel (or null function)))
+     (radius real) (disabled boolean) (pressed boolean) (translucent boolean)
+     (flat boolean) (bevel (or null function)))
   "Paint the control background, optional backdrop effect, and toolkit bevel."
   (unless (or (eq kind :label) (and flat (member kind '(:checkbox :radio :slider))))
     (when (and translucent (< (widget-opacity widget) 1))
       (renderer-backdrop-effect renderer box radius (widget-frost widget)))
-    (renderer-shape renderer box radius (widget-background widget) (if translucent (widget-opacity widget) 1))
+    (renderer-shape renderer box radius (widget-background widget)
+                    (if translucent (widget-opacity widget) 1))
     (if translucent
-        (renderer-outline renderer box radius (widget-color widget :light) (if disabled 0.15f0 0.4f0) 1)
+        (renderer-outline renderer box radius (widget-color widget :light)
+                          (if disabled 0.15f0 0.4f0) 1)
 
         ;; else
         (unless (member kind '(:checkbox :radio))
           (funcall bevel renderer widget box
-                   (or (eq kind :text-field) (and pressed (not (null (member kind '(:button :tab)))))) disabled))))
+                   (or (eq kind :text-field)
+                       (and pressed
+                            (not (null (member kind '(:button :tab))))))
+                   disabled))))
   (values))
 
 (fn (paint-standard-body t)
@@ -901,36 +1108,49 @@
          (disabled (widget-disabled-p widget))
          (pressed (and (not disabled) (hovered-p (element-id node))
                        (equal (element-id node) (context-active *context*))))
-         (foreground (if disabled (widget-color widget :disabled) (widget-foreground widget)))
+         (foreground (if disabled (widget-color widget :disabled)
+                         ;; else
+                         (widget-foreground widget)))
          (radius (widget-radius widget))
          (inset (if (eq kind :label) 0 12))
          (x (+ (box-x box) inset))
          (y (+ (box-y box) (if (eq kind :label) 0 6))))
 
     ;; Paint the toolkit surface before interaction feedback and contents.
-    (paint-standard-surface renderer widget box kind radius disabled pressed translucent flat bevel)
+    (paint-standard-surface renderer widget box kind radius disabled pressed
+                            translucent flat bevel)
 
     ;; Enabled action controls overlay hover, pressed, and selected feedback.
-    (when (and (member kind '(:button :tab :checkbox :radio)) (not (widget-disabled-p widget)))
+    (when (and (member kind '(:button :tab :checkbox :radio))
+               (not (widget-disabled-p widget)))
       (cond
-        ((and (hovered-p (element-id node)) (equal (element-id node) (context-active *context*)))
+        ((and (hovered-p (element-id node))
+              (equal (element-id node) (context-active *context*)))
          (renderer-shape renderer box radius (widget-color widget :shadow) 0.2f0))
-        ((hovered-p (element-id node)) (renderer-shape renderer box radius (widget-color widget :light) 0.14f0)))
+        ((hovered-p (element-id node))
+         (renderer-shape renderer box radius (widget-color widget :light) 0.14f0)))
       (when (and (eq kind :tab) (widget-value widget))
-        (if flat (renderer-shape renderer (inset-box box 1) radius (widget-color widget :selection) 1)
+        (if flat (renderer-shape renderer (inset-box box 1) radius
+                                 (widget-color widget :selection) 1)
 
             ;; else
             (renderer-shape renderer
-                   (box-make :x (+ (box-x box) 3)
-                             :y (+ (box-y box) (box-height box) -3) :width (max 0 (- (box-width box) 6)) :height 3)
-                   0 (widget-accent widget) 1))))
+                            (box-make :x (+ (box-x box) 3)
+                                      :y (+ (box-y box) (box-height box) -3)
+                                      :width (max 0 (- (box-width box) 6)) :height 3)
+                            0 (widget-accent widget) 1))))
 
     ;; Finish with the kind-specific indicator or text within that surface.
     (case kind
       (:panel nil)
-      (:slider (paint-standard-slider renderer widget box disabled translucent flat))
-      (:checkbox (paint-standard-checkbox renderer node widget x y disabled pressed translucent flat bevel foreground))
-      (:radio (paint-standard-radio renderer node widget x y disabled translucent flat foreground))
+      (:slider
+       (paint-standard-slider renderer widget box disabled translucent flat))
+      (:checkbox
+       (paint-standard-checkbox renderer node widget x y disabled pressed
+                                translucent flat bevel foreground))
+      (:radio
+       (paint-standard-radio renderer node widget x y disabled translucent
+                             flat foreground))
       (:text-field (%paint-text-field renderer node))
       (otherwise (%paint-widget-text renderer node foreground)))))
 
@@ -957,40 +1177,51 @@
            (box-x box) (box-y box) (box-width box) (box-height box)
            (box-x clip) (box-y clip) (box-width clip) (box-height clip)
            (equal (element-id node) (context-hover *context*))
-           (equal (element-id node) (context-active *context*)) (equal (element-id node) (context-focus *context*))
-           (context-focus-visible-p *context*) (element-focus-color node) (widget-palette w))))
+           (equal (element-id node) (context-active *context*))
+           (equal (element-id node) (context-focus *context*))
+           (context-focus-visible-p *context*) (element-focus-color node)
+           (widget-palette w))))
 
 (fn (paint-cached-widget t) ((renderer renderer) (node element) (paint function) (geometry function))
   "Reuse standard painting only while its original geometry stays active."
   (let ((widget (element-content node)))
     (if (and (member (widget-kind widget)
-                     '(:label :button :tab :cell :hr :vr :panel :checkbox
-                       :radio :slider :gauge :spinner :splitter :highlight :list-item))
+                     '(:label :button :tab :cell :hr :vr :panel
+                       :checkbox :radio :slider :gauge :spinner :splitter :highlight :list-item))
              (eq (toolkit-geometry (widget-style widget)) geometry))
         (renderer-call-with-cache
-         renderer (lambda () (cached-paint-key renderer node paint)) (lambda () (funcall paint renderer node)))
+         renderer (lambda () (cached-paint-key renderer node paint))
+         (lambda () (funcall paint renderer node)))
         ;; else
         (funcall paint renderer node))))
 
 (fn (%register-standard-painter symbol)
     ((name symbol) (radius (or null real)) (scrollbar function)
-     (bevel (or null function)) &key ((translucent boolean) nil) ((flat boolean) nil))
+     (bevel (or null function))
+     &key ((translucent boolean) nil)
+     ((flat boolean) nil))
   "Register standard control painting with toolkit-specific surface callbacks."
   (let* ((body (lambda (renderer node) (paint-standard-body renderer node translucent bevel flat)))
          (paint (lambda (renderer node)
                   (%paint-shared-widget
-                   renderer node (or radius (widget-radius (element-content node))) 0 scrollbar body))))
-    (register-toolkit-rendering name :geometry #'%standard-geometry :native-labels t
-     :paint (lambda (renderer node) (paint-cached-widget renderer node paint #'%standard-geometry)))))
+                   renderer node
+                   (or radius (widget-radius (element-content node)))
+                   0 scrollbar body))))
+    (register-toolkit-rendering
+     name :geometry #'%standard-geometry :native-labels t
+     :paint (lambda (renderer node)
+              (paint-cached-widget renderer node paint #'%standard-geometry)))))
 
 (defmethod backend-create :around ((kind (eql :immediate)) (renderer renderer) &rest options)
   (declare (ignore options))
   (let ((context (call-next-method)))
-    (setf (context-measure context) (lambda (widget width) (%measure-widget renderer widget width)))
+    (setf (context-measure context)
+          (lambda (widget width) (%measure-widget renderer widget width)))
     context))
 
 (defmethod backend-create ((kind (eql :immediate)) (renderer renderer) &rest options)
   (apply #'make-context :renderer renderer options))
 
-(defmethod backend-draw ((context context) (renderer renderer) &rest arguments)
+(defmethod backend-draw ((context context) (renderer renderer)
+                         &rest arguments)
   (apply #'%paint-frame renderer context arguments))

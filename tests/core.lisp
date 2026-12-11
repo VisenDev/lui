@@ -4,9 +4,11 @@
 
 (in-package #:%lui.tests.core)
 
-(defmethod backend-run ((name (eql :test-terminal)) draw &key title width height interactive)
+(defmethod backend-run ((name (eql :test-terminal)) draw
+                        &key title width height interactive)
   (declare (ignore draw title width height interactive)) name)
-(defmethod backend-run ((name (eql :test-x11)) draw &key title width height interactive)
+(defmethod backend-run ((name (eql :test-x11)) draw
+                        &key title width height interactive)
   (declare (ignore draw title width height interactive)) name)
 
 (fn (typed-example integer) ((value integer))
@@ -36,25 +38,32 @@
       (setf (lui::context-input-handler context)
             (lambda (context event)
               (declare (ignore context))
-              (when (eq (event-kind event) :move) (if (eq exit :error) (error "Input failed") (throw 'input-abort nil)))
+              (when (eq (event-kind event) :move)
+                (if (eq exit :error) (error "Input failed")
+                    (throw 'input-abort nil)))
               event))
       (catch 'input-abort
         (handler-case
             (call-with-frame context 100 100 draw
-              :events (vector (event-make :kind :press :x 1 :y 1) (event-make :kind :move :x 1 :y 1)))
+                             :events (vector (event-make :kind :press :x 1 :y 1)
+                                             (event-make :kind :move :x 1 :y 1)))
           (simple-error () nil)))
       (assert (null (context-root context)))
       (assert (null (context-active context)))
       (assert (null (context-focus context)))
       (assert (not (context-building-p context)))
       (setf (lui::context-input-handler context) nil)
-      (call-with-frame context 100 100 draw :events (vector (event-make :kind :release :x 1 :y 1)))
+      (call-with-frame context 100 100 draw
+                       :events (vector (event-make :kind :release :x 1 :y 1)))
       (assert (not clicked)))))
 
 (fn test-frame-memo ()
-  (let ((context (make-test-context)) (other (make-test-context))
-        (calls 0) (text (copy-seq "one")))
-    (labels ((value (key) (memoized key (lambda () (incf calls))))
+  (let ((context (make-test-context))
+        (other (make-test-context))
+        (calls 0)
+        (text (copy-seq "one")))
+    (labels ((value (key)
+               (memoized key (lambda () (incf calls))))
              (frame (target &rest keys)
                (with-frame (target 80 36)
                  (dolist (key keys) (value key)))))
@@ -89,7 +98,9 @@
       (assert (= calls 9)))))
 
 (fn (test-side-effect-values (values)) ()
-  (let ((context (make-test-context)) (root (make-element)) (visits 0))
+  (let ((context (make-test-context))
+        (root (make-element))
+        (visits 0))
     (append-child root (make-element))
     (assert (null (multiple-value-list
                    (walk-elements root (lambda (node)
@@ -104,25 +115,24 @@
 
 (fn (test-conditions (values)) ()
   (let ((failure
-          (handler-case
-              (run (lambda () (values)) :backend :missing-test-backend)
-            (configuration-error (condition) condition))))
+         (handler-case
+             (run (lambda () (values)) :backend :missing-test-backend)
+           (configuration-error (condition) condition))))
     (assert (typep failure 'lui-error))
     (assert (eq :backend (error-setting failure)))
     (assert (eq :missing-test-backend (error-value failure)))
     (assert (eq :backend-run (error-operation failure)))
     (assert (search "not loaded" (princ-to-string failure))))
   (let ((failure
-          (make-condition 'backend-error :backend :x11
-                          :operation :open-window
-                          :format-control "Cannot open display ~A."
-                          :format-arguments '("test"))))
+         (make-condition 'backend-error :backend :x11 :operation :open-window :format-control "Cannot open display ~A."
+                         :format-arguments '("test"))))
     (assert (eq :x11 (error-backend failure)))
     (assert (string= "Cannot open display test." (princ-to-string failure))))
   (values))
 
 (defun test-toolkit-identities ()
-  (dolist (identity '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet lui.toolkit:macos lui.toolkit:qt))
+  (dolist (identity '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+                      lui.toolkit:macos lui.toolkit:qt))
     (assert (constantp identity))
     (assert (eq identity (symbol-value identity)))
     (assert (eq (symbol-package identity) (find-package :lui.toolkit)))
@@ -140,14 +150,14 @@
      (equal '(1 2)
             (multiple-value-list
              (call-with-toolkit lui.toolkit:motif
-               (lambda ()
-                 (assert (eq lui.toolkit:motif (current-toolkit)))
-                 (call-with-palette :dark
-                   (lambda ()
-                     (call-with-key 42
-                       (lambda ()
-                         (assert (= 42 (first *key-scope*)))
-                         (values 1 2))))))))))
+                                (lambda ()
+                                  (assert (eq lui.toolkit:motif (current-toolkit)))
+                                  (call-with-palette :dark
+                                                     (lambda ()
+                                                       (call-with-key 42
+                                                                      (lambda ()
+                                                                        (assert (= 42 (first *key-scope*)))
+                                                                        (values 1 2))))))))))
     (assert
      (eq :escaped
          (catch 'scope-exit
@@ -157,10 +167,15 @@
     (assert (eq toolkit (current-toolkit)))
     (assert (equal palette (toolkit-palette)))
     (assert (eq scope *key-scope*)))
-  (let ((context (make-test-context)) (calls 0))
-    (assert (eq (call-with-frame context 20 10 (lambda () (incf calls))) (context-root context)))
+  (let ((context (make-test-context))
+        (calls 0))
+    (assert (eq (call-with-frame context 20 10 (lambda () (incf calls)))
+                (context-root context)))
     (assert (= calls 1))
-    (assert (eq :escaped (catch 'frame-exit (call-with-frame context 20 10 (lambda () (throw 'frame-exit :escaped))))))
+    (assert (eq :escaped
+                (catch 'frame-exit
+                  (call-with-frame context 20 10
+                                   (lambda () (throw 'frame-exit :escaped))))))
     (assert (null (context-root context)))
     (assert (not (context-building-p context)))
     (assert (typep (with-frame (context 20 10)
@@ -174,7 +189,9 @@
   (dolist (direction '(:row :column))
     (dolist (manual-first '(nil t))
       (let* ((root (make-element :direction direction :gap 5 :padding 2))
-             (manual (make-element :position :fixed :offset-x 17 :offset-y 17 :width (fixed 20) :height (fixed 20)))
+             (manual (make-element :position :fixed :offset-x 17
+                                   :offset-y 17
+                                   :width (fixed 20) :height (fixed 20)))
              (a (make-element :width (fixed 20) :height (fixed 20)))
              (b (make-element :width (fixed 20) :height (fixed 20))))
         (when manual-first (append-child root manual))
@@ -195,7 +212,9 @@
          (parent (append-child root (make-element :padding 2)))
          (flow (append-child parent (make-element :width (fixed 20) :height (fixed 10)))))
     (append-child parent
-      (make-element :position :fixed :offset-x 200 :offset-y 200 :width (fixed 20) :height (fixed 20)))
+                  (make-element :position :fixed :offset-x 200
+                                :offset-y 200
+                                :width (fixed 20) :height (fixed 20)))
     (let ((following (append-child root (make-element :height (fixed 10)))))
       (solve root 300 300)
       (assert (= 2 (box-y (element-box flow))))
@@ -208,12 +227,18 @@
 
 (defun test-absolute-scroll-and-parent ()
   (let* ((root (make-element :padding 10))
-         (parent (append-child root (make-element :width (fixed 80) :height (fixed 60) :scroll-p t :scroll-y 20)))
+         (parent (append-child root
+                               (make-element :width (fixed 80) :height (fixed 60)
+                                             :scroll-p t :scroll-y 20)))
          (flow (append-child parent (make-element :width (fixed 30) :height (fixed 200))))
          (relative (append-child parent
-                     (make-element :position :absolute :offset-y 30 :width (fixed 20) :height (fixed 20))))
+                                 (make-element :position :absolute :offset-y 30
+                                               :width (fixed 20) :height (fixed 20))))
          (manual (append-child parent
-                   (make-element :position :fixed :offset-x 30 :offset-y 35 :width (fixed 20) :height (fixed 20)))))
+                               (make-element :position :fixed :offset-x 30
+                                             :offset-y 35
+                                             :width (fixed 20)
+                                             :height (fixed 20)))))
     (solve root 200 200)
     (assert (= -10 (box-y (element-box flow))))
     (assert (= 20 (box-y (element-box relative))))
@@ -226,22 +251,27 @@
     (assert (= 35 (box-y (element-box manual))))))
 
 (defun test-positioned-widget-events ()
-  (let ((context (make-test-context)) (x 20) (activated nil))
+  (let ((context (make-test-context))
+        (x 20)
+        (activated nil))
     (flet ((draw ()
              (setf activated
                    (button "Manual"
-                     :id :manual :position :fixed :offset-x x
-                     :offset-y 10
-                     :width (fixed 20) :height (fixed 5)))))
+                           :id :manual :position :fixed :offset-x x
+                           :offset-y 10
+                           :width (fixed 20) :height (fixed 5)))))
       (with-frame (context 100 60) (draw))
-      (with-frame (context 100 60 :events (list (event-make :kind :press :button :primary :x 22 :y 12))) (draw))
+      (with-frame (context 100 60
+                           :events (list (event-make :kind :press :button :primary :x 22 :y 12))) (draw))
       (assert (not activated))
-      (with-frame (context 100 60 :events (list (event-make :kind :release :button :primary :x 22 :y 12))) (draw))
+      (with-frame (context 100 60
+                           :events (list (event-make :kind :release :button :primary :x 22 :y 12))) (draw))
       (assert activated)
       (setf x 60)
       (with-frame (context 100 60) (draw))
       (let ((*context* context))
-        (assert (= 60 (box-x (element-box (gethash (widget-id :manual) (context-ids context)))))))
+        (assert (= 60 (box-x
+                       (element-box (gethash (widget-id :manual) (context-ids context)))))))
       (with-frame (context 100 60)
         (column (:id :scroll :scroll-p t :height (fixed 10))
           (assert (equal '(0 0) (multiple-value-list (parent-scroll-position))))
@@ -277,7 +307,8 @@
       (with-frame (context 80 30)
         (dotimes (i 2)
           (with-key i
-            (panel () (row (:id :row) (column () (button "Anonymous"))))))))
+            (panel ()
+              (row (:id :row) (column () (button "Anonymous"))))))))
     (assert
      (handler-case
          (progn
@@ -295,20 +326,28 @@
          (b (append-child root (make-element :width (grow 5 20))))
          (c (append-child root (make-element :width (grow 10)))))
     (solve root 36 10)
-    (assert (equal '(10 13 13) (map 'list (lambda (node) (box-width (element-box node))) (element-children root))))
+    (assert (equal '(10 13 13)
+                   (map 'list (lambda (node) (box-width (element-box node)))
+                        (element-children root))))
     (solve root 100 10)
-    (assert (equal '(10 20 70) (map 'list (lambda (node) (box-width (element-box node))) (element-children root))))
+    (assert (equal '(10 20 70)
+                   (map 'list (lambda (node) (box-width (element-box node)))
+                        (element-children root))))
     (assert (equalp (vector a b c) (element-children root))))
   (let ((root (make-element :direction :row)))
     (loop for width in '(30 20 10) for minimum in '(0 12 8) do
-      (append-child root
-        (make-element :width (fit minimum) :content width
-          :measure (lambda (content available)
-                     (declare (ignore available)) (values content 1)))))
+          (append-child root
+                        (make-element :width (fit minimum) :content width
+                                      :measure (lambda (content available)
+                                                 (declare (ignore available)) (values content 1)))))
     (solve root 30 10)
-    (assert (equal '(9 12 9) (map 'list (lambda (node) (box-width (element-box node))) (element-children root))))
+    (assert (equal '(9 12 9)
+                   (map 'list (lambda (node) (box-width (element-box node)))
+                        (element-children root))))
     (solve root 10 10)
-    (assert (equal '(0 12 8) (map 'list (lambda (node) (box-width (element-box node))) (element-children root))))))
+    (assert (equal '(0 12 8)
+                   (map 'list (lambda (node) (box-width (element-box node)))
+                        (element-children root))))))
 
 (defun test-lazy-child-storage ()
   "Appending children isolates empty leaves and preserves a supplied vector."
@@ -337,7 +376,8 @@
     (labels ((draw (keys)
                (setf ids nil)
                (dolist (key keys)
-                 (push (cons key (nth-value 2 (button "Repeated" :id key))) ids))))
+                 (push (cons key (nth-value 2 (button "Repeated" :id key)))
+                       ids))))
       (let ((keys (loop :for i :below 128 :collect i)))
         (with-frame (context 80 30) (draw keys))
         (let ((saved ids))
@@ -354,7 +394,7 @@
         (defaults (list :palette (list :foreground "#112233")))
         (calls 0))
     (register-toolkit :test-defaults-cache :parent lui.toolkit:qt
-      :defaults (lambda () (incf calls) defaults))
+                      :defaults (lambda () (incf calls) defaults))
     (with-frame (context 80 30)
       (with-toolkit (:test-defaults-cache)
         (label "Before")
@@ -377,7 +417,8 @@
     (flet ((frame (sibling &optional events)
              (with-frame (context 40 20 :events events)
                (when sibling (spacer :height (fixed 1)))
-               (panel (:scroll-p t :width (fixed 30) :height (fixed 8)) (label "Tall content" :height (fixed 24))))))
+               (panel (:scroll-p t :width (fixed 30) :height (fixed 8))
+                 (label "Tall content" :height (fixed 24))))))
       (let* ((first (aref (element-children (frame nil)) 0))
              (id (element-id first))
              (wheel (event-make :kind :scroll :scroll-mode :immediate :x 1 :y 2 :value 5))
@@ -408,10 +449,13 @@
   (test-input-unwind)
   (test-frame-memo)
   (let ((checks 0))
-    (flet ((check (value) (incf checks) (assert value () "Check ~D failed." checks)))
+    (flet ((check (value)
+             (incf checks)
+             (assert value () "Check ~D failed." checks)))
       (check (typep (make-hash-table) 'object-id))
       (check (typep (make-element) 'object-id))
-      (check (equal '(7 t (1 "two" :three)) (typed-bindings 3 4 1 "two" :three)))
+      (check (equal '(7 t (1 "two" :three))
+                    (typed-bindings 3 4 1 "two" :three)))
       (check (= (typed-example 2) 3))
       (check (= (typed-aux 2) 3))
       (check (equal '(5 nil nil) (typed-bindings 3)))
@@ -436,7 +480,9 @@
         (flet ((draw ()
                  (table (:options (progn (incf calls) options) :column-gap 2)
                    (table-row (:id :header) (table-cell (:column-span 2) (label "Header")))
-                   (table-row () (label "A") (table-cell () (%lui.tests.support::draw-button "Edit" (list :id :edit))))
+                   (table-row ()
+                     (label "A")
+                     (table-cell () (%lui.tests.support::draw-button "Edit" (list :id :edit))))
                    (table-row () (label "First") (label "B"))
                    (table-row () (label "C")))))
           (dolist (width '(32 12))
@@ -447,9 +493,11 @@
             (let* ((table (aref (element-children (context-root context)) 0))
                    (rows (element-children table)))
               (check (eq :header (widget-key (element-id (aref rows 0)))))
-              (flet ((cell-box (row col) (element-box (aref (element-children (aref rows row)) col))))
+              (flet ((cell-box (row col)
+                       (element-box (aref (element-children (aref rows row)) col))))
                 (check (= width (box-width (cell-box 0 0))))
-                (check (< (abs (- (box-x (cell-box 1 1)) (box-width (cell-box 1 0)) 2)) 0.000001d0))
+                (check (< (abs (- (box-x (cell-box 1 1)) (box-width (cell-box 1 0)) 2))
+                          0.000001d0))
                 (check (= (box-x (cell-box 1 1)) (box-x (cell-box 2 1))))
                 (check (= (box-width (cell-box 1 0)) (box-width (cell-box 3 0))))
                 (check (= width (+ (box-x (cell-box 1 1)) (box-width (cell-box 1 1))))))
@@ -475,11 +523,10 @@
       (let* ((root (make-element :direction :row))
              (a (append-child
                  root
-                 (make-element :width (fit 8) :content :measured
-                               :measure (lambda (content width)
-                                          (declare (ignore width))
-                                          (assert (eq content :measured))
-                                          (values 30 1)))))
+                 (make-element :width (fit 8) :content :measured :measure (lambda (content width)
+                                                                            (declare (ignore width))
+                                                                            (assert (eq content :measured))
+                                                                            (values 30 1)))))
              (b (append-child root (make-element :width (fixed 10)))))
         (solve root 20 10)
         (check (= (box-width (element-box a)) 10))
@@ -532,10 +579,13 @@
       (let ((context (make-test-context))
             (clicked nil))
         (labels ((draw ()
-                   (column (:id :scroll :width (fixed 20) :height (fixed 10) :padding 2 :scroll-p t)
+                   (column (:id :scroll :width (fixed 20) :height
+                                (fixed 10)
+                                :padding 2 :scroll-p t)
                      (setf clicked
-                       (with-toolkit (lui.toolkit:motif)
-                         (%lui.tests.support::draw-button "Row" (list :id :row :height (fixed 16))))))))
+                           (with-toolkit (lui.toolkit:motif)
+                             (%lui.tests.support::draw-button "Row" (list
+                                                                     :id :row :height (fixed 16))))))))
           (with-frame (context 20 10) (draw))
           (check (eq :default (cursor-at context 3 1)))
           (check (eq :pointer (cursor-at context 3 2)))
@@ -566,7 +616,9 @@
         (with-frame (context 20 5) (with-toolkit (lui.toolkit:glass)
                                      (%lui.tests.support::draw-button "OK" (list :id :button))))
         (with-frame
-            (context 20 5 :events (list (event-make :kind :press :x 1 :y 0) (event-make :kind :release :x 1 :y 0)))
+            (context 20 5 :events
+                     (list (event-make :kind :press :x 1 :y 0)
+                           (event-make :kind :release :x 1 :y 0)))
           (setf clicked (with-toolkit (lui.toolkit:glass)
                           (%lui.tests.support::draw-button "OK" (list :id :button)))))
         (check clicked)
@@ -575,12 +627,16 @@
                           (%lui.tests.support::draw-button "OK" (list :id :button)))))
         (check (not clicked))
         (with-frame
-            (context 20 5 :events (list (event-make :kind :press :x 1 :y 0) (event-make :kind :release :x 19 :y 4)))
+            (context 20 5 :events
+                     (list (event-make :kind :press :x 1 :y 0)
+                           (event-make :kind :release :x 19 :y 4)))
           (setf clicked (with-toolkit (lui.toolkit:glass)
                           (%lui.tests.support::draw-button "OK" (list :id :button)))))
         (check (not clicked))
         (with-frame
-            (context 21 5 :events (list (event-make :kind :press :x 1 :y 0) (event-make :kind :release :x 1 :y 0)))
+            (context 21 5 :events
+                     (list (event-make :kind :press :x 1 :y 0)
+                           (event-make :kind :release :x 1 :y 0)))
           (setf clicked (with-toolkit (lui.toolkit:glass)
                           (%lui.tests.support::draw-button "OK" (list :id :button)))))
         (check (not clicked))
@@ -595,10 +651,10 @@
         (check (handler-case
                    (progn
                      (with-frame (context 20 5)
-                     (with-toolkit (lui.toolkit:glass)
-                       (%lui.tests.support::draw-button "A" (list :id :same)))
-                     (with-toolkit (lui.toolkit:motif)
-                       (%lui.tests.support::draw-button "B" (list :id :same))))
+                       (with-toolkit (lui.toolkit:glass)
+                         (%lui.tests.support::draw-button "A" (list :id :same)))
+                       (with-toolkit (lui.toolkit:motif)
+                         (%lui.tests.support::draw-button "B" (list :id :same))))
                      nil)
                  (error () t)))
         ;; Aborted frame must not leave stale geometry or prevent the next frame.

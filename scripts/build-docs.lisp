@@ -16,4 +16,6 @@
         (lui:run (%lui.docs:make-docs) :backend backend :interactive nil)
         (%lui.docs:main :backend backend))))
 
-(sb-ext:save-lisp-and-die (uiop:getenv "LUI_OUTPUT") :toplevel #'main :executable t :save-runtime-options t)
+(sb-ext:save-lisp-and-die (uiop:getenv "LUI_OUTPUT")
+                          :toplevel #'main :executable t
+                          :save-runtime-options t)

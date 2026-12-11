@@ -3,8 +3,10 @@
 (asdf:load-system "lui/font")
 (dolist (name '("LUI" "LUI.BACKEND" "LUI.RETAINED"))
   (assert (null (find-package name))))
-#+(and linux (not darwin)) (assert (find-package :org.shirakumo.font-discovery))
-#-(and linux (not darwin)) (assert (not (find-package :org.shirakumo.font-discovery)))
+#+(and linux (not darwin))
+(assert (find-package :org.shirakumo.font-discovery))
+#-(and linux (not darwin))
+(assert (not (find-package :org.shirakumo.font-discovery)))
 
 (in-package #:lui.font)
 (setf lui.font:*font-discovery-p* nil)
@@ -12,7 +14,9 @@
        (lui.font:*font-path* path)
        (lui.font:*font-paths* (list (cons '(:monospace :bold) path)))
        (lui.font:*font-directories* (list (uiop:pathname-directory-pathname path)))
-       (lui.font:*font-names* (list (list '(:sans-serif :normal) "missing-lui-test-font.ttf" (file-namestring path))))
+       (lui.font:*font-names* (list (list '(:sans-serif :normal)
+                                          "missing-lui-test-font.ttf"
+                                          (file-namestring path))))
        (lui.protocols:font (lui.protocols:font-open)))
   (unwind-protect
        (progn
@@ -27,7 +31,9 @@
 
 ;; Isolate discovery from the host's font filenames with a real copied face.
 (let* ((source (truename (native-resolve-face :sans-serif :normal)))
-       (root (merge-pathnames (format nil "lui-font-search-~A/" (gensym)) (uiop:temporary-directory)))
+       (root (merge-pathnames
+              (format nil "lui-font-search-~A/" (gensym))
+              (uiop:temporary-directory)))
        (nested (merge-pathnames "Fonts/TTF/LuiTest-Regular.ttf" root))
        (direct (merge-pathnames "LuiTest-Regular.ttf" root))
        (missing (merge-pathnames "missing/" root))
@@ -35,17 +41,18 @@
        (lui.font:*font-paths* nil)
        (lui.font:*font-directories* (list missing root))
        (lui.font:*font-names*
-         '(((:sans-serif :normal) "LuiTest-Regular.ttf")
-           ((:sans-serif :bold) "LuiTest-Regular.ttf")
-           ((:monospace :normal) "LuiTest-Regular.ttf")
-           ((:monospace :bold) "LuiTest-Regular.ttf"))))
+        '(((:sans-serif :normal) "LuiTest-Regular.ttf")
+          ((:sans-serif :bold) "LuiTest-Regular.ttf")
+          ((:monospace :normal) "LuiTest-Regular.ttf")
+          ((:monospace :bold) "LuiTest-Regular.ttf"))))
   (unwind-protect
        (progn
          (ensure-directories-exist nested)
          (uiop:copy-file source nested)
          ;; A directory alias must not cause an infinite traversal.
          #+linux
-         (uiop:run-program (list "ln" "-s" (namestring root) (namestring (merge-pathnames "Fonts/TTF/loop" root))))
+         (uiop:run-program
+          (list "ln" "-s" (namestring root) (namestring (merge-pathnames "Fonts/TTF/loop" root))))
          (dolist (family '(:sans-serif :monospace))
            (dolist (weight '(:normal :bold))
              (assert (equal (truename nested) (native-resolve-face family weight)))))
@@ -91,7 +98,8 @@
          (delete-file nested)
          (assert (handler-case (progn (native-resolve-face :sans-serif :normal) nil)
                    (lui.protocols:font-error () t))))
-    #+linux (ignore-errors (delete-file (merge-pathnames "Fonts/TTF/loop" root)))
+    #+linux
+    (ignore-errors (delete-file (merge-pathnames "Fonts/TTF/loop" root)))
     (uiop:delete-directory-tree root :validate t :if-does-not-exist :ignore)))
 (format t "Recursive font discovery and precedence passed.~%")
 
@@ -121,7 +129,8 @@
                (lambda (&rest options)
                  (declare (ignore options))
                  (mapcar
-                  (lambda (file) (make-instance 'org.shirakumo.font-discovery:font :file file :family "Test"))
+                  (lambda (file)
+                    (make-instance 'org.shirakumo.font-discovery:font :file file :family "Test"))
                   (list #p"/missing/font.otf" #p"/missing/font.ttc" #p"/missing/font.ttf" path))))
          (assert (equal path (native-resolve-face :sans-serif :normal)))
          (setf (symbol-function symbol)

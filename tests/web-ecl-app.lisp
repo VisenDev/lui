@@ -34,16 +34,17 @@
 
 (defun check-bridge-batches ()
   "Transport multiple chunks, long Unicode strings, and rooted Lisp values."
-  (let* ((text (concatenate 'string (make-string 2048 :initial-element #\é) (string (code-char 0)) "漢字 😀"))
+  (let* ((text (concatenate 'string (make-string 2048 :initial-element #\é)
+                            (string (code-char 0)) "漢字 😀"))
          (opaque (list :batched-object))
          (arguments (loop for i below 40 collect
-                      (case (mod i 4)
-                        (0 text) (1 i) (2 opaque) (3 :false))))
+                          (case (mod i 4)
+                            (0 text) (1 i) (2 opaque) (3 :false))))
          (array (apply #'lui.backend:ecl-call-global "Array" arguments)))
     (ext:gc t)
     (assert (= 40 (lui.backend:ecl-oget array "length")))
     (loop for expected in arguments for index from 0 do
-      (assert (equal expected (lui.backend:ecl-oget array index))))))
+          (assert (equal expected (lui.backend:ecl-oget array index))))))
 
 (defun check-bridge ()
   (let* ((lui.backend:*ecl-owner* (list :bridge-check))
@@ -66,13 +67,16 @@
              (assert (equalp value (lui.backend:ecl-oget object "nested" "value"))))
            ;; A synchronous browser call reenters Lisp, which calls JS again.
            (setf (lui.backend:ecl-oget object "callback")
-                 (lambda (value) (setf (lui.backend:ecl-oget object "nested" "value") value)))
+                 (lambda (value)
+                   (setf (lui.backend:ecl-oget object "nested" "value")
+                         value)))
            (lui.backend:ecl-invoke (lui.backend:ecl-oget object "callback") "nested")
            (assert (equal "nested" (lui.backend:ecl-oget object "nested" "value")))
            (assert (equal "123" (lui.backend:ecl-call-global "String" 123)))
            (assert (equal "SPAN"
                           (lui.backend:ecl-oget
-                           (lui.backend:ecl-call-global "document:createElement" "span") "tagName")))
+                           (lui.backend:ecl-call-global "document:createElement"
+                                                        "span") "tagName")))
            (assert (handler-case
                        (progn (lui.backend:ecl-call-global "missingFunction") nil)
                      (error () t)))
@@ -86,7 +90,12 @@
 (defun draw-fixture ()
   (lui:with-toolkit (lui.toolkit:qt)
     (lui:column (:width (lui:grow) :gap 8)
-      (let ((value (lui:text-field :id 0 :default-value "initial" :width (lui:grow) :accessible-name "Fixture text")))
+      (let ((value
+             (lui:text-field
+              :id 0
+              :default-value "initial"
+              :width (lui:grow)
+              :accessible-name "Fixture text")))
         (lui:label (format nil "Value: ~A" value)))
       (when (lui:button "Increment" :id :count) (incf *count*))
       (lui:label (format nil "Count: ~D" *count*))

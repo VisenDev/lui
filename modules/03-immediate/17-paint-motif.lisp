@@ -3,22 +3,36 @@
 (fn (motif-bevel t)
     ((renderer renderer) (widget widget) (box box) &optional ((recessed boolean) nil) ((disabled boolean) nil))
   "Paint a raised or recessed Motif bevel around a surface."
-  (let* ((light (if disabled (widget-color widget :disabled-bevel-light) (widget-color widget :bevel-light)))
-         (dark (if disabled (widget-color widget :disabled-bevel-dark) (widget-color widget :bevel-dark)))
+  (let* ((light (if disabled (widget-color widget :disabled-bevel-light)
+                    ;; else
+                    (widget-color widget :bevel-light)))
+         (dark (if disabled (widget-color widget :disabled-bevel-dark)
+                   ;; else
+                   (widget-color widget :bevel-dark)))
          (x (box-x box))
          (y (box-y box))
          (right (+ x (box-width box)))
          (bottom (+ y (box-height box)))
          (edge (min 2 (/ (box-width box) 2) (/ (box-height box) 2))))
-    (renderer-polygons renderer (make-array 1 :element-type 'contour :initial-element
-                         (%typed-vector point (cons x y) (cons right y)
-                                       (cons (- right edge) (+ y edge)) (cons (+ x edge) (+ y edge))
-                                       (cons (+ x edge) (- bottom edge)) (cons x bottom))) (if recessed dark light) 1)
-    (renderer-polygons renderer (make-array 1 :element-type 'contour :initial-element
-                         (%typed-vector point (cons x bottom) (cons right bottom)
-                                       (cons right y) (cons (- right edge) (+ y edge))
-                                       (cons (- right edge) (- bottom edge))
-                                       (cons (+ x edge) (- bottom edge)))) (if recessed light dark) 1)))
+    (renderer-polygons
+     renderer
+     (make-array 1 :element-type 'contour
+                 :initial-element
+                 (%typed-vector point (cons x y) (cons right y)
+                                (cons (- right edge) (+ y edge))
+                                (cons (+ x edge) (+ y edge))
+                                (cons (+ x edge) (- bottom edge))
+                                (cons x bottom)))
+     (if recessed dark light) 1)
+    (renderer-polygons
+     renderer
+     (make-array 1 :element-type 'contour
+                 :initial-element
+                 (%typed-vector point (cons x bottom) (cons right bottom)
+                                (cons right y) (cons (- right edge) (+ y edge))
+                                (cons (- right edge) (- bottom edge))
+                                (cons (+ x edge) (- bottom edge))))
+     (if recessed light dark) 1)))
 
 (fn (paint-motif-scrollbar t) ((renderer renderer) (node element))
   "Paint a Motif scrollbar track and beveled thumb."

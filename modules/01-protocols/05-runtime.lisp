@@ -14,7 +14,8 @@ with zero meaning no buttons held. :CANCEL ends capture without activation.
 KEY holds a lui.key constant; lui.key:backward marks reverse Tab traversal.
 DRAGGING-P is resolved from capture and the supplied physical button state.
 MODIFIERS records keyboard Shift, Control, Alt and Super/Command in bits 0-3."
-  (kind :move :type (member :move :press :release :tab :activate :change :key :text :scroll :cancel))
+  (kind :move :type
+        (member :move :press :release :tab :activate :change :key :text :scroll :cancel))
   (button :primary :type (member :primary :secondary))
   (clicks 1 :type integer)
   (dragging-p nil :type boolean)
@@ -47,8 +48,10 @@ MODIFIERS records keyboard Shift, Control, Alt and Super/Command in bits 0-3."
           (t nil))))
 
 (fn (event-shortcut-p boolean)
-    ((event event) (key lui.key:key) &key ((primary boolean) nil)
-     ((shift boolean) nil) ((control boolean) nil) ((alt boolean) nil) ((super boolean) nil))
+    ((event event) (key lui.key:key)
+     &key ((primary boolean) nil)
+     ((shift boolean) nil) ((control boolean) nil) ((alt boolean) nil)
+     ((super boolean) nil))
   "Match a key and exact modifiers, ignoring unrelated input events.
 PRIMARY accepts either Control or Super/Command. SHIFT must be explicit.
 Clipboard semantic keys match C/V; single-character text matches plain keys.
@@ -81,15 +84,20 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
   (:documentation "Run DRAW using a named backend; its method owns the loop and resources."))
 (defmethod backend-run (name draw &key title width height interactive)
   (declare (ignore draw title width height interactive))
-  (error 'configuration-error :setting :backend :value name :operation :backend-run
-         :format-control "Backend ~S is not loaded. Available: ~S" :format-arguments (list name (backend-names))))
+  (error 'configuration-error
+         :setting :backend :value name :operation :backend-run :format-control "Backend ~S is not loaded. Available: ~S"
+         :format-arguments (list name (backend-names))))
 
 (fn (backend-open t)
-    ((draw function) &key ((backend symbol) *backend*) ((title string) "LUI")
-     ((width (or null real)) nil) ((height (or null real)) nil) ((interactive boolean) t))
+    ((draw function)
+     &key ((backend symbol) *backend*) ((title string) "LUI")
+     ((width (or null real)) nil) ((height (or null real)) nil)
+     ((interactive boolean) t))
   "Choose a backend and invoke its loop without loading UI state."
   (backend-run (or backend
-                   (and %*default-backend-function* (funcall %*default-backend-function*)) (first *backend-names*))
+                   (and %*default-backend-function*
+                        (funcall %*default-backend-function*))
+                   (first *backend-names*))
                draw :title title :width width :height height :interactive interactive))
 
 (fn (horizontal-selection-key lui.key:key) ((key lui.key:key) (extend boolean))
@@ -106,30 +114,44 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
     ((key string) &key ((control boolean) nil) ((alt boolean) nil) ((shift boolean) nil))
   "Translate modified keys to shared editor commands; NIL leaves native handling."
   (let* ((name (string-downcase key))
-         (arrow (cond ((member name '("left" "arrowleft") :test #'string=) lui.key:word-left)
-                      ((member name '("right" "arrowright") :test #'string=) lui.key:word-right))))
+         (arrow (cond ((member name '("left" "arrowleft") :test #'string=)
+                       lui.key:word-left)
+                      ((member name '("right" "arrowright") :test #'string=)
+                       lui.key:word-right))))
 
     ;; Handle shared clipboard and word-navigation shortcuts first.
     (cond
       ((and control (string= name "c")) lui.key:copy)
       ((and control shift (string= name "a")) lui.key:select-all)
       ((and (or control alt) arrow)
-       (if shift (if (eq arrow lui.key:word-left) lui.key:shift-word-left lui.key:shift-word-right) arrow))
+       (if shift
+           (if (eq arrow lui.key:word-left) lui.key:shift-word-left
+               lui.key:shift-word-right)
+           ;; else
+           arrow))
 
       ;; Control bindings implement readline-style editing and movement.
       (control
        (let ((command (cdr (assoc name
-                                  '(("a" . lui.key:home) ("e" . lui.key:end) ("b" . lui.key:left) ("f" . lui.key:right)
-                                    ("p" . lui.key:up) ("n" . lui.key:down) ("d" . lui.key:delete)
-                                    ("h" . lui.key:backspace) ("k" . lui.key:kill-end) ("u" . lui.key:kill-start)
-                                    ("w" . lui.key:kill-word) ("y" . lui.key:yank) ("t" . lui.key:transpose))
+                                  '(("a" . lui.key:home) ("e" . lui.key:end)
+                                    ("b" . lui.key:left) ("f" . lui.key:right)
+                                    ("p" . lui.key:up) ("n" . lui.key:down)
+                                    ("d" . lui.key:delete)
+                                    ("h" . lui.key:backspace)
+                                    ("k" . lui.key:kill-end)
+                                    ("u" . lui.key:kill-start)
+                                    ("w" . lui.key:kill-word)
+                                    ("y" . lui.key:yank)
+                                    ("t" . lui.key:transpose))
                                   :test #'string=))))
          (if shift
              (case command
                (lui.key:home lui.key:shift-home)
-               (lui.key:end lui.key:shift-end)
+               (lui.key:end
+                lui.key:shift-end)
                (lui.key:left lui.key:shift-left)
-               (lui.key:right lui.key:shift-right)
+               (lui.key:right
+                lui.key:shift-right)
                (otherwise command))
 
              ;; else
@@ -138,5 +160,6 @@ EVENT-MODIFIERS uses bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command."
       ;; Alt keeps the smaller set of word movement and deletion commands.
       (alt
        (cdr (assoc name '(("b" . lui.key:word-left) ("f" . lui.key:word-right)
-                          ("d" . lui.key:kill-word-forward) ("backspace" . lui.key:kill-word))
+                          ("d" . lui.key:kill-word-forward)
+                          ("backspace" . lui.key:kill-word))
                    :test #'string=))))))

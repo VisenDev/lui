@@ -64,7 +64,8 @@
          (right (ceiling (* sx (lui.protocols:box-right box))))
          (top (floor (* sy (lui.protocols:box-y box))))
          (bottom (ceiling (* sy (lui.protocols:box-bottom box)))))
-    (gl:scissor left (- (glfw-renderer-pixel-height renderer) bottom) (max 0 (- right left)) (max 0 (- bottom top)))))
+    (gl:scissor left (- (glfw-renderer-pixel-height renderer) bottom)
+                (max 0 (- right left)) (max 0 (- bottom top)))))
 
 (defmethod lui.protocols:renderer-polygons
     ((renderer glfw-renderer) paths color alpha)
@@ -99,7 +100,8 @@
   (let ((unit (/ (lui.protocols:font-size font) 8)))
     (loop :for character :across text
           :for origin :from x :by (* 6 unit)
-          :for rows := (cdr (or (assoc (char-upcase character) *glyphs*) (assoc #\? *glyphs*)))
+          :for rows := (cdr (or (assoc (char-upcase character) *glyphs*)
+                                (assoc #\? *glyphs*)))
           :do (loop :for row :in rows :for dy :from 0
                     :do (dotimes (dx 5)
                           (when (logbitp (- 4 dx) row)
@@ -117,20 +119,22 @@
 
 ;; GLFW requires a window subclass for its documented callback extension API.
 ;; Application input data remains in a typed structure.
-(defclass demo-window (glfw:window) ((input :initform (make-input-state) :reader window-input)))
+(defclass demo-window (glfw:window)
+  ((input :initform (make-input-state) :reader window-input)))
 
 (defun callback (window function)
   "Keep Lisp errors out of foreign callbacks; re-signal from the owning loop."
   (handler-case (funcall function (window-input window))
-    (error (condition) (setf (input-state-failure (window-input window)) condition)))
+    (error (condition)
+      (setf (input-state-failure (window-input window)) condition)))
   (values))
 
 (defun modifiers-mask (modifiers)
   "Map GLFW modifier keywords to the shared four-bit protocol mask."
   (lui.protocols:modifier-mask (not (null (member :shift modifiers)))
-                              (not (null (member :control modifiers)))
-                              (not (null (member :alt modifiers)))
-                              (not (null (member :super modifiers)))))
+                               (not (null (member :control modifiers)))
+                               (not (null (member :alt modifiers)))
+                               (not (null (member :super modifiers)))))
 
 (defun queue-event (input event)
   "Append one event to this window's pending batch."
@@ -153,88 +157,93 @@
          (backend (input-state-backend input))
          (editing (and backend
                        (lui.protocols:backend-text-input-p
-                        (lui.protocols:backend-pending-input backend (reverse (input-state-events input))))))
+                        (lui.protocols:backend-pending-input
+                         backend (reverse (input-state-events input))))))
          (command (or (lui.protocols:clipboard-shortcut-key (symbol-name key) mask)
                       (when editing
                         (lui.protocols:readline-key (symbol-name key)
-                          :control (logtest mask 2) :alt (logtest mask 4)
-                          :shift (logtest mask 1)))
+                                                    :control (logtest mask 2) :alt (logtest mask 4)
+                                                    :shift (logtest mask 1)))
                       (translated-key key))))
     (setf (input-state-modifiers input) mask)
     (cond
       ((eq key :tab)
-       (lui.protocols:event-make :kind :tab :modifiers mask :key (when (logtest mask 1) lui.key:backward)))
-      ((eq key :enter) (lui.protocols:event-make :kind :activate :modifiers mask :key lui.key:enter))
+       (lui.protocols:event-make :kind :tab :modifiers mask
+                                 :key (when (logtest mask 1) lui.key:backward)))
+      ((eq key :enter)
+       (lui.protocols:event-make :kind :activate :modifiers mask
+                                 :key lui.key:enter))
       ((and (eq key :space) (not editing))
-       (lui.protocols:event-make :kind :activate :modifiers mask :key lui.key:space))
+       (lui.protocols:event-make :kind :activate :modifiers mask
+                                 :key lui.key:space))
       ((and command (or (logtest mask 14)
                         (member key '(:left :right :up :down :home :end
-                                      :delete :backspace :escape :page-up
-                                      :page-down))))
+                                      :delete :backspace :escape :page-up :page-down))))
        (lui.protocols:event-make :kind :key :modifiers mask
-         :key (if editing
-                  (lui.protocols:horizontal-selection-key command (logtest mask 1))
-                  ;; else
-                  command))))))
+                                 :key (if editing
+                                          (lui.protocols:horizontal-selection-key command (logtest mask 1))
+                                          ;; else
+                                          command))))))
 
 (defmethod glfw:key-changed
     ((window demo-window) key scan-code action modifiers)
   (declare (ignore scan-code))
   (callback window
-    (lambda (input)
-      (setf (input-state-modifiers input) (modifiers-mask modifiers))
-      (when (and (member action '(:press :repeat)) (keywordp key))
-        (let ((event (key-event input key modifiers)))
-          (when event (queue-event input event)))))))
+            (lambda (input)
+              (setf (input-state-modifiers input) (modifiers-mask modifiers))
+              (when (and (member action '(:press :repeat)) (keywordp key))
+                (let ((event (key-event input key modifiers)))
+                  (when event (queue-event input event)))))))
 
 (defmethod glfw:char-entered ((window demo-window) code-point)
   (callback window
-    (lambda (input)
-      (when (code-char code-point)
-        (queue-event input
-          (lui.protocols:event-make :kind :text
-            :value (string (code-char code-point))
-            :modifiers (input-state-modifiers input)))))))
+            (lambda (input)
+              (when (code-char code-point)
+                (queue-event input
+                             (lui.protocols:event-make :kind :text :value (string (code-char code-point))
+                                                       :modifiers (input-state-modifiers input)))))))
 
 (defmethod glfw:mouse-moved ((window demo-window) x y)
   (callback window
-    (lambda (input)
-      (queue-event input (lui.protocols:event-make :kind :move :x x :y y :buttons (input-state-buttons input))))))
+            (lambda (input)
+              (queue-event input (lui.protocols:event-make :kind :move :x x :y y
+                                                           :buttons (input-state-buttons input))))))
 
 (defmethod glfw:mouse-button-changed
     ((window demo-window) button action modifiers)
   (callback window
-    (lambda (input)
-      (when (member button '(:left :right))
-        (let ((bit (if (eq button :left) 1 2))
-              (point (glfw:cursor-location window)))
-          (setf (input-state-buttons input)
-                (if (eq action :press)
-                    (logior bit (input-state-buttons input))
-                    ;; else
-                    (logandc2 (input-state-buttons input) bit)))
-          (queue-event input
-            (lui.protocols:event-make
-              :kind (if (eq action :press) :press :release)
-              :button (if (eq button :left) :primary :secondary)
-              :buttons (input-state-buttons input)
-              :modifiers (modifiers-mask modifiers)
-              :x (first point) :y (second point))))))))
+            (lambda (input)
+              (when (member button '(:left :right))
+                (let ((bit (if (eq button :left) 1 2))
+                      (point (glfw:cursor-location window)))
+                  (setf (input-state-buttons input)
+                        (if (eq action :press)
+                            (logior bit (input-state-buttons input))
+                            ;; else
+                            (logandc2 (input-state-buttons input) bit)))
+                  (queue-event input
+                               (lui.protocols:event-make
+                                :kind (if (eq action :press) :press :release)
+                                :button (if (eq button :left) :primary :secondary)
+                                :buttons (input-state-buttons input)
+                                :modifiers (modifiers-mask modifiers)
+                                :x (first point) :y (second point))))))))
 
 (defmethod glfw:mouse-scrolled ((window demo-window) x y)
   (declare (ignore x))
   (callback window
-    (lambda (input)
-      (let ((point (glfw:cursor-location window)))
-        (queue-event input
-          (lui.protocols:event-make :kind :scroll :value (* -32 y) :x (first point) :y (second point)))))))
+            (lambda (input)
+              (let ((point (glfw:cursor-location window)))
+                (queue-event input
+                             (lui.protocols:event-make :kind :scroll :value (* -32 y)
+                                                       :x (first point) :y (second point)))))))
 
 (defmethod glfw:window-focused ((window demo-window) focused)
   (unless focused
     (callback window
-      (lambda (input)
-        (setf (input-state-buttons input) 0)
-        (queue-event input (lui.protocols:event-make :kind :cancel :buttons 0))))))
+              (lambda (input)
+                (setf (input-state-buttons input) 0)
+                (queue-event input (lui.protocols:event-make :kind :cancel :buttons 0))))))
 
 (defun prepare-surface (window renderer)
   "Reset the GL surface, accounting for the framebuffer's device-pixel scale."
@@ -249,13 +258,15 @@
   (gl:clear :color-buffer-bit :stencil-buffer-bit)
   (gl:matrix-mode :projection)
   (gl:load-identity)
-  (gl:ortho 0 (glfw-renderer-width renderer) (glfw-renderer-height renderer) 0 -1 1)
+  (gl:ortho 0 (glfw-renderer-width renderer)
+            (glfw-renderer-height renderer) 0 -1 1)
   (gl:matrix-mode :modelview)
   (gl:load-identity)
   (gl:enable :blend :scissor-test)
   (gl:blend-func :src-alpha :one-minus-src-alpha)
   (lui.protocols:renderer-clip renderer
-    (lui.protocols:box-make :width (glfw-renderer-width renderer) :height (glfw-renderer-height renderer)))
+                               (lui.protocols:box-make :width (glfw-renderer-width renderer)
+                                                       :height (glfw-renderer-height renderer)))
   (values))
 
 (defun run-window (window draw interactive)
@@ -263,26 +274,28 @@
   (let* ((renderer (make-glfw-renderer :font (make-pixel-font)))
          (input (window-input window))
          (backend
-           (lui.protocols:backend-create :immediate renderer
-             :copy (lambda (text) (setf (glfw:clipboard-string window) text))
-             :paste (lambda (receive) (funcall receive (or (glfw:clipboard-string window) "")))))
+          (lui.protocols:backend-create :immediate renderer
+                                        :copy (lambda (text) (setf (glfw:clipboard-string window) text))
+                                        :paste (lambda (receive)
+                                                 (funcall receive (or (glfw:clipboard-string window) "")))))
          (lui:*unit* 8))
     (setf (input-state-backend input) backend
           (glfw:swap-interval window) 0)
     (loop
-      (glfw:poll-events)
-      (when (input-state-failure input) (error (input-state-failure input)))
-      (let ((events (nreverse (shiftf (input-state-events input) nil))))
-        (lui.protocols:backend-update backend (max 1 (glfw:width window))
-          (max 1 (glfw:height window)) draw :events events)
-        (prepare-surface window renderer)
-        (lui.protocols:backend-draw backend renderer)
-        (glfw:swap-buffers window)
-        (unless interactive (return backend))
-        (when (lui.protocols:backend-close-p backend (glfw:should-close-p window)) (return backend))
-        (setf (glfw:should-close-p window) nil)
-        (let ((wait (lui.protocols:backend-wait backend (not (null events)))))
-          (when (plusp wait) (glfw:poll-events :timeout wait)))))))
+     (glfw:poll-events)
+     (when (input-state-failure input) (error (input-state-failure input)))
+     (let ((events (nreverse (shiftf (input-state-events input) nil))))
+       (lui.protocols:backend-update backend (max 1 (glfw:width window))
+                                     (max 1 (glfw:height window)) draw :events events)
+       (prepare-surface window renderer)
+       (lui.protocols:backend-draw backend renderer)
+       (glfw:swap-buffers window)
+       (unless interactive (return backend))
+       (when (lui.protocols:backend-close-p backend (glfw:should-close-p window))
+         (return backend))
+       (setf (glfw:should-close-p window) nil)
+       (let ((wait (lui.protocols:backend-wait backend (not (null events)))))
+         (when (plusp wait) (glfw:poll-events :timeout wait)))))))
 
 (defmethod lui.protocols:backend-run
     ((name (eql :example-glfw)) draw &key title width height (interactive t))
@@ -293,8 +306,8 @@
            (glfw:init)
            (setf window
                  (make-instance 'demo-window :title title :width (or width 720)
-                   :height (or height 440) :stencil-bits 8 :visible interactive
-                   :context-version-major 2 :context-version-minor 1))
+                                :height (or height 440) :stencil-bits 8 :visible interactive
+                                :context-version-major 2 :context-version-minor 1))
            (run-window window draw interactive))
       (when window (glfw:destroy window))
       (glfw:shutdown))))
@@ -320,6 +333,7 @@ The demo owns a deliberately small uppercase bitmap font and OpenGL painter."
              (when (lui:button "COUNT" :disabled-p (not enabled)) (incf count))
              (when (lui:button "RESET") (setf count 0))
              (when (lui:button "CLOSE") (lui:request-close)))
-           (lui:label (format nil "HELLO ~A / COUNT ~D / LEVEL ~D%" name count (round (* 100 volume)))))))
+           (lui:label (format nil "HELLO ~A / COUNT ~D / LEVEL ~D%"
+                              name count (round (* 100 volume)))))))
      :backend :example-glfw :title "LUI - custom GLFW backend"
      :interactive interactive)))

@@ -3,12 +3,17 @@
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defun symbolicate (&rest things)
     "Concatenate the printed arguments, uppercase the result, and intern it in the current package."
-    (intern (string-upcase (apply #'concatenate 'string (mapcar (lambda (thing) (format nil "~a" thing)) things)))))
+    (intern (string-upcase
+             (apply #'concatenate 'string
+                    (mapcar (lambda (thing) (format nil "~a" thing)) things)))))
 
   (defun parse-typed-parameter (parameter mode)
     "Return one ordinary binding, FTYPE argument, and local type declaration."
     (let* ((optional (member mode '(&optional &key &aux)))
-           (binding (if (and optional (consp parameter)) parameter (list parameter)))
+           (binding (if (and optional (consp parameter))
+                        parameter
+                        ;; else
+                        (list parameter)))
            (head (first binding))
            (typed (consp head))
            (name (if typed (first head) head))
@@ -25,7 +30,8 @@
               (otherwise type)))
 
       ;; Preserve default forms and supplied-p variables in the binding.
-      (values (if optional (cons name (rest binding)) name) argument-type `(type ,type ,name))))
+      (values (if optional (cons name (rest binding)) name)
+              argument-type `(type ,type ,name))))
 
   (defun parse-typed-lambda-list (parameters)
     "Return the ordinary lambda list, FTYPE arguments, and local type declarations."
@@ -37,7 +43,9 @@
         (cond
           ;; Section markers change how following bindings are interpreted.
           ((member parameter '(&optional &key &rest &aux))
-           (setf mode parameter) (push parameter lambda-list) (unless (eq mode '&aux) (push parameter argument-types)))
+           (setf mode parameter)
+           (push parameter lambda-list)
+           (unless (eq mode '&aux) (push parameter argument-types)))
 
           ;; Aux variables have local declarations but are not arguments.
           (t
@@ -45,7 +53,8 @@
                (parse-typed-parameter parameter mode)
              (push binding lambda-list)
              (push declaration declarations)
-             (unless (eq mode '&aux) (push argument-type argument-types))))))
+             (unless (eq mode '&aux)
+               (push argument-type argument-types))))))
 
       ;; Restore declaration order after accumulating each result separately.
       (values (nreverse lambda-list) (nreverse argument-types) (nreverse declarations)))))

@@ -8,7 +8,9 @@
   (< (abs (- a b)) epsilon))
 
 (defun rectangle (x y width height)
-  (coerce (list (cons x y) (cons (+ x width) y) (cons (+ x width) (+ y height)) (cons x (+ y height))) 'contour))
+  (coerce (list (cons x y) (cons (+ x width) y)
+                (cons (+ x width) (+ y height)) (cons x (+ y height)))
+    'contour))
 
 (defun polygon-area (points)
   (/ (abs (loop :for i :below (length points)
@@ -19,7 +21,8 @@
 
 (defun filled-area (contours)
   (let ((area 0))
-    (%trapezoids contours (lambda (points) (incf area (polygon-area points))))
+    (%trapezoids contours
+                (lambda (points) (incf area (polygon-area points))))
     area))
 
 (defun test-winding ()
@@ -35,7 +38,9 @@
     (assert (= 84 (filled-area (vector outer (reverse inner)))))
     (assert (= 84 (filled-area (vector (reverse outer) inner))))
     (assert (= 104 (filled-area (vector outer (rectangle 20 20 2 2))))))
-  (assert (= 12 (filled-area '#(#((0 . 0) (4 . 0) (4 . 2) (2 . 2) (2 . 4) (0 . 4))))))
+  (assert (= 12 (filled-area
+                 '#(#((0 . 0) (4 . 0) (4 . 2)
+                       (2 . 2) (2 . 4) (0 . 4))))))
   (assert (zerop (filled-area '#(#() #((1 . 1)) #((1 . 1) (3 . 1))))))
   ;; Crossing edges must split into ordinary trapezoids before triangulation.
   (let ((bow-tie '#((0 . 0) (10 . 10) (0 . 10) (10 . 0))))
@@ -57,18 +62,23 @@
       (assert (= 800 (filled-area (vector square)))))
     (assert (typep rounded 'contour))
     (assert (= 36 (length rounded)))
-    (assert (every (lambda (point) (and (<= 10 (car point) 50) (<= 20 (cdr point) 40))) rounded))
+    (assert (every (lambda (point)
+                     (and (<= 10 (car point) 50)
+                          (<= 20 (cdr point) 40)))
+                   rounded))
     (assert (< 600 (polygon-area rounded) 800))))
 
 (defun test-outlines (font)
-  (let ((curves 0) (contour-index 0)
+  (let ((curves 0)
+        (contour-index 0)
         (contours (font-glyph-polygons font #\O)))
     (assert (typep contours 'contours))
     (assert (every (lambda (points) (typep points 'contour)) contours))
     (assert (>= (length contours) 2))
     (zpb-ttf:do-contours
         (contour (zpb-ttf:find-glyph #\O (lui.font:native-font-loader font)))
-      (let ((samples (aref contours contour-index)) (index 0))
+      (let ((samples (aref contours contour-index))
+            (index 0))
         (incf contour-index)
         (zpb-ttf:do-contour-segments (p0 p1 p2) contour
           (if p1
@@ -76,8 +86,12 @@
                 (incf curves)
                 ;; A quadratic's midpoint is 1/4 P0 + 1/2 P1 + 1/4 P2.
                 (let ((middle (aref samples (+ index 5))))
-                  (assert (near (car middle) (/ (+ (zpb-ttf:x p0) (* 2 (zpb-ttf:x p1)) (zpb-ttf:x p2)) 4)))
-                  (assert (near (cdr middle) (/ (+ (zpb-ttf:y p0) (* 2 (zpb-ttf:y p1)) (zpb-ttf:y p2)) 4))))
+                  (assert (near (car middle)
+                                (/ (+ (zpb-ttf:x p0) (* 2 (zpb-ttf:x p1)) (zpb-ttf:x p2))
+                                   4)))
+                  (assert (near (cdr middle)
+                                (/ (+ (zpb-ttf:y p0) (* 2 (zpb-ttf:y p1)) (zpb-ttf:y p2))
+                                   4))))
                 (assert (near (car (aref samples (+ index 11))) (zpb-ttf:x p2)))
                 (assert (near (cdr (aref samples (+ index 11))) (zpb-ttf:y p2)))
                 (incf index 12))
@@ -104,10 +118,13 @@
            (progn
              (setf (gethash key table) -100)
              (assert (near (font-text-width font "AV")
-                           (+ (font-text-width font "A") (font-text-width font "V") (* scale -100)))))
+                           (+ (font-text-width font "A")
+                              (font-text-width font "V") (* scale -100)))))
         (if present (setf (gethash key table) old) (remhash key table))))
     (assert (near (font-line-height font)
-                  (* scale (+ (zpb-ttf:ascender loader) (- (zpb-ttf:descender loader)) (zpb-ttf:line-gap loader)))))
+                  (* scale (+ (zpb-ttf:ascender loader)
+                              (- (zpb-ttf:descender loader))
+                              (zpb-ttf:line-gap loader)))))
     (assert (near (font-baseline font) (* scale (zpb-ttf:ascender loader))))
     (assert (zerop (font-text-width font "")))
     (let ((width (font-text-width font "alpha beta")))
@@ -169,19 +186,25 @@
       (assert (zerop height)))))
 
 (defun test-measurement-cache ()
-  (let* ((font (font-open)) (renderer (%lui.tests.render-support:make-test-renderer :font font))
+  (let* ((font (font-open))
+         (renderer (%lui.tests.render-support:make-test-renderer :font font))
          (context (make-context))
          (text (copy-seq "alpha beta gamma"))
          (widget (make-widget :kind :label :text text :style :test-cache))
          (wrap (symbol-function 'font-wrap-text))
-         (wraps 0) (geometries 0) (inset 0) (value-p nil) (text-p t)
+         (wraps 0)
+         (geometries 0)
+         (inset 0)
+         (value-p nil)
+         (text-p t)
          (result nil))
     (register-toolkit
      :test-cache :parent lui.toolkit:qt
      :geometry (lambda (widget)
                  (declare (ignore widget))
                  (incf geometries)
-                 (make-geometry :left inset :top inset :value-p value-p :text-p text-p)))
+                 (make-geometry :left inset :top inset :value-p value-p
+                                :text-p text-p)))
     (unwind-protect
          (progn
            (setf (symbol-function 'font-wrap-text)
@@ -189,7 +212,8 @@
                    (incf wraps) (funcall wrap font text width)))
            (labels ((frame (width)
                       (with-frame (context 200 100)
-                        (setf result (multiple-value-list (%measure-widget renderer widget width)))))
+                        (setf result
+                              (multiple-value-list (%measure-widget renderer widget width)))))
                     (miss (width)
                       (let ((before wraps))
                         (frame width)
@@ -246,7 +270,10 @@
       (font-close font))))
 
 (defun bounds (contours)
-  (let ((left nil) (top nil) (right nil) (bottom nil))
+  (let ((left nil)
+        (top nil)
+        (right nil)
+        (bottom nil))
     (loop :for points :across contours :do
       (loop :for point :across points :for x := (car point) :for y := (cdr point) :do
         (setf left (if left (min left x) x) top (if top (min top y) y)
@@ -259,11 +286,18 @@
          (renderer
            (%lui.tests.render-support:make-test-renderer
             :font font
-            :polygons (lambda (contours color alpha) (push (list contours color alpha) calls))
+            :polygons (lambda (contours color alpha)
+                        (push (list contours color alpha) calls))
             :clip (lambda (box) (push box clips))))
-         (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+         (context (make-context
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (with-frame (context 240 120)
-      (glass-text-field :id :name :value "AV" :width (fixed 180) :height (fixed 40) :accent "#ff5500"))
+      (glass-text-field
+        :id :name :value "AV"
+        :width (fixed 180)
+        :height (fixed 40)
+        :accent "#ff5500"))
     (let* ((node (aref (element-children (context-root context)) 0))
            (state (gethash (widget-id :name context) (context-state context))))
       (setf (context-focus context) (widget-id :name context)
@@ -272,12 +306,22 @@
             (edit-state-cursor state) 2)
       (%paint-frame renderer context)
       (assert (= 2 (length clips)))
-      (let ((selection (find-if (lambda (call) (and (string= "#ff5500" (second call)) (= 0.35f0 (third call)))) calls))
+      (let ((selection
+              (find-if (lambda (call)
+                         (and (string= "#ff5500" (second call))
+                              (= 0.35f0 (third call))))
+                       calls))
             (focus (find-if
                     (lambda (call)
-                      (and (string= "#ff5500" (second call)) (= 1 (third call)) (= 2 (length (first call)))))
+                      (and (string= "#ff5500" (second call))
+                           (= 1 (third call))
+                           (= 2 (length (first call)))))
                     calls))
-            (caret (find-if (lambda (call) (and (first call) (near 1 (third (bounds (first call)))))) calls)))
+            (caret (find-if
+                    (lambda (call)
+                      (and (first call)
+                           (near 1 (third (bounds (first call))))))
+                    calls)))
         (assert selection)
         (assert focus)
         (assert caret)
@@ -286,7 +330,8 @@
           (assert (near y (+ 6 (box-y (element-box node)))))
           (assert (near width (font-text-width font "AV")))
           (assert (near height (font-line-height font))))
-        (assert (near (first (bounds (first caret))) (+ 12 (box-x (element-box node)) (font-text-width font "AV")))))
+        (assert (near (first (bounds (first caret)))
+                      (+ 12 (box-x (element-box node)) (font-text-width font "AV")))))
       (setf calls nil
             (widget-disabled-p (element-content node)) t)
       (%paint-frame renderer context)
@@ -300,10 +345,19 @@
             (box-height (element-clip node)) 80)
       (%paint-frame renderer context)
       (let ((selections
-              (remove-if-not (lambda (call) (and (string= "#ff5500" (second call)) (= 0.35f0 (third call)))) calls))
-            (caret (find-if (lambda (call) (and (first call) (near 1 (third (bounds (first call)))))) calls)))
+              (remove-if-not
+               (lambda (call)
+                 (and (string= "#ff5500" (second call))
+                      (= 0.35f0 (third call))))
+               calls))
+            (caret
+              (find-if (lambda (call)
+                         (and (first call)
+                              (near 1 (third (bounds (first call))))))
+                       calls)))
         (assert (= 2 (length selections)))
-        (assert (near (second (bounds (first caret))) (+ 6 (box-y (element-box node)) (font-line-height font))))))))
+        (assert (near (second (bounds (first caret)))
+                      (+ 6 (box-y (element-box node)) (font-line-height font))))))))
 
 (defun test-panel-painting (font)
   (let* ((calls 0)
@@ -313,7 +367,8 @@
                           :polygons (lambda (contours color alpha)
                                       (declare (ignore contours color alpha))
                                       (incf calls))
-                          :clip (lambda (box) (declare (ignore box)))))
+                          :clip (lambda (box)
+                                          (declare (ignore box)))))
          (context (make-context)))
     (setf (context-root context)
           (make-element :content (make-widget :kind :panel :text "ignored")
@@ -330,7 +385,8 @@
 
 (defun test-panel-child-insets (font)
   ;; Opaque rows used to paint directly over the CRUD panel's top/left border.
-  (register-toolkit :test-panel-insets :parent lui.toolkit:qt :defaults '(:panel-options (:padding 5)))
+  (register-toolkit
+   :test-panel-insets :parent lui.toolkit:qt :defaults '(:panel-options (:padding 5)))
   (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
     lui.toolkit:macos lui.toolkit:qt :test-panel-insets))
     (let* ((inset (if (eq style :test-panel-insets) 5 2))
@@ -349,10 +405,13 @@
                   (assert (<= inset (box-y clip)))
                   (assert (<= (box-right clip) (- 100 inset)))
                   (assert (<= (box-bottom clip) (- 60 inset)))))))
-           (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+           (context (make-context
+                     :measure (lambda (widget width)
+                                (%measure-widget renderer widget width)))))
       (flet ((draw ()
                (with-toolkit (style)
-                 (panel (:id :bordered :width (fixed 100) :height (fixed 60) :scroll-p t :gap 0)
+                 (panel (:id :bordered :width (fixed 100)
+                             :height (fixed 60) :scroll-p t :gap 0)
                    (dotimes (i 5)
                      (list-item "Row" :id i :width (grow)
                                     :background "#123456"
@@ -375,7 +434,10 @@
 
 (defun test-custom-toolkit (font)
   ;; A new widget kind has no built-in graphical surface to fall back on.
-  (let* ((painted nil) (measured nil) (colors nil) (texts nil)
+  (let* ((painted nil)
+         (measured nil)
+         (colors nil)
+         (texts nil)
          (renderer
            (%lui.tests.render-support:make-test-renderer
             :font font
@@ -384,10 +446,11 @@
                         (declare (ignore contours alpha)) (push color colors))
             :text (lambda (font text x y color)
                     (declare (ignore font x y color)) (push text texts))))
-         (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+         (context (make-context
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (register-toolkit
-     :test-graphical
-     :paint (lambda (target node)
+     :test-graphical :paint (lambda (target node)
               (push (widget-kind (element-content node)) painted)
               (renderer-shape target (element-box node) 3 "#123456" 1)
               (renderer-outline target (element-box node) 3 "#654321" 1 1)
@@ -397,7 +460,9 @@
                  (make-geometry :min-width 73 :min-height 29))
      :controls
      (list (cons :badge
-                 (lambda (id text &rest options) (apply #'declare-widget :badge (current-toolkit) id text options)))))
+                 (lambda (id text &rest options)
+                   (apply #'declare-widget :badge (current-toolkit)
+                          id text options)))))
     (register-toolkit :test-graphical-child :parent :test-graphical)
     (with-frame (context 200 100)
       (with-toolkit (:test-graphical-child)
@@ -432,8 +497,11 @@
            (%lui.tests.render-support:make-test-renderer
             :font font
             :clip (lambda (box) (declare (ignore box)))
-            :polygons (lambda (contours color alpha) (push (list color alpha (length contours)) calls))))
-         (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+            :polygons (lambda (contours color alpha)
+                        (push (list color alpha (length contours)) calls))))
+         (context (make-context
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (with-frame (context 240 120)
       (glass-button "Action" :id :action :accent "#ff5500"))
     (flet ((paint () (setf calls nil) (%paint-frame renderer context)))
@@ -458,7 +526,8 @@
             :polygons (lambda (&rest args)
                         (declare (ignore args)) (incf paint-count))))
          (context (lui.protocols:backend-create :immediate renderer)))
-    (dolist (style '(lui.toolkit:qt lui.toolkit:motif lui.toolkit:macos lui.toolkit:glass lui.toolkit:garnet))
+    (dolist (style '(lui.toolkit:qt lui.toolkit:motif lui.toolkit:macos
+      lui.toolkit:glass lui.toolkit:garnet))
       (dolist (kind '(:button :tab :checkbox))
         (dolist (disabled '(nil t))
           (dolist (value '(nil :selected))
@@ -487,8 +556,11 @@
            (%lui.tests.render-support:make-test-renderer
             :font font
             :clip (lambda (box) (declare (ignore box)))
-            :polygons (lambda (contours color alpha) (push (list contours color alpha) calls))))
-         (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+            :polygons (lambda (contours color alpha)
+                        (push (list contours color alpha) calls))))
+         (context (make-context
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (with-frame (context 240 120)
       (motif-button "Disabled" :id :disabled :disabled-p t))
     (%paint-frame renderer context)
@@ -496,20 +568,26 @@
     (assert (find "#989898" calls :key #'second :test #'equal))
     (dolist (disabled '(nil t))
       (with-frame (context 240 120)
-        (motif-text-field :id :editor :value "" :disabled-p disabled))
+        (motif-text-field
+          :id :editor :value "" :disabled-p disabled))
       (setf calls nil)
       (%paint-frame renderer context)
       (let ((edges (loop :for (paths color) :in (reverse calls)
                          :when (= 6 (length (aref paths 0)))
                            :collect color)))
-        (assert (equal edges (if disabled '("#989898" "#d0d0d0") '("#505050" "#ffffff"))))))
+        (assert (equal edges (if disabled '("#989898" "#d0d0d0")
+                                 '("#505050" "#ffffff"))))))
     (with-frame (context 240 120)
       (motif-checkbox "Enabled" :id :toggle :value nil))
     (setf (context-hover context) (widget-id :toggle context) calls nil)
     (%paint-frame renderer context)
-    (assert (find-if (lambda (call) (and (equal "#ffffff" (second call)) (= 0.14f0 (third call)))) calls))
+    (assert (find-if (lambda (call)
+                       (and (equal "#ffffff" (second call))
+                            (= 0.14f0 (third call)))) calls))
     (let ((unchecked (length calls)))
-      (setf (widget-value (element-content (aref (element-children (context-root context)) 0))) t
+      (setf (widget-value
+             (element-content
+              (aref (element-children (context-root context)) 0))) t
             calls nil)
       (%paint-frame renderer context)
       (assert (= (1+ unchecked) (length calls))))))
@@ -522,8 +600,11 @@
          (renderer (%lui.tests.render-support:make-test-renderer
                     :font base
                     :clip (lambda (box) (declare (ignore box)))
-                    :polygons (lambda (&rest arguments) (declare (ignore arguments)))))
-         (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+                    :polygons (lambda (&rest arguments)
+                                (declare (ignore arguments)))))
+         (context (make-context
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (unwind-protect
          (progn
            (assert (eq bold (font-face base :monospace :bold)))
@@ -535,17 +616,19 @@
              (with-frame (context 240 80)
                (garnet-button
               "Selected face"
-                 :id :custom
-                 :font-size 20
+                 :id :custom :font-size 20
                  :painter
                   (lambda (renderer node)
                     (declare (ignore node))
                                                             (setf saw-font
-                          (and (eq bold (renderer-font renderer)) (= 20 (font-size bold)))))))
+                          (and (eq bold (renderer-font renderer))
+                               (= 20 (font-size bold)))))))
              (%paint-frame renderer context)
              (assert saw-font)
              (assert (eq base (renderer-font renderer)))
-             (setf (widget-painter (element-content (aref (element-children (context-root context)) 0)))
+             (setf (widget-painter
+                    (element-content
+                     (aref (element-children (context-root context)) 0)))
                    (lambda (renderer node)
                      (declare (ignore node))
                      (assert (eq bold (renderer-font renderer)))
@@ -559,18 +642,25 @@
     (font-close base)))
 
 (defun test-garnet-states (font)
-  (let* ((calls nil) (texts nil) (glass-calls 0)
+  (let* ((calls nil)
+         (texts nil)
+         (glass-calls 0)
          (renderer
            (%lui.tests.render-support:make-test-renderer
             :font font
             :clip (lambda (box) (declare (ignore box)))
             :backdrop-effect (lambda (&rest arguments)
                      (declare (ignore arguments)) (incf glass-calls))
-            :text (lambda (face text x y color) (push (list text x y color face) texts))
-            :polygons (lambda (contours color alpha) (push (list contours color alpha) calls))))
-         (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+            :text (lambda (face text x y color)
+                    (push (list text x y color face) texts))
+            :polygons (lambda (contours color alpha)
+                        (push (list contours color alpha) calls))))
+         (context (make-context
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (with-frame (context 400 400)
-      (garnet-panel (:id :window :width (grow) :height (grow) :padding 8 :gap 8)
+      (garnet-panel (:id :window :width (grow) :height (grow)
+                         :padding 8 :gap 8)
         (garnet-label "Garnet")
         (garnet-button "Push" :id :push)
         (garnet-button "Disabled" :id :disabled :disabled-p t)
@@ -590,8 +680,12 @@
         (assert (equal '(0 0 400 400) (bounds (first first)))))
       (assert (find "#777777" texts :key #'fourth :test #'equal))
       (assert (equal "#ffffff" (fourth (find "Selected" texts :key #'first :test #'equal))))
-      (assert (every (lambda (text) (eq (fifth text) (font-face font :monospace :bold))) texts))
-      (let* ((pattern (first (find-if (lambda (call) (> (length (first call)) 2)) calls)))
+      (assert (every (lambda (text)
+                       (eq (fifth text) (font-face font :monospace :bold)))
+                     texts))
+      (let* ((pattern (first (find-if
+                             (lambda (call) (> (length (first call)) 2))
+                             calls)))
              (push-text (find "Push" texts :key #'first :test #'equal))
              (count (length calls)))
         (assert pattern)
@@ -628,15 +722,19 @@
 (defun test-pointer-selection (font)
   (let* ((copied nil)
          (renderer (%lui.tests.render-support:make-test-renderer :font font
-                                  :polygons (lambda (&rest args) (declare (ignore args)))
-                                  :clip (lambda (box) (declare (ignore box)))))
+                                  :polygons (lambda (&rest args)
+                                              (declare (ignore args)))
+                                  :clip (lambda (box)
+                                          (declare (ignore box)))))
          (context (make-context
                    :copy (lambda (text) (setf copied text))
-                   :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (labels ((draw ()
                (glass-label "Alpha beta")
                (glass-label "Gamma")
-          (glass-text-field :id :copy-field :value "Unicode lambda"))
+          (glass-text-field
+            :id :copy-field :value "Unicode lambda"))
              (frame (&rest events)
                (with-frame (context 400 200 :events events) (draw))
                (%paint-frame renderer context)))
@@ -654,7 +752,9 @@
         (assert (not (text-selection-dragging-p selection)))
         (assert (equal before (text-selection-focus selection))))
       ;; Multi-label drag copies text in document order.
-      (frame (event-make :kind :press :x 0 :y 1) (event-make :kind :release :x 300 :y (+ 1 (font-line-height font))))
+      (frame (event-make :kind :press :x 0 :y 1)
+             (event-make :kind :release :x 300
+                         :y (+ 1 (font-line-height font))))
       (frame (event-make :kind :key :key lui.key:copy))
       (assert (equal (format nil "Alpha beta~%Gamma") copied))
       ;; Fields use the same font hit testing as their caret/selection painter.
@@ -681,19 +781,23 @@
                             (push text painted))
                     :polygons (lambda (paths color alpha)
                                 (declare (ignore paths color))
-                                (when (= alpha 0.4f0) (push :selection painted)))
+                                (when (= alpha 0.4f0)
+                                  (push :selection painted)))
                     :clip (lambda (box) (declare (ignore box)))))
          (context (lui.protocols:backend-create :immediate renderer :copy (lambda (text) (setf copied text))
                    :paste (lambda (receive) (funcall receive "Pasted λ")))))
     (labels ((frame (&rest events)
                (with-frame (context width 240 :events events)
-                 (column (:width (grow) :height (fixed 110)) (label (format nil "Alpha beta~%Second section")))
-                 (setf value (text-field :id :gesture-field :value value :context-menu menu))
+                 (column (:width (grow) :height (fixed 110))
+                   (label (format nil "Alpha beta~%Second section")))
+                 (setf value (text-field :id :gesture-field :value value
+                                            :context-menu menu))
                  (when (button "Behind menu" :id :behind) (incf clicked)))
                (setf painted nil)
                (%paint-frame renderer context))
              (click (count x y)
-               (frame (event-make :kind :press :clicks count :x x :y y) (event-make :kind :release :x x :y y)))
+               (frame (event-make :kind :press :clicks count :x x :y y)
+                      (event-make :kind :release :x x :y y)))
              (menu-node (text)
                (let ((found nil))
                  (walk-elements (context-root context)
@@ -705,7 +809,10 @@
                          (setf found node)))))
                  (assert found)
                  found))
-             (copy-text () (setf copied nil) (frame (event-make :kind :key :key lui.key:copy)) copied))
+             (copy-text ()
+               (setf copied nil)
+               (frame (event-make :kind :key :key lui.key:copy))
+               copied))
       (frame)
       ;; Consecutive presses automatically progress from caret to word/paragraph.
       (click 1 2 2)
@@ -757,14 +864,16 @@
         (assert (equal copied value))
         (assert (context-popup-draw context))
         (let ((box (element-clip (menu-node "Paste"))))
-          (click 1 (+ (box-x box) (/ (box-width box) 2)) (+ (box-y box) (/ (box-height box) 2))))
+          (click 1 (+ (box-x box) (/ (box-width box) 2))
+                   (+ (box-y box) (/ (box-height box) 2))))
         (frame)
         (assert (equal value "Pasted λ"))
         (assert (equal id (context-focus context)))
         ;; Outside presses dismiss without clicking the control behind the menu.
         (frame (event-make :kind :press :button :secondary :x x :y y))
         (let ((box (element-box (gethash (widget-id :behind context) (context-ids context)))))
-          (click 1 (+ (box-x box) (box-width box) -2) (+ (box-y box) (/ (box-height box) 2))))
+          (click 1 (+ (box-x box) (box-width box) -2)
+                   (+ (box-y box) (/ (box-height box) 2))))
         (assert (zerop clicked))
         (assert (null (context-popup-draw context)))
         (assert (equal id (context-focus context)))
@@ -776,7 +885,8 @@
         (assert (equal id (context-focus context)))
         ;; An asynchronous clipboard result cannot edit a newly focused target.
         (let ((receive nil))
-          (setf (context-paste context) (lambda (callback) (setf receive callback)))
+          (setf (context-paste context)
+                (lambda (callback) (setf receive callback)))
           (frame (event-make :kind :key :key lui.key:paste))
           (assert (functionp receive))
           (setf (context-focus context) nil)
@@ -852,8 +962,10 @@
       (assert (equal first "PASTEY"))
       (assert (equal second "PASTE"))
       ;; Async replies remain deferred, then precede the next frame's input.
-      (setf (context-paste context) (lambda (callback) (setf receive callback)))
-      (frame (event-make :kind :key :key lui.key:select-all) (event-make :kind :key :key lui.key:paste))
+      (setf (context-paste context)
+            (lambda (callback) (setf receive callback)))
+      (frame (event-make :kind :key :key lui.key:select-all)
+             (event-make :kind :key :key lui.key:paste))
       (assert (functionp receive))
       (assert (equal second "PASTE"))
       (funcall receive "ASYNC")
@@ -870,7 +982,8 @@
                     :clip (lambda (box) (declare (ignore box)))))
          (context (make-context
                    :copy (lambda (text) (setf copied text))
-                   :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (labels ((frame (&rest events)
                (with-frame (context 500 300 :events events)
                  (label "Background"))
@@ -881,12 +994,14 @@
       (%paint-frame renderer context)
       (let* ((nodes (%selectable-nodes context))
              (message (find "Copy these error details" nodes
-                            :key (lambda (node) (widget-text (element-content node)))
+                            :key (lambda (node)
+                                   (widget-text (element-content node)))
                             :test #'equal))
              (area (%selection-area renderer message))
              (y (+ (box-y area) 1)))
         (assert (= 2 (length nodes)))
-        (frame (event-make :kind :press :x (box-x area) :y y) (event-make :kind :release :x (box-right area) :y y))
+        (frame (event-make :kind :press :x (box-x area) :y y)
+               (event-make :kind :release :x (box-right area) :y y))
         (frame (event-make :kind :key :key lui.key:copy))
         (assert (equal copied "Copy these error details"))
         ;; Shared menu navigation inside a modal must not dismiss the dialog.
@@ -913,15 +1028,23 @@
       (assert (equal copied "Background")))))
 
 (defun test-selection-regressions (font)
-  (let* ((copied nil) (copies 0) (clicked 0) (cover nil)
-         (text (copy-seq "Same text")) (order '(:first :second))
-         (extra nil) (value "Edited value")
+  (let* ((copied nil)
+         (copies 0)
+         (clicked 0)
+         (cover nil)
+         (text (copy-seq "Same text"))
+         (order '(:first :second))
+         (extra nil)
+         (value "Edited value")
          (renderer (%lui.tests.render-support:make-test-renderer :font font
-                                  :polygons (lambda (&rest args) (declare (ignore args)))
-                                  :clip (lambda (box) (declare (ignore box)))))
+                                  :polygons (lambda (&rest args)
+                                              (declare (ignore args)))
+                                  :clip (lambda (box)
+                                          (declare (ignore box)))))
          (context (make-context
                    :copy (lambda (text) (setf copied text) (incf copies))
-                   :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (labels ((draw ()
                (column (:width (grow) :height (grow))
                  (dolist (id order)
@@ -932,15 +1055,23 @@
                  (case cover
                    (:button
                     (column (:position :absolute)
-                       (when (glass-button "Covered" :id :cover :width (fixed 150) :height (fixed 50)) (incf clicked))))
-                   (:panel (glass-panel (:position :absolute :width (fixed 150) :height (fixed 50)))))))
+                       (when
+                    (glass-button
+                      "Covered"
+                      :id :cover :width (fixed 150)
+                      :height (fixed 50))
+                        (incf clicked))))
+                   (:panel
+                    (glass-panel (:position :absolute :width (fixed 150) :height (fixed 50)))))))
              (frame (&rest events)
                (with-frame (context 400 200 :events events) (draw))
                (%paint-frame renderer context))
-             (select-label () (frame (event-make :kind :press :x 0 :y 1) (event-make :kind :release :x 300 :y 1)))
+             (select-label ()
+               (frame (event-make :kind :press :x 0 :y 1) (event-make :kind :release :x 300 :y 1)))
              (anchor-p ()
                (let ((selection (context-selection context)))
-                 (and selection (text-selection-anchor selection)))))
+                 (and selection
+                      (text-selection-anchor selection)))))
       (frame)
       (setf cover :button)
       (frame)
@@ -957,7 +1088,8 @@
       (assert (anchor-p))
       ;; Keyboard field selection supersedes label selection in the same batch.
       (setf (context-focus context) (widget-id :field context))
-      (frame (event-make :kind :key :key lui.key:select-all) (event-make :kind :key :key lui.key:copy))
+      (frame (event-make :kind :key :key lui.key:select-all)
+             (event-make :kind :key :key lui.key:copy))
       (assert (equal "Edited value" copied))
       (assert (not (anchor-p)))
       (let ((count copies))
@@ -993,17 +1125,23 @@
       (assert (equal text copied)))))
 
 (defun test-selection-clipping (font)
-  (let* ((clip nil) (highlight nil)
+  (let* ((clip nil)
+         (highlight nil)
          (renderer (%lui.tests.render-support:make-test-renderer
                     :font font
                     :clip (lambda (box) (setf clip box))
                     :polygons (lambda (paths color alpha)
                                 (declare (ignore paths))
-                                (when (and (equal color "#258bff") (= alpha 0.4)) (setf highlight t)))))
-         (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+                                (when (and (equal color "#258bff")
+                                           (= alpha 0.4))
+                                  (setf highlight t)))))
+         (context (make-context
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (labels ((frame (&rest events)
                (with-frame (context 400 200 :events events)
-                 (column (:width (fixed 100) :height (fixed 12) :padding 2 :clip-p t)
+                 (column (:width (fixed 100) :height (fixed 12)
+                              :padding 2 :clip-p t)
                    (glass-label "Clipped text selection")))
                (%paint-frame renderer context)))
       (frame)
@@ -1050,41 +1188,53 @@
             (assert (= (1+ (first case)) (selection-index renderer node x y)))))
         (setf (context-selection context) nil)
         (let ((selection (start-text-selection renderer context nodes (x-at 4) y 2)))
-          (extend-text-selection renderer context selection nodes node (x-at 9) y)
+          (extend-text-selection
+           renderer context selection nodes node (x-at 9) y)
           (assert (equal "Alpha beta" (selected-text context nodes selection))))))))
 
 (defun test-flat-cells (font)
-  (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet lui.toolkit:macos lui.toolkit:qt))
-    (let* ((paths nil) (glass 0) (texts nil)
+  (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+    lui.toolkit:macos lui.toolkit:qt))
+    (let* ((paths nil)
+           (glass 0)
+           (texts nil)
            (renderer (%lui.tests.render-support:make-test-renderer
                       :font font
-                      :polygons (lambda (contours color alpha) (push (list contours color alpha) paths))
+                      :polygons (lambda (contours color alpha)
+                                  (push (list contours color alpha) paths))
                       :clip (lambda (box) (declare (ignore box)))
                       :text (lambda (face text x y color)
                               (declare (ignore face x y))
                               (push (list text color) texts))
                       :backdrop-effect (lambda (&rest args)
                                (declare (ignore args)) (incf glass))))
-           (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+           (context (make-context
+                     :measure (lambda (widget width)
+                                (%measure-widget renderer widget width)))))
       (with-frame (context 200 80)
         (with-toolkit (style)
           (cell "2" :id :normal :width (fixed 100))
-          (cell "3" :id :selected :width (fixed 100) :selected-p t)))
+          (cell
+            "3"
+            :id :selected :width (fixed 100) :selected-p t)))
       (%paint-frame renderer context)
       (assert (zerop glass))
       ;; Window background, two flat fills, and two hairlines; no shadows.
       (assert (= 5 (length paths)))
       (assert (every (lambda (entry) (= 1 (third entry))) paths))
       (assert (every (lambda (entry)
-                       (every (lambda (contour) (= 4 (length (remove-duplicates contour :test #'equalp))))
+                       (every (lambda (contour)
+                                (= 4 (length (remove-duplicates contour :test #'equalp))))
                               (first entry)))
                      paths))
       (assert (member '("2" "#202430") texts :test #'equal))
       (assert (member '("3" "#202430") texts :test #'equal))
-      (assert (find (getf (toolkit-palette style) :selection) paths :key #'second :test #'equal)))))
+      (assert (find (getf (toolkit-palette style) :selection)
+                    paths :key #'second :test #'equal)))))
 
 (defun test-debug-highlight (font)
-  (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet lui.toolkit:macos lui.toolkit:qt))
+  (dolist (style '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet
+    lui.toolkit:macos lui.toolkit:qt))
     (let* ((paints nil)
            (renderer (%lui.tests.render-support:make-test-renderer
                       :font font :clip (constantly nil)
@@ -1095,7 +1245,8 @@
       (with-frame (context 80 40)
         (emit (make-element
                :width (fixed 40) :height (fixed 20)
-               :content (make-widget :kind :highlight :style style :accent "#ff8c00" :opacity 0.18))))
+               :content (make-widget :kind :highlight :style style
+                                     :accent "#ff8c00" :opacity 0.18))))
       (%paint-frame renderer context)
       (assert (find '("#ff8c00" 0.18) paints :test #'equal))
       (assert (find '("#ff8c00" 1) paints :test #'equal))
@@ -1110,7 +1261,8 @@
             :polygons (lambda (&rest args) (declare (ignore args)))
             :text (lambda (face text x y color)
                     (declare (ignore face color))
-                    (when (string= text "×") (setf position (cons x y))))))
+                    (when (string= text "×")
+                      (setf position (cons x y))))))
          (context (lui.protocols:backend-create :immediate renderer)))
     (dolist (manual '(nil t))
       (with-frame (context 200 100)
@@ -1131,8 +1283,10 @@
         (when manual
           (assert (= 30 (box-y box)))
           (assert (near (box-height box) (+ 12 (font-line-height font)))))
-        (assert (near (+ (car position) (/ (font-text-width font "×") 2)) (+ (box-x box) (/ (box-width box) 2))))
-        (assert (near (- (cdr position) (font-baseline font) (- (/ (font-line-height font) 2)))
+        (assert (near (+ (car position) (/ (font-text-width font "×") 2))
+                      (+ (box-x box) (/ (box-width box) 2))))
+        (assert (near (- (cdr position) (font-baseline font)
+                         (- (/ (font-line-height font) 2)))
                       (+ (box-y box) (/ (box-height box) 2))))))))
 
 (defun test-toolkit-geometry (font)
@@ -1168,7 +1322,8 @@
                        :clip (lambda (box) (declare (ignore box)))
                        :polygons (lambda (&rest args) (declare (ignore args)))
                        :text (lambda (face text x y color)
-                               (declare (ignore face text y color)) (setf text-x x))))
+                               (declare (ignore face text y color)) (setf
+                  text-x x))))
            (widget (make-widget :kind kind :style lui.toolkit:garnet :text "Push"))
            (label-width (font-text-width (widget-font renderer widget) "Push")))
       (multiple-value-bind (width height) (%measure-widget renderer widget nil)
@@ -1177,7 +1332,8 @@
                (*context* (make-context)))
           (paint-widget renderer node)
           (assert (near (- text-x (+ (box-x box) 4)) 6))
-          (assert (near (- (+ (box-x box) width -8) (+ text-x label-width)) 6))))))
+          (assert (near (- (+ (box-x box) width -8) (+ text-x label-width))
+                6))))))
   ;; Garnet fields retain their narrower horizontal inset in shared measurement.
   (let ((widget (make-widget :kind :text-field :style lui.toolkit:garnet :value "alpha beta")))
     (multiple-value-bind (w h)
@@ -1195,8 +1351,10 @@
                        :polygons (lambda (&rest args) (declare (ignore args)))
                        :surface (lambda (box radius color alpha &optional stroke)
                                   (declare (ignore alpha))
-                                  (push (list (box-width box) (box-height box) radius color stroke) surfaces))))
-           (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+                                  (push (list (box-width box) (box-height box)
+                    radius color stroke) surfaces))))
+           (context (make-context :measure (lambda (widget width)
+              (%measure-widget renderer widget width)))))
       (with-frame (context 300 200)
         (with-toolkit (lui.toolkit:macos)
           (with-palette (palette)
@@ -1205,15 +1363,18 @@
             (slider :id :slider :value 0.5))))
       (%paint-frame renderer context)
       ;; Indicators use accent color; slider has a round thumb and no outer frame.
-      (assert (find (if (eq palette :dark) "#79b8ff" "#007aff") surfaces :key #'fourth :test #'equal))
+      (assert (find (if (eq palette :dark) "#79b8ff" "#007aff") surfaces
+                    :key #'fourth :test #'equal))
       (assert (find-if (lambda (surface) (and (equal (subseq surface 0 3) '(14 14 7))
               (equal (fourth surface) "#ffffff") (null (fifth surface))))
             surfaces))
-      (assert (notany (lambda (surface) (and (> (first surface) 30) (> (second surface) 10))) (butlast surfaces))))))
+      (assert (notany (lambda (surface) (and (> (first surface) 30) (> (second
+                    surface) 10))) (butlast surfaces))))))
 
 (defun test-control-background-overrides (font)
   (dolist (palette '(:default :dark))
-    (let* ((fills nil) (texts nil)
+    (let* ((fills nil)
+           (texts nil)
            (renderer (%lui.tests.render-support:make-test-renderer :font font
                        :clip (lambda (&rest args) (declare (ignore args)))
                        :polygons (lambda (&rest args) (declare (ignore args)))
@@ -1222,20 +1383,28 @@
                        :surface (lambda (box radius color alpha &optional stroke)
                                   (declare (ignore box radius alpha))
                                   (unless stroke (push color fills)))))
-           (context (make-context :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+           (context (make-context :measure (lambda (widget width)
+              (%measure-widget renderer widget width)))))
       (with-frame (context 400 200)
         (with-toolkit (lui.toolkit:macos)
           (with-palette (palette)
             (button "Default" :id :default)
-            (button "Preview" :id :custom :background "#335d91" :foreground "#ffffff")
-            (text-field :id :field :value "Custom field" :background "#81456d" :foreground "#ffffff"))))
+            (button
+              "Preview"
+              :id :custom :background "#335d91"
+              :foreground "#ffffff")
+            (text-field
+              :id :field :value "Custom field"
+              :background "#81456d"
+              :foreground "#ffffff"))))
       (%paint-frame renderer context)
       (dolist (color (list "#335d91" "#81456d" (if (eq palette :dark) "#424954" "#ffffff")))
         (assert (member color fills :test #'equal)))
       (assert (member '("Preview" "#ffffff") texts :test #'equal)))))
 
 (defun test-password-presentation (font)
-  (let* ((painted nil) (copied nil)
+  (let* ((painted nil)
+         (copied nil)
          (renderer (%lui.tests.render-support:make-test-renderer
                     :font font
                     :polygons (lambda (&rest args) (declare (ignore args)))
@@ -1244,7 +1413,8 @@
                             (push text painted))))
          (context (make-context
                    :copy (lambda (text) (setf copied text))
-                   :measure (lambda (widget width) (%measure-widget renderer widget width)))))
+                   :measure (lambda (widget width)
+                              (%measure-widget renderer widget width)))))
     (with-frame (context 300 100)
       (text-field :id :secret :value "secret界" :password-p t))
     (let* ((nodes (%selectable-nodes context))
@@ -1269,7 +1439,8 @@
   (assert (zerop (length (%typed-vector point)))))
 
 (defun test-rule-painting (font)
-  (dolist (toolkit '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:macos lui.toolkit:qt lui.toolkit:garnet))
+  (dolist (toolkit '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:macos
+    lui.toolkit:qt lui.toolkit:garnet))
     (let* ((colors nil)
            (renderer
              (%lui.tests.render-support:make-test-renderer
@@ -1288,14 +1459,16 @@
       (assert (equal '("#654321" "#123456") (butlast colors))))))
 
 (defun test-spinner-painting (font)
-  (dolist (toolkit '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:macos lui.toolkit:qt lui.toolkit:garnet))
+  (dolist (toolkit '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:macos
+    lui.toolkit:qt lui.toolkit:garnet))
     (let* ((opacities nil)
            (renderer
              (%lui.tests.render-support:make-test-renderer
               :font font
               :polygons (lambda (contours color alpha)
                           (assert (plusp (length contours)))
-                          (when (string= color "#123456") (push alpha opacities)))
+                          (when (string= color "#123456")
+                            (push alpha opacities)))
               :clip (lambda (box) (declare (ignore box)))))
            (context (lui.protocols:backend-create :immediate renderer)))
       (with-toolkit (toolkit)
@@ -1310,22 +1483,26 @@
          (renderer
            (%lui.tests.render-support:make-test-renderer
             :font font
-            :text (lambda (&rest arguments) (declare (ignore arguments)))
-            :polygons (lambda (&rest arguments) (declare (ignore arguments)))
+            :text (lambda (&rest arguments)
+                    (declare (ignore arguments)))
+            :polygons (lambda (&rest arguments)
+                        (declare (ignore arguments)))
             :surface (lambda (box radius color alpha)
                        (declare (ignore radius))
                        (push (list (box-width box) (box-height box) color alpha) fills))
             :clip (lambda (box) (declare (ignore box)))))
          (context (lui.protocols:backend-create :immediate renderer)))
     ;; Capture colors inside the callback, then paint outside its scopes.
-    (dolist (toolkit '(lui.toolkit:qt lui.toolkit:glass lui.toolkit:macos lui.toolkit:motif lui.toolkit:garnet))
+    (dolist (toolkit '(lui.toolkit:qt lui.toolkit:glass lui.toolkit:macos
+      lui.toolkit:motif lui.toolkit:garnet))
       (dolist (palette '(:default :dark :ocean))
         (let ((expected nil))
           (with-frame (context 320 200)
             (with-toolkit (toolkit)
               (with-palette (palette)
                 (let ((colors (toolkit-palette)))
-                  (setf expected (or (getf colors :window-background) (getf colors :background))))
+                  (setf expected (or (getf colors :window-background)
+                                     (getf colors :background))))
                 (label "hello world"))))
           (setf fills nil)
           (%paint-frame renderer context)
@@ -1347,7 +1524,8 @@
          (context (lui.protocols:backend-create :immediate renderer)))
     (with-frame (context 100 40)
       (with-palette ((make-palette :accent "#123456"))
-        (column (:id :container :clickable-p t :width 100 :height 40) (label "Customer" :background "#ffffff"))))
+        (column (:id :container :clickable-p t :width 100 :height 40)
+          (label "Customer" :background "#ffffff"))))
     (setf (context-focus context) (widget-id :container context)
           (context-focus-visible-p context) t)
     (%paint-frame renderer context)

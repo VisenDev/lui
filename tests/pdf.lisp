@@ -13,9 +13,12 @@
                 (renderer (lui.protocols:backend-renderer backend))
                 (font (lui.protocols:renderer-font renderer)))
            (lui.protocols:renderer-text renderer font text 10 30 "#000000")
-           (lui.protocols:renderer-clip renderer (lui.protocols:box-make :x 0 :y 40 :width 400 :height 30))
-           (lui.protocols:renderer-text renderer font "Clipped secret" 10 100 "#000000")
-           (lui.protocols:renderer-text renderer font "Visible" 10 60 "#000000")))
+           (lui.protocols:renderer-clip renderer
+                                        (lui.protocols:box-make :x 0 :y 40 :width 400 :height 30))
+           (lui.protocols:renderer-text renderer font "Clipped secret"
+                                        10 100 "#000000")
+           (lui.protocols:renderer-text renderer font "Visible"
+                                        10 60 "#000000")))
        path :kind :raw :width 500 :height 150)
       (let ((extracted (uiop:run-program
                         (list "pdftotext" (namestring path) "-")
@@ -24,7 +27,8 @@
         (assert (search "Visible" extracted))
         (assert (not (search "secret" extracted)))))
     (lui.backend:render-pdf
-     (lambda () (lui:text-field :id :password :value "SECRET" :password-p t))
+     (lambda () (lui:text-field :id :password :value "SECRET"
+                                :password-p t))
      path :kind :immediate :width 250 :height 60)
     (let ((extracted (uiop:run-program
                       (list "pdftotext" (namestring path) "-")
@@ -34,9 +38,11 @@
 
 (defun run-tests ()
   (uiop:with-temporary-file (:pathname path :type "pdf")
-    (let ((lui.backend:*pdf-output* path) (frames 0) (pdf:*compress-streams* nil))
+    (let ((lui.backend:*pdf-output* path)
+          (frames 0)
+          (pdf:*compress-streams* nil))
       (assert (equal path
-                (lui:run (lambda () (incf frames) (lui:button "Save" :id :save))
+                     (lui:run (lambda () (incf frames) (lui:button "Save" :id :save))
                               :backend :pdf :width 180 :height 60)))
       (assert (= frames 1))
       (let ((file (uiop:read-file-string path :external-format :latin-1)))

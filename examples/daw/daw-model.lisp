@@ -12,7 +12,8 @@
            #:clone-note))
 (in-package #:%lui.example.daw-model)
 
-(defconstant +audio-pi+ (coerce pi 'double-float) "Keep audio arithmetic out of software-emulated extended precision.")
+(defconstant +audio-pi+ (coerce pi 'double-float)
+  "Keep audio arithmetic out of software-emulated extended precision.")
 
 (defstruct note
   (pitch 60 :type (integer 0 127))
@@ -22,7 +23,8 @@
 
 (defstruct track
   (name "Track" :type string)
-  (notes (make-array 0 :element-type 'note :adjustable t :fill-pointer 0) :type (vector note))
+  (notes (make-array 0 :element-type 'note :adjustable t :fill-pointer 0)
+         :type (vector note))
   (volume 0.7 :type real)
   (muted-p nil :type boolean)
   (solo-p nil :type boolean)
@@ -33,7 +35,8 @@
   (reverb 0.0 :type real))
 
 (defstruct song
-  (tracks (make-array 0 :element-type 'track :adjustable t :fill-pointer 0) :type (vector track))
+  (tracks (make-array 0 :element-type 'track :adjustable t :fill-pointer 0)
+          :type (vector track))
   (tempo 120 :type (integer 40 240))
   (master-volume 1.0 :type real)
   (beats 16 :type (integer 4 128)))
@@ -53,7 +56,8 @@
 
 (defun clone-song (song)
   "Return an independent snapshot, preserving adjustable track storage."
-  (let ((copy (make-song :tempo (song-tempo song) :beats (song-beats song) :master-volume (song-master-volume song))))
+  (let ((copy (make-song :tempo (song-tempo song) :beats (song-beats song)
+                         :master-volume (song-master-volume song))))
     (loop :for track :across (song-tracks song)
           :do (vector-push-extend (clone-track track) (song-tracks copy)))
     copy))
@@ -81,7 +85,9 @@
 
 (defun audible-p (song track)
   "Mute takes precedence over solo; any solo silences other tracks."
-  (and (not (track-muted-p track)) (or (track-solo-p track) (not (some #'track-solo-p (song-tracks song))))))
+  (and (not (track-muted-p track))
+       (or (track-solo-p track)
+           (not (some #'track-solo-p (song-tracks song))))))
 
 (defun passacaglia-bar (arpeggio bass melody bar root chord tune)
   "Arrange one ground-bass variation with articulated notes and a final cadence."
@@ -94,9 +100,11 @@
       (add-note bass (+ root 7) (+ start 2) 3/4 74)
       (add-note bass (+ root 12) (+ start 3) 3/4 82))
     (dotimes (step (if final 4 8))
-      (let* ((pattern (if variation #(3 2 1 2 0 2 1 3) #(0 2 1 3 2 1 2 3)))
+      (let* ((pattern (if variation #(3 2 1 2 0 2 1 3)
+                          #(0 2 1 3 2 1 2 3)))
              (pitch (aref chord (aref pattern step))))
-        (add-note arpeggio pitch (+ start (/ step 2)) 7/16 (+ (if variation 80 68) (if (evenp step) 10 0)))))
+        (add-note arpeggio pitch (+ start (/ step 2)) 7/16
+                  (+ (if variation 80 68) (if (evenp step) 10 0)))))
     (if final
         (progn
           (loop :for pitch :across chord
@@ -128,7 +136,8 @@ Three independently editable voices build over two cycles and resolve on G."
                  #(69 72 69 66) #(67 69 70 74))))
     (dotimes (bar 16)
       (let ((chord (mod bar 8)))
-        (passacaglia-bar arpeggio bass melody bar (aref roots chord) (aref chords chord) (aref tunes chord))))
+        (passacaglia-bar arpeggio bass melody bar (aref roots chord)
+                         (aref chords chord) (aref tunes chord))))
     (dolist (track (list arpeggio bass melody))
       (vector-push-extend track (song-tracks song)))
     song))
@@ -139,7 +148,8 @@ Three independently editable voices build over two cycles and resolve on G."
   (beats 16 :type real)
   (offset 0 :type real)
   (pending (make-hash-table :test #'equal) :type hash-table)
-  (sustain (make-array 16 :element-type 'bit :initial-element 0) :type (simple-bit-vector 16)))
+  (sustain (make-array 16 :element-type 'bit :initial-element 0)
+           :type (simple-bit-vector 16)))
 
 (defun close-key (recorder key seconds)
   "Commit a held note, quantizing onset and length to sixteenth notes."
@@ -148,7 +158,8 @@ Three independently editable voices build over two cycles and resolve on G."
     (when entry
       (let* ((start (first entry))
              (end (min (recorder-beats recorder)
-                       (+ (recorder-offset recorder) (* seconds (/ (recorder-tempo recorder) 60)))))
+                       (+ (recorder-offset recorder)
+                          (* seconds (/ (recorder-tempo recorder) 60)))))
              (onset (* 1/4 (round (* start 4))))
              (duration (max 1/4 (* 1/4 (round (* (- end onset) 4))))))
         (when (< onset (recorder-beats recorder))
@@ -162,7 +173,9 @@ Three independently editable voices build over two cycles and resolve on G."
   "Release sustained notes, or every held note for a channel."
   (declare (values))
   (let ((keys nil))
-    (maphash (lambda (key entry) (when (and (= channel (car key)) (or all (third entry))) (push key keys)))
+    (maphash (lambda (key entry)
+               (when (and (= channel (car key)) (or all (third entry)))
+                 (push key keys)))
              (recorder-pending recorder))
     (dolist (key keys) (close-key recorder key seconds)))
   (values))
@@ -171,7 +184,8 @@ Three independently editable voices build over two cycles and resolve on G."
   "Record channel note messages, sustain, all-notes-off and velocity-zero off.
 SECONDS is monotonic time since record start, independent of UI frame rate."
   (declare (values))
-  (assert (and (<= 0 seconds) (<= 128 status 255) (<= 0 data1 127) (<= 0 data2 127)))
+  (assert (and (<= 0 seconds) (<= 128 status 255)
+               (<= 0 data1 127) (<= 0 data2 127)))
   (let* ((channel (logand status 15))
          (kind (logand status #xf0))
          (key (cons channel data1))
@@ -180,7 +194,9 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
       ((and (= kind #x90) (plusp data2))
        (close-key recorder key seconds)
        (setf (gethash key (recorder-pending recorder))
-             (list (+ (recorder-offset recorder) (* seconds (/ (recorder-tempo recorder) 60))) data2 nil)))
+             (list (+ (recorder-offset recorder)
+                      (* seconds (/ (recorder-tempo recorder) 60)))
+                   data2 nil)))
       ((or (= kind #x80) (and (= kind #x90) (zerop data2)))
        (when entry
          (if (= 1 (aref (recorder-sustain recorder) channel))
@@ -188,9 +204,11 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
              ;; else
              (close-key recorder key seconds))))
       ((and (= kind #xb0) (= data1 64))
-       (setf (aref (recorder-sustain recorder) channel) (if (>= data2 64) 1 0))
+       (setf (aref (recorder-sustain recorder) channel)
+             (if (>= data2 64) 1 0))
        (when (< data2 64) (release-channel recorder channel seconds)))
-      ((and (= kind #xb0) (member data1 '(120 123))) (release-channel recorder channel seconds t))))
+      ((and (= kind #xb0) (member data1 '(120 123)))
+       (release-channel recorder channel seconds t))))
   (values))
 
 (defun finish-recording (recorder seconds)
@@ -218,16 +236,23 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
          (mixed (logand #xffffffff (* (logxor seed (ash seed -16)) #x45d9f3b)))
          (noise (- (/ (logxor mixed (ash mixed -16)) 2147483648d0) 1d0)))
     (case pitch
-      (36 (* (exp (* -12 seconds)) (sin (* 2 +audio-pi+ (+ (* 48 seconds) (* 5 (- 1 (exp (* -35 seconds)))))))))
-      (38 (* (exp (* -22 seconds)) (+ (* 0.8 noise) (* 0.2 (sin (* 2 +audio-pi+ 180 seconds))))))
+      (36 (* (exp (* -12 seconds))
+             (sin (* 2 +audio-pi+
+                     (+ (* 48 seconds)
+                        (* 5 (- 1 (exp (* -35 seconds)))))))))
+      (38 (* (exp (* -22 seconds))
+             (+ (* 0.8 noise) (* 0.2 (sin (* 2 +audio-pi+ 180 seconds))))))
       (46 (* 0.5 noise (exp (* -9 seconds))))
       (otherwise (* 0.5 noise (exp (* -65 seconds)))))))
 
 (defstruct (effect-state (:constructor %make-effect-state))
-  (coefficients (make-array 5 :element-type 'double-float :initial-element 0d0) :type (simple-array double-float (5)))
-  (history (make-array 4 :element-type 'double-float :initial-element 0d0) :type (simple-array double-float (4)))
+  (coefficients (make-array 5 :element-type 'double-float :initial-element 0d0)
+                :type (simple-array double-float (5)))
+  (history (make-array 4 :element-type 'double-float :initial-element 0d0)
+           :type (simple-array double-float (4)))
   (delays #() :type simple-vector)
-  (positions (make-array 3 :element-type 'fixnum :initial-element 0) :type (simple-array fixnum (3)))
+  (positions (make-array 3 :element-type 'fixnum :initial-element 0)
+             :type (simple-array fixnum (3)))
   (rate 44100 :type fixnum)
   (filter-p nil :type boolean)
   (drive 0d0 :type double-float)
@@ -239,14 +264,16 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
    :rate rate
    :delays (map 'vector
                 (lambda (seconds)
-                  (make-array (round (* seconds rate)) :element-type 'single-float :initial-element 0.0))
+                  (make-array (round (* seconds rate))
+                              :element-type 'single-float :initial-element 0.0))
                 #(0.0297 0.0371 0.0411))))
 
 (defun configure-effects (state track)
   "Compute stable low-pass coefficients once per block from live parameters."
   (declare (values))
-  (let* ((omega (/ (* 2 +audio-pi+ (min (track-cutoff track) (* 0.45 (effect-state-rate state))))
-                    (effect-state-rate state)))
+  (let* ((omega (/ (* 2 +audio-pi+
+                      (min (track-cutoff track) (* 0.45 (effect-state-rate state))))
+                   (effect-state-rate state)))
          (cosine (cos omega))
          (alpha (/ (sin omega) (* 2 (+ 0.707 (* 9 (track-resonance track))))))
          (denominator (+ 1 alpha))
@@ -273,7 +300,9 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
     (when (effect-state-filter-p state)
       (let* ((c (effect-state-coefficients state))
              (h (effect-state-history state))
-             (filtered (- (+ (* (aref c 0) value) (* (aref c 1) (aref h 0)) (* (aref c 2) (aref h 1)))
+             (filtered (- (+ (* (aref c 0) value)
+                             (* (aref c 1) (aref h 0))
+                             (* (aref c 2) (aref h 1)))
                           (* (aref c 3) (aref h 2))
                           (* (aref c 4) (aref h 3)))))
         (setf (aref h 1) (aref h 0) (aref h 0) value
@@ -289,7 +318,8 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
             (setf (aref buffer position) (coerce (+ value (* 0.72 delayed)) 'single-float)
                   (aref (effect-state-positions state) i)
                   (mod (1+ position) (length buffer)))))
-        (setf value (+ (* value (- 1 (* 0.4 (effect-state-wet state)))) (* (/ echo 3) 0.4 (effect-state-wet state))))))
+        (setf value (+ (* value (- 1 (* 0.4 (effect-state-wet state))))
+                       (* (/ echo 3) 0.4 (effect-state-wet state))))))
     (coerce value 'single-float)))
 
 (defun render-dry-track (track tempo count rate start &key (frame-offset 0))
@@ -306,24 +336,28 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
   (ecase wave
     (:sine (sin phase))
     (:triangle (* (/ 2 +audio-pi+) (asin (sin phase))))
-    (:organ (/ (+ (sin phase) (* 0.4 (sin (* 2 phase))) (* 0.2 (sin (* 3 phase)))) 1.6))))
+    (:organ (/ (+ (sin phase) (* 0.4 (sin (* 2 phase)))
+                  (* 0.2 (sin (* 3 phase)))) 1.6))))
 
 (defun mix-note (samples note track tempo rate origin &optional (frame-offset 0))
   "Mix one voice with attack/release ramps to avoid note-edge clicks."
   (declare (values))
-  (let* ((start (- (round (* rate (- (note-start note) origin) (/ 60 tempo))) frame-offset))
+  (let* ((start (- (round (* rate (- (note-start note) origin) (/ 60 tempo)))
+                   frame-offset))
          (count (max 1 (round (* rate (note-duration note) (/ 60 tempo)))))
-         (step (/ (* 2 +audio-pi+ 440 (expt 2d0 (/ (- (note-pitch note) 69) 12d0))) rate))
+         (step (/ (* 2 +audio-pi+ 440
+                     (expt 2d0 (/ (- (note-pitch note) 69) 12d0)))
+                  rate))
          (gain (* 0.22 (track-volume track) (/ (note-velocity note) 127))))
     (loop :for index :from (max 0 (- start))
           :below (min count (- (length samples) start))
           :do
-      (let ((envelope (min 1 (/ index (* rate 0.008)) (/ (- count index 1) (* rate 0.035)))))
-        (incf (aref samples (+ start index))
-              (coerce (* gain envelope (if (eq (track-wave track) :drums)
-                                     (drum-sample (note-pitch note) index rate)
-                                     (tone (* index step) (track-wave track))))
-                      'single-float)))))
+          (let ((envelope (min 1 (/ index (* rate 0.008)) (/ (- count index 1) (* rate 0.035)))))
+            (incf (aref samples (+ start index))
+                  (coerce (* gain envelope (if (eq (track-wave track) :drums)
+                                               (drum-sample (note-pitch note) index rate)
+                                               (tone (* index step) (track-wave track))))
+                          'single-float)))))
   (values))
 
 (defun mix-metronome (samples tempo rate start end)
@@ -334,7 +368,8 @@ SECONDS is monotonic time since record start, independent of UI frame rate."
         :for frequency := (if (zerop (mod beat 4)) 1760 1100)
         :do (dotimes (index (min (round (* rate 0.025)) (- (length samples) offset)))
               (incf (aref samples (+ offset index))
-                    (coerce (* 0.28 (exp (/ (- index) (* rate 0.004))) (sin (* 2 +audio-pi+ frequency (/ index rate))))
+                    (coerce (* 0.28 (exp (/ (- index) (* rate 0.004)))
+                               (sin (* 2 +audio-pi+ frequency (/ index rate))))
                             'single-float))))
   (values))
 
@@ -348,24 +383,28 @@ this same SONG/PATH contract. Export includes track effects and master gain."
          (master (song-master-volume song)))
     (loop :for track :across (song-tracks song)
           :when (audible-p song track)
-            :do (let ((dry (render-dry-track track (song-tempo song) count rate start))
-                      (effects (make-effect-state rate)))
-                  (configure-effects effects track)
-                  (dotimes (i count)
-                    (incf (aref samples i)
-                          (coerce (* (track-volume track) (effect-sample effects (aref dry i))) 'single-float)))))
-    (when metronome (mix-metronome samples (song-tempo song) rate start end))
+          :do (let ((dry (render-dry-track track (song-tempo song) count rate start))
+                    (effects (make-effect-state rate)))
+                (configure-effects effects track)
+                (dotimes (i count)
+                  (incf (aref samples i)
+                        (coerce (* (track-volume track) (effect-sample effects (aref dry i)))
+                                'single-float)))))
+    (when metronome
+      (mix-metronome samples (song-tempo song) rate start end))
     (ensure-directories-exist path)
     (with-open-file (stream path :direction :output :if-exists :supersede :element-type '(unsigned-byte 8))
       (write-tag "RIFF" stream)
       (write-le (+ 36 (* 2 count)) 4 stream)
       (write-tag "WAVEfmt " stream)
-      (dolist (pair `((16 4) (1 2) (1 2) (,rate 4) (,(* rate 2) 4) (2 2) (16 2)))
+      (dolist (pair `((16 4) (1 2) (1 2) (,rate 4) (,(* rate 2) 4)
+                      (2 2) (16 2)))
         (write-le (first pair) (second pair) stream))
       (write-tag "data" stream)
       (write-le (* 2 count) 4 stream)
       (loop :for sample :across samples
-            :do (write-le (logand #xffff (round (* 32767 (max -1 (min 1 (* sample master)))))) 2 stream)))
+            :do (write-le (logand #xffff (round (* 32767 (max -1 (min 1 (* sample master))))))
+                          2 stream)))
     path))
 
 (defun save-song (song path)
@@ -394,7 +433,8 @@ this same SONG/PATH contract. Export includes track effects and master gain."
 (defun load-track (data beats version)
   "Validate one serialized track before constructing model objects."
   (assert (and (listp data) (= (length data) (if (= version 1) 6 10))))
-  (when (= version 1) (setf data (append (subseq data 0 5) (list 0.0 20000.0 0.0 0.0 (sixth data)))))
+  (when (= version 1)
+    (setf data (append (subseq data 0 5) (list 0.0 20000.0 0.0 0.0 (sixth data)))))
   (destructuring-bind (name wave volume muted solo distortion cutoff resonance reverb notes) data
     (assert (and (stringp name) (member wave '(:sine :triangle :organ :drums))
                  (realp volume) (<= 0 volume 1)

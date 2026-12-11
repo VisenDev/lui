@@ -13,7 +13,9 @@
     #((2 . 0) (0 . 1) (1 . 1) (2 . 1)))
   "The seven tetrominoes in their spawn orientation.")
 
-(defparameter *colors* #("#172638" "#53d8ed" "#f5ce59" "#b88afa" "#6edb9a" "#ef7d8e" "#7a9df5" "#eea766"))
+(defparameter *colors*
+  #("#172638" "#53d8ed" "#f5ce59" "#b88afa" "#6edb9a"
+    "#ef7d8e" "#7a9df5" "#eea766"))
 
 (defstruct (game (:constructor make-game-state))
   "Application-owned board, seven-piece bag, and gravity clock."
@@ -61,7 +63,9 @@
   "Allow cells above the board, but reject walls, floor and occupied cells."
   (block check
     (map-piece (lambda (column row)
-                 (unless (and (<= 0 column 9) (< row 20) (or (minusp row) (zerop (aref (game-board game) row column))))
+                 (unless (and (<= 0 column 9) (< row 20)
+                              (or (minusp row)
+                                  (zerop (aref (game-board game) row column))))
                    (return-from check nil)))
                (game-piece game) rotation x y)
     t))
@@ -95,12 +99,15 @@
                   ;; else
                   (progn
                     (dotimes (column 10)
-                      (setf (aref (game-board game) destination column) (aref (game-board game) row column)))
+                      (setf (aref (game-board game) destination column)
+                            (aref (game-board game) row column)))
                     (decf destination))))
     (loop :for row :from 0 :to destination
           :do (dotimes (column 10)
                 (setf (aref (game-board game) row column) 0)))
-    (incf (game-score game) (* (aref #(0 100 300 500 800) cleared) (1+ (floor (game-lines game) 10))))
+    (incf (game-score game)
+          (* (aref #(0 100 300 500 800) cleared)
+             (1+ (floor (game-lines game) 10))))
     (incf (game-lines game) cleared)
     cleared))
 
@@ -110,7 +117,8 @@
                (if (minusp y)
                    (setf (game-over-p game) t)
                    ;; else
-                   (setf (aref (game-board game) y x) (1+ (game-piece game)))))
+                   (setf (aref (game-board game) y x)
+                         (1+ (game-piece game)))))
              (game-piece game) (game-rotation game)
              (game-x game) (game-y game))
   (unless (game-over-p game)
@@ -155,7 +163,7 @@
     (let ((interval (max 0.08 (* 0.65 (expt 0.85 (floor (game-lines game) 10))))))
       (loop :while (>= (game-elapsed game) interval)
             :do (decf (game-elapsed game) interval)
-                (unless (move-piece game 0 1)
-                  (lock-piece game)
-                  (return)))))
+            (unless (move-piece game 0 1)
+              (lock-piece game)
+              (return)))))
   (values))

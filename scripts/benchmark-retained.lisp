@@ -13,7 +13,8 @@
 (defparameter *grow* (lui:grow))
 (defparameter *slider-width* (lui:fixed 20))
 (defparameter *modes*
-  (make-array 3 :element-type 'keyword :initial-contents '(:immediate :retained-object :retained-id)))
+  (make-array 3 :element-type 'keyword
+              :initial-contents '(:immediate :retained-object :retained-id)))
 (assert (and (plusp *frames*) (plusp *samples*) (>= *warmup* 0)))
 
 (defstruct fixture
@@ -21,7 +22,8 @@
   (mode :immediate :type keyword)
   (context (%lui.tests.support:make-test-context) :type lui:context)
   (texts (make-array 0 :element-type 'string) :type (vector string))
-  (leaves (make-array 0 :element-type 'lui.retained:node) :type (vector lui.retained:node))
+  (leaves (make-array 0 :element-type 'lui.retained:node)
+          :type (vector lui.retained:node))
   (root nil :type (or null lui.retained:node))
   (index 0 :type fixnum)
   (calls 0 :type fixnum))
@@ -51,7 +53,8 @@
   (let* ((count (if (eq kind :nested) 25 100))
          (fixture (make-fixture :kind kind :mode mode))
          (texts (make-array count :element-type 'string :initial-element ""))
-         (nodes (make-array count :element-type 'lui.retained:node :initial-element (lui.retained:make-spacer)))
+         (nodes (make-array count :element-type 'lui.retained:node
+                            :initial-element (lui.retained:make-spacer)))
          (callback (lambda (&optional value)
                      (declare (ignore value)) (incf (fixture-calls fixture)))))
     (dotimes (index count)
@@ -63,20 +66,24 @@
               (if (eq kind :nested)
                   (make-row mode index (aref texts index) callback)
                   (lui.retained:make-label (aref texts index)
-                   :id (key-for mode index)
-                   :padding 1 :font-weight :bold :foreground "#223344"))))
+                                           :id (key-for mode index)
+                                           :padding 1 :font-weight :bold :foreground "#223344"))))
       (setf (fixture-leaves fixture) nodes
             (fixture-root fixture)
             (if (eq kind :nested)
-                (lui.retained:make-panel :id (key-for mode :root) :padding 2 :gap 1 :width *grow* :children nodes)
-                (lui.retained:make-column :id (key-for mode :root) :gap 1 :children nodes))))
+                (lui.retained:make-panel
+                 :id (key-for mode :root) :padding 2 :gap 1
+                 :width *grow* :children nodes)
+                (lui.retained:make-column
+                 :id (key-for mode :root) :gap 1 :children nodes))))
     fixture))
 
 (defun draw-labels (texts)
   "Declare styled labels with ordinary immediate-mode instance keys."
   (lui:column (:id :root :gap 1)
     (dotimes (index (length texts))
-      (lui:label (aref texts index) :id index :padding 1 :font-weight :bold :foreground "#223344"))))
+      (lui:label (aref texts index) :id index :padding 1
+                 :font-weight :bold :foreground "#223344"))))
 
 (defun draw-rows (fixture)
   "Declare the same controls, ownership, sizing and actions as MAKE-ROW."
@@ -86,16 +93,19 @@
         (lui:row (:id index :gap 1 :width *grow*)
           (lui:label (aref texts index) :id :label :padding 1)
           (multiple-value-bind (value changed)
-              (lui:text-field :id :editor :default-value "Editable" :padding 1 :width *grow*)
+              (lui:text-field :id :editor :default-value "Editable"
+                              :padding 1 :width *grow*)
             (declare (ignore value))
             (when changed (incf (fixture-calls fixture))))
           (multiple-value-bind (value changed)
               (lui:checkbox "Ready" :id :check)
             (declare (ignore value))
             (when changed (incf (fixture-calls fixture))))
-          (when (lui:button "Run" :id :button) (incf (fixture-calls fixture)))
+          (when (lui:button "Run" :id :button)
+            (incf (fixture-calls fixture)))
           (multiple-value-bind (value changed)
-              (lui:slider :id :slider :default-value 50 :minimum 0 :maximum 100 :step 1 :width *slider-width*)
+              (lui:slider :id :slider :default-value 50
+                          :minimum 0 :maximum 100 :step 1 :width *slider-width*)
             (declare (ignore value))
             (when changed (incf (fixture-calls fixture)))))))))
 
@@ -112,7 +122,8 @@
     (lui:with-frame ((fixture-context fixture) *width* *height*)
       (lui:with-toolkit (lui.toolkit:qt)
         (lui:with-palette (:default)
-          (cond ((not (eq (fixture-mode fixture) :immediate)) (lui.retained:draw (fixture-root fixture)))
+          (cond ((not (eq (fixture-mode fixture) :immediate))
+                 (lui.retained:draw (fixture-root fixture)))
                 ((eq (fixture-kind fixture) :nested) (draw-rows fixture))
                 (t (draw-labels (fixture-texts fixture)))))))))
 
@@ -131,10 +142,14 @@
          (push (list (box-data (lui:element-box element))
                      (box-data (lui:element-clip element))
                      (when (lui:widget-p widget)
-                       (list (lui:widget-kind widget) (lui:widget-text widget) (lui:widget-value widget)))) result))))
+                       (list (lui:widget-kind widget)
+                             (lui:widget-text widget)
+                             (lui:widget-value widget)))) result))))
     (nreverse result)))
 
-(defconstant +timer-hz+ #+unix 1000000000 #-unix internal-time-units-per-second)
+(defconstant +timer-hz+
+  #+unix 1000000000
+  #-unix internal-time-units-per-second)
 
 (defun ticks ()
   "Use a monotonic high-resolution clock where SBCL provides one."
@@ -153,20 +168,24 @@
     (dotimes (i *frames*) (frame fixture))
     (list (/ (* 1000d0 (- (ticks) start)) (* *frames* +timer-hz+))
           (/ (- (sb-ext:get-bytes-consed) bytes) (float *frames* 1d0))
-          (/ (* 1000d0 (- sb-ext:*gc-run-time* gc-time)) (* *frames* internal-time-units-per-second)))))
+          (/ (* 1000d0 (- sb-ext:*gc-run-time* gc-time))
+             (* *frames* internal-time-units-per-second)))))
 
 (defun median (values)
   "Return the median of an unordered sample list."
   (let* ((sorted (sort (copy-list values) #'<))
          (size (length sorted)))
-    (/ (+ (nth (floor size 2) sorted) (nth (floor (1- size) 2) sorted)) 2)))
+    (/ (+ (nth (floor size 2) sorted)
+          (nth (floor (1- size) 2) sorted)) 2)))
 
 (defun benchmark-case (kind)
   "Verify parity, warm all modes, then measure in rotating order."
   (let ((fixtures (map '(vector fixture) (lambda (mode) (build-fixture kind mode)) *modes*))
         (results (make-array 3 :element-type 'list :initial-element nil)))
     (loop :for fixture :across fixtures :do (frame fixture))
-    (assert (every (lambda (fixture) (equalp (snapshot (aref fixtures 0)) (snapshot fixture))) (coerce fixtures 'list)))
+    (assert (every (lambda (fixture)
+                     (equalp (snapshot (aref fixtures 0)) (snapshot fixture)))
+                   (coerce fixtures 'list)))
     (format t "PARITY ~A matched content, values, bounds, clips (~D elements).~%"
             kind (length (snapshot (aref fixtures 0))))
     (loop :for fixture :across fixtures
@@ -189,7 +208,8 @@
                 (reduce #'min times) (reduce #'max times)
                 (median (mapcar #'second samples))
                 (median (mapcar #'third samples)))))
-    (assert (every (lambda (fixture) (equalp (snapshot (aref fixtures 0)) (snapshot fixture)))
+    (assert (every (lambda (fixture)
+                     (equalp (snapshot (aref fixtures 0)) (snapshot fixture)))
                    (coerce fixtures 'list)))))
 
 (defun run-benchmarks ()
@@ -197,7 +217,8 @@
   (format t "ENV ~A ~A ~A ~A commit=~A source=~A~%"
           (lisp-implementation-type) (lisp-implementation-version)
           (machine-type) (machine-version)
-          (string-trim '(#\Newline) (uiop:run-program '("git" "rev-parse" "HEAD") :output :string))
+          (string-trim '(#\Newline)
+                       (uiop:run-program '("git" "rev-parse" "HEAD") :output :string))
           (string-trim '(#\Newline)
                        (uiop:run-program
                         '("git" "hash-object" "modules/06-retained/02-retained.lisp")

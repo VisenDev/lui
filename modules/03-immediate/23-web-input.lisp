@@ -32,7 +32,8 @@
   (let ((options (lui.backend:ecl-new #j:Object))
         (callback (lambda (event) (funcall handler session event))))
     (setf (lui.backend:ecl-oget options "passive") #j:false)
-    ((lui.backend:ecl-oget node "addEventListener") (lui.backend:ecl-jsstring name) callback options)
+    ((lui.backend:ecl-oget node "addEventListener")
+     (lui.backend:ecl-jsstring name) callback options)
     (push (list node name callback) (input-session-listeners session)))
   (values))
 
@@ -89,17 +90,25 @@
 (fn (input-position-event event) ((session input-session) event kind &rest arguments)
   "Translate browser client coordinates into a LUI event relative to the host."
   (let ((rect ((lui.backend:ecl-oget (input-session-host session) "getBoundingClientRect"))))
-    (apply #'event-make :kind kind :x (- (lui.backend:ecl-oget event "clientX") (lui.backend:ecl-oget rect "left"))
-           :y (- (lui.backend:ecl-oget event "clientY") (lui.backend:ecl-oget rect "top")) arguments)))
+    (apply #'event-make :kind kind
+           :x (- (lui.backend:ecl-oget event "clientX") (lui.backend:ecl-oget rect "left"))
+           :y (- (lui.backend:ecl-oget event "clientY")
+                 (lui.backend:ecl-oget rect "top")) arguments)))
 
 (fn (input-pointer-event t) ((session input-session) event kind)
   "Queue pointer input and update the canvas cursor for its target."
-  (let ((input (input-position-event session event kind :buttons (lui.backend:ecl-oget event "buttons")
-                                     :button (if (= 2 (lui.backend:ecl-oget event "button")) :secondary :primary)
+  (let ((input (input-position-event session
+                                     event kind
+                                     :buttons (lui.backend:ecl-oget event "buttons")
+                                     :button (if (= 2 (lui.backend:ecl-oget event "button"))
+                                                 :secondary
+                                                 ;; else
+                                                 :primary)
                                      :clicks (max 1 (lui.backend:ecl-oget event "detail")))))
     (setf (lui.backend:ecl-oget (input-session-canvas session) "style" "cursor")
           (lui.backend:ecl-jsstring
-           (case (cursor-at (input-session-context session) (event-x input) (event-y input))
+           (case (cursor-at (input-session-context session) (event-x input)
+                            (event-y input))
              (:pointer "pointer") (:text "text")
              (:not-allowed "not-allowed")
              (:resize-horizontal "ew-resize")
@@ -109,10 +118,13 @@
 
 (fn (input-text t) ((session input-session) value)
   "Queue nonempty text supplied by browser editing or clipboard events."
-  (when (and value (not (eq value #j:null)) (not (eq value #j:undefined)))
+  (when (and value (not (eq value #j:null))
+             (not (eq value #j:undefined)))
     (let ((value (lui.backend:ecl-clstring value)))
       (unless (zerop (length value))
-        (input-send session (event-make :kind :text :value value :modifiers (input-session-modifiers session)))))))
+        (input-send session
+                    (event-make :kind :text :value value
+                                :modifiers (input-session-modifiers session)))))))
 
 (fn (dispose-input-session t) ((session input-session))
   "Remove listeners and the IME sink once, restoring the canvas and clipboard callback."
@@ -121,16 +133,18 @@
     (setf (input-session-alive session) nil)
     (dolist (listener (input-session-listeners session))
       (destructuring-bind (node name callback) listener
-        ((lui.backend:ecl-oget node "removeEventListener") (lui.backend:ecl-jsstring name) callback)))
+        ((lui.backend:ecl-oget node "removeEventListener")
+         (lui.backend:ecl-jsstring name) callback)))
     ((lui.backend:ecl-oget (input-session-sink session) "remove"))
     (if (eq (input-session-old-tab session) #j:null)
         ((lui.backend:ecl-oget (input-session-canvas session) "removeAttribute") #j"tabindex")
         ;; else
         ((lui.backend:ecl-oget (input-session-canvas session) "setAttribute") #j"tabindex"
          (input-session-old-tab session)))
-    (setf (lui.backend:ecl-oget (input-session-canvas session) "style" "touchAction") (input-session-old-touch session)
-                (lui.backend:ecl-oget (input-session-canvas session) "style" "cursor")
-                (input-session-old-cursor session))
+    (setf (lui.backend:ecl-oget (input-session-canvas session) "style"
+                                "touchAction") (input-session-old-touch session)
+                                (lui.backend:ecl-oget (input-session-canvas session) "style" "cursor")
+                                (input-session-old-cursor session))
     (setf (input-session-listeners session) nil (context-copy (input-session-context session))
           (input-session-old-copy session))))
 
@@ -148,8 +162,10 @@
         (lambda (value)
           (let ((clipboard (lui.backend:ecl-oget #j:navigator "clipboard")))
             (unless (eq clipboard #j:undefined)
-              (let ((promise ((lui.backend:ecl-oget clipboard "writeText") (lui.backend:ecl-jsstring value))))
-                ((lui.backend:ecl-oget promise "catch") (lambda (error) (declare (ignore error)))))))))
+              (let ((promise ((lui.backend:ecl-oget clipboard "writeText")
+                              (lui.backend:ecl-jsstring value))))
+                ((lui.backend:ecl-oget promise "catch")
+                 (lambda (error) (declare (ignore error)))))))))
   (values))
 
 (fn (listen-input-session (values)) ((session input-session))
@@ -158,24 +174,34 @@
            (dolist (binding bindings)
              (input-listen session node (car binding) (symbol-function (cdr binding))))))
     (attach (input-session-canvas session)
-            '(("focus" . handle-browser-focus) ("pointerleave" . handle-browser-pointerleave)))
+            '(("focus" . handle-browser-focus)
+              ("pointerleave" . handle-browser-pointerleave)))
     (attach (input-session-host session)
-            '(("contextmenu" . handle-browser-contextmenu) ("pointerdown" . handle-browser-pointerdown)
-              ("pointermove" . handle-browser-pointermove) ("pointerup" . handle-browser-pointerup)
-              ("pointercancel" . handle-browser-cancel) ("lostpointercapture" . handle-browser-cancel)
-              ("wheel" . handle-browser-wheel) ("keydown" . handle-browser-keydown)))
+            '(("contextmenu" . handle-browser-contextmenu)
+              ("pointerdown" . handle-browser-pointerdown)
+              ("pointermove" . handle-browser-pointermove)
+              ("pointerup" . handle-browser-pointerup)
+              ("pointercancel" . handle-browser-cancel)
+              ("lostpointercapture" . handle-browser-cancel)
+              ("wheel" . handle-browser-wheel)
+              ("keydown" . handle-browser-keydown)))
     (attach (input-session-sink session)
             '(("compositionstart" . handle-browser-compositionstart)
-              ("compositionend" . handle-browser-compositionend) ("beforeinput" . handle-browser-beforeinput)
-              ("input" . handle-browser-input) ("paste" . handle-browser-paste)
-              ("copy" . handle-browser-clipboard) ("cut" . handle-browser-clipboard) ("blur" . handle-browser-blur))))
+              ("compositionend" . handle-browser-compositionend)
+              ("beforeinput" . handle-browser-beforeinput)
+              ("input" . handle-browser-input)
+              ("paste" . handle-browser-paste)
+              ("copy" . handle-browser-clipboard)
+              ("cut" . handle-browser-clipboard)
+              ("blur" . handle-browser-blur))))
   (input-listen session #j:window "blur" #'handle-browser-window-blur)
   (values))
 
 (fn (handle-browser-focus t) ((session input-session) event)
   "Handle the browser focus event for this input session."
   (declare (ignore event))
-  (unless (input-session-page-scroll-p session) (input-focus-without-scroll (input-session-sink session))))
+  (unless (input-session-page-scroll-p session)
+    (input-focus-without-scroll (input-session-sink session))))
 
 (fn (handle-browser-contextmenu t) ((session input-session) event)
   "Replace the browser menu only when a widget supplies a LUI context menu."
@@ -214,22 +240,30 @@
       (unless touch (input-focus-without-scroll (input-session-sink session)))
       (setf (input-session-pointer session) (lui.backend:ecl-oget event "pointerId"))
       (unless (input-session-touch-native session)
-        ((lui.backend:ecl-oget (input-session-canvas session) "setPointerCapture") (input-session-pointer session))
+        ((lui.backend:ecl-oget (input-session-canvas session) "setPointerCapture")
+         (input-session-pointer session))
         (input-pointer-event session event :press)))))
 
 (fn (native-touch-selection-p boolean) ((session input-session) selection event)
   "Test whether this touch is extending native browser text selection."
-  (and (input-session-touch-native session) (not (eq selection #j:null))
+  (and (input-session-touch-native session)
+       (not (eq selection #j:null))
        (lui.backend:ecl-clbool
-        ((lui.backend:ecl-oget selection "containsNode") (lui.backend:ecl-oget event "target") #j:true))
+        ((lui.backend:ecl-oget selection "containsNode")
+         (lui.backend:ecl-oget event "target") #j:true))
        (not (lui.backend:ecl-clbool (lui.backend:ecl-oget selection "isCollapsed")))))
 
 (fn (resolve-touch-direction (values)) ((session input-session) (dx real) (dy real))
   "Resolve a pending gesture direction and cancel control activation when it becomes a pan."
-  (when (and (eq (input-session-touch-motion session) :pending) (>= (max (abs dx) (abs dy)) 8))
+  (when (and (eq (input-session-touch-motion session) :pending)
+             (>= (max (abs dx) (abs dy)) 8))
     (setf (input-session-touch-motion session)
-          (if (and (input-session-scroll-page session) (> (abs dy) (abs dx))) :pan :horizontal))
-    (when (and (eq (input-session-touch-motion session) :pan) (not (input-session-touch-native session)))
+          (if (and (input-session-scroll-page session) (> (abs dy) (abs dx)))
+              :pan
+              ;; else
+              :horizontal))
+    (when (and (eq (input-session-touch-motion session) :pan)
+               (not (input-session-touch-native session)))
       (input-send session (event-make :kind :cancel :buttons 0))))
   (values))
 
@@ -242,17 +276,23 @@
          (selection (#j:window:getSelection))
          (selecting (native-touch-selection-p session selection event)))
     ;; Wait for a direction; native text selection takes precedence over drag.
-    (when selecting (setf (input-session-touch-motion session) :selection))
+    (when selecting
+      (setf (input-session-touch-motion session) :selection))
     (resolve-touch-direction session dx dy)
 
     (case (input-session-touch-motion session)
-      (:pan (input-stop event)
-       (let ((elapsed (- (lui.backend:ecl-oget event "timeStamp") (input-session-touch-time session)))
+      (:pan
+       (input-stop event)
+       (let ((elapsed (- (lui.backend:ecl-oget event "timeStamp")
+                         (input-session-touch-time session)))
              (distance (- (input-session-touch-y session) y)))
-         (when (plusp elapsed) (setf (input-session-touch-velocity session) (/ distance elapsed)))
+         (when (plusp elapsed)
+           (setf (input-session-touch-velocity session) (/ distance elapsed)))
          (funcall (input-session-scroll-page session) distance)))
 
-      (:horizontal (unless (input-session-touch-native session) (input-pointer-event session event :move)))
+      (:horizontal
+       (unless (input-session-touch-native session)
+         (input-pointer-event session event :move)))
       (otherwise nil))
 
     ;; Keep the last resolved sample for the next movement and release fling.
@@ -267,7 +307,10 @@
                    (eq (lui.backend:ecl-oget event "target") (input-session-canvas session))))
     (return-from handle-browser-pointermove nil))
 
-  (if (input-session-touch-start session) (handle-touch-move session event) (input-pointer-event session event :move)))
+  (if (input-session-touch-start session)
+      (handle-touch-move session event)
+      ;; else
+      (input-pointer-event session event :move)))
 
 (fn (handle-browser-pointerup t) ((session input-session) event)
   "Handle the browser pointerup event for this input session."
@@ -276,20 +319,27 @@
     ;; Finish a page pan with velocity only when its last sample is recent.
     (when (eq (input-session-touch-motion session) :pan)
       (funcall (input-session-scroll-page session) 0
-               (if (< (- (lui.backend:ecl-oget event "timeStamp") (input-session-touch-time session)) 100)
+               (if (< (- (lui.backend:ecl-oget event "timeStamp")
+                         (input-session-touch-time session)) 100)
                    (input-session-touch-velocity session)
                    ;; else
                    0)))
 
     ;; Native selection and page pans must not activate the pressed control.
-    (unless (or (input-session-touch-native session) (eq (input-session-touch-motion session) :pan))
+    (unless (or (input-session-touch-native session)
+                (eq (input-session-touch-motion session) :pan))
       (input-pointer-event session event :release))
 
     ;; A tap focuses the editing sink without moving the browser page.
     (when (and (not (input-session-touch-native session))
-               (not (eq (input-session-touch-motion session) :pan)) (input-session-touch-start session)
-               (< (abs (- (car (input-session-touch-start session)) (lui.backend:ecl-oget event "clientX"))) 8)
-               (< (abs (- (cdr (input-session-touch-start session)) (lui.backend:ecl-oget event "clientY"))) 8))
+               (not (eq (input-session-touch-motion session) :pan))
+               (input-session-touch-start session)
+               (< (abs (-
+                        (car (input-session-touch-start session))
+                        (lui.backend:ecl-oget event "clientX"))) 8)
+               (< (abs (-
+                        (cdr (input-session-touch-start session))
+                        (lui.backend:ecl-oget event "clientY"))) 8))
       (let ((input (pending-session-context session))
             (position (input-position-event session event :release)))
         (input-focus-without-scroll (if
@@ -309,7 +359,8 @@
 
 (fn (handle-browser-cancel t) ((session input-session) event)
   "Handle pointer capture cancellation."
-  (when (and (input-session-pointer session) (input-current-p session event)) (input-cancel session)))
+  (when (and (input-session-pointer session) (input-current-p session event))
+    (input-cancel session)))
 
 (fn (handle-browser-pointerleave t) ((session input-session) event)
   "Handle the browser pointerleave event for this input session."
@@ -325,21 +376,38 @@
                               (1 16)
                               (2 (context-height (input-session-context session)))
                               (otherwise 1)))))
-      (if (and (input-session-page-scroll-p session) (input-session-scroll-page session))
+      (if (and (input-session-page-scroll-p session)
+               (input-session-scroll-page session))
           (funcall (input-session-scroll-page session) pixels)
           ;; else
-          (input-send session (input-position-event session event :scroll :scroll-mode
-                                                    (if (and (zerop mode) (< (abs delta) 20)) :immediate :smooth)
+          (input-send session (input-position-event session
+                                                    event :scroll :scroll-mode
+                                                    (if
+                                                     (and
+                                                      (zerop mode)
+                                                      (< (abs delta) 20))
+                                                     :immediate
+                                                     ;; else
+                                                     :smooth)
                                                     :value pixels))))))
 
 (fn (browser-key-command symbol) ((key string) editing meta control alt shift)
   "Resolve Readline commands and browser navigation key names."
-  (or (when (and editing (not meta) (not (and control alt))) (readline-key key :control control :alt alt :shift shift))
+  (or (when (and editing (not meta)
+                 (not (and control alt)))
+        (readline-key key :control control
+                      :alt alt :shift shift))
       (cdr (assoc key
-                  '(("ArrowLeft" . lui.key:left) ("ArrowRight" . lui.key:right)
-                    ("ArrowUp" . lui.key:up) ("ArrowDown" . lui.key:down) ("Home" . lui.key:home) ("End" . lui.key:end)
-                    ("PageUp" . lui.key:page-up) ("PageDown" . lui.key:page-down)
-                    ("Backspace" . lui.key:backspace) ("Delete" . lui.key:delete) ("Escape" . lui.key:escape))
+                  '(("ArrowLeft" . lui.key:left)
+                    ("ArrowRight" . lui.key:right)
+                    ("ArrowUp" . lui.key:up)
+                    ("ArrowDown" . lui.key:down)
+                    ("Home" . lui.key:home) ("End" . lui.key:end)
+                    ("PageUp" . lui.key:page-up)
+                    ("PageDown" . lui.key:page-down)
+                    ("Backspace" . lui.key:backspace)
+                    ("Delete" . lui.key:delete)
+                    ("Escape" . lui.key:escape))
                   :test #'string=))))
 
 (fn (send-browser-key t) ((session input-session) (event t) (key lui.key:key))
@@ -352,7 +420,9 @@
   (let ((translated (cond ((string= key "ContextMenu") lui.key:kb-menu)
                           ((string= key "F10") lui.key:f10))))
     (when translated
-      (when (and (or (eq translated lui.key:kb-menu) (= *event-modifiers* 1)) (%context-menu-focus-p context))
+      (when (and (or (eq translated lui.key:kb-menu)
+                     (= *event-modifiers* 1))
+                 (%context-menu-focus-p context))
         (send-browser-key session event translated))
       t)))
 
@@ -361,7 +431,8 @@
   (and (or (eq (lui.backend:ecl-oget event "target") (input-session-canvas session))
            (eq (lui.backend:ecl-oget event "target") (input-session-sink session)))
        (not (input-session-composing session))
-       (not (input-flag event "isComposing")) (not (eql 229 (lui.backend:ecl-oget event "keyCode")))))
+       (not (input-flag event "isComposing"))
+       (not (eql 229 (lui.backend:ecl-oget event "keyCode")))))
 
 (fn (handle-browser-keydown t) ((session input-session) event)
   "Handle the browser keydown event for this input session."
@@ -385,27 +456,35 @@
         ((browser-menu-key session event key input))
 
         ;; Clipboard shortcuts must reach browser clipboard events.
-        ((and editing (or control meta) (not alt) (member (string-downcase key) '("c" "v" "x") :test #'string=)))
+        ((and editing (or control meta) (not alt)
+              (member (string-downcase key) '("c" "v" "x") :test #'string=)))
 
         ;; Custom controls receive chords instead of browser default actions.
         (shortcut (send-browser-key session event shortcut))
 
         ;; Route navigation and activation while suppressing duplicate DOM actions.
         ((string= key "Tab")
-         (input-stop event) (input-send session (event-make :kind :tab :key (when shift lui.key:backward))))
-        ((or (string= key "Enter") (and (string= key " ") (activation-focused-p input))) (input-stop event)
-         (input-send session (event-make :kind :activate :key (if (string= key "Enter") lui.key:enter nil))))
-        (command (input-stop event)
-         (input-send session (event-make :kind :key :key (if (and editing shift)
-                                       (case command
-                                         (lui.key:left lui.key:shift-left)
-                                         (lui.key:right lui.key:shift-right)
-                                         (lui.key:home lui.key:shift-home)
-                                         (lui.key:end lui.key:shift-end)
-                                         (otherwise command))
+         (input-stop event)
+         (input-send session (event-make :kind :tab :key (when shift lui.key:backward))))
+        ((or (string= key "Enter")
+             (and (string= key " ")
+                  (activation-focused-p input)))
+         (input-stop event)
+         (input-send session (event-make :kind :activate :key (if (string= key "Enter")
+                                                                  lui.key:enter nil))))
+        (command
+         (input-stop event)
+         (input-send session (event-make
+                              :kind :key :key (if (and editing shift)
+                                                  (case command
+                                                    (lui.key:left lui.key:shift-left)
+                                                    (lui.key:right lui.key:shift-right)
+                                                    (lui.key:home lui.key:shift-home)
+                                                    (lui.key:end lui.key:shift-end)
+                                                    (otherwise command))
 
-                                       ;; else
-                                       command))))))))
+                                                  ;; else
+                                                  command))))))))
 
 (fn (handle-browser-compositionstart t) ((session input-session) event)
   "Handle the browser compositionstart event for this input session."
@@ -423,14 +502,16 @@
   (unless (or (input-session-composing session) (input-flag event "isComposing"))
     (input-stop event)
     ;; Composition text was committed by COMPOSITIONEND.
-    (unless (member (lui.backend:ecl-clstring (lui.backend:ecl-oget event "inputType"))
+    (unless (member
+             (lui.backend:ecl-clstring (lui.backend:ecl-oget event "inputType"))
              '("insertCompositionText" "insertFromComposition" "insertFromPaste") :test #'string=)
       (input-text session (lui.backend:ecl-oget event "data")))))
 
 (fn (handle-browser-input t) ((session input-session) event)
   "Handle the browser input event for this input session."
   (declare (ignore event))
-  (unless (input-session-composing session) (setf (lui.backend:ecl-oget (input-session-sink session) "value") #j"")))
+  (unless (input-session-composing session)
+    (setf (lui.backend:ecl-oget (input-session-sink session) "value") #j"")))
 
 (fn (handle-browser-paste t) ((session input-session) event)
   "Handle the browser paste event for this input session."
@@ -450,15 +531,19 @@
                    (lambda (value)
                      (setf copied t)
                      ((lui.backend:ecl-oget event "clipboardData" "setData")
-                      #j"text/plain" (lui.backend:ecl-jsstring value))))
-             (%copy-selection (input-session-context session) nodes
-              (or (context-selection (input-session-context session)) (%make-text-selection))))
+                      #j"text/plain"
+                      (lui.backend:ecl-jsstring value))))
+             (%copy-selection
+              (input-session-context session) nodes
+              (or (context-selection (input-session-context session))
+                  (%make-text-selection))))
         (setf (context-copy (input-session-context session)) original)))
     (when (and copied (text-field-focused-p (input-session-context session))
                (string= "cut" (lui.backend:ecl-clstring (lui.backend:ecl-oget event "type"))))
       (let ((state (gethash (context-focus (input-session-context session))
                             (context-state (input-session-context session)))))
-        (when (and (typep state 'edit-state) (/= (edit-state-anchor state) (edit-state-cursor state)))
+        (when (and (typep state 'edit-state)
+                   (/= (edit-state-anchor state) (edit-state-cursor state)))
           (input-send session (event-make :kind :key :key lui.key:backspace)))))))
 
 (fn (handle-browser-blur t) ((session input-session) event)
@@ -474,11 +559,14 @@
 
 (fn (install-input function) (host canvas (context context) (queue function) &key page-scroll-p scroll-page)
   "Install canvas input and one shared IME sink. Return an idempotent cleanup."
-  (let ((session (make-input-session :host host :canvas canvas :context
-                                     context :queue queue :page-scroll-p page-scroll-p
-                                     :scroll-page scroll-page :sink (#j:document:createElement #j"textarea")
-                                     :pending-root (context-root context) :old-copy (context-copy context)
-                                     :old-tab ((lui.backend:ecl-oget canvas "getAttribute") #j"tabindex")
+  (let ((session (make-input-session :host host :canvas canvas :context context
+                                     :queue queue :page-scroll-p page-scroll-p
+                                     :scroll-page scroll-page
+                                     :sink (#j:document:createElement #j"textarea")
+                                     :pending-root (context-root context)
+                                     :old-copy (context-copy context)
+                                     :old-tab ((lui.backend:ecl-oget canvas "getAttribute")
+                                               #j"tabindex")
                                      :old-touch (lui.backend:ecl-oget canvas "style" "touchAction")
                                      :old-cursor (lui.backend:ecl-oget canvas "style" "cursor"))))
     (configure-input-session session)
@@ -495,20 +583,29 @@
       (let ((label
              (cond
                ((and node (element-clickable-p node))
-                (or (element-accessible-name node) (princ-to-string (widget-key (context-focus context)))))
+                (or (element-accessible-name node)
+                    (princ-to-string (widget-key (context-focus context)))))
                ((widget-p widget)
                 (or (widget-accessible-name widget)
                     (let ((text (widget-text widget)))
-                      (if (plusp (length text)) text (princ-to-string (widget-key (context-focus context)))))))
+                      (if (plusp (length text)) text
+                          ;; else
+                          (princ-to-string (widget-key (context-focus context)))))))
                (t "Canvas application")))
-            (value (if (and widget (widget-p widget) (eq (widget-kind widget) :text-field))
+            (value (if (and widget (widget-p widget)
+                            (eq (widget-kind widget) :text-field))
                        (widget-display-value widget)
                        ;; else
                        "")))
         (setf (lui.backend:ecl-oget sink "spellcheck")
-              (if (and (widget-p widget) (widget-password-p widget)) #j:false #j:true))
+              (if (and (widget-p widget) (widget-password-p widget))
+                  #j:false
+                  ;; else
+                  #j:true))
         ((lui.backend:ecl-oget sink "setAttribute") #j"autocorrect" #j"off")
         ((lui.backend:ecl-oget sink "setAttribute") #j"autocapitalize" #j"off")
         ((lui.backend:ecl-oget sink "setAttribute") #j"aria-label" (lui.backend:ecl-jsstring label))
-        ((lui.backend:ecl-oget sink "setAttribute") #j"aria-valuetext" (lui.backend:ecl-jsstring value))
-        ((lui.backend:ecl-oget canvas "setAttribute") #j"aria-label" (lui.backend:ecl-jsstring label))))))
+        ((lui.backend:ecl-oget sink "setAttribute") #j"aria-valuetext"
+         (lui.backend:ecl-jsstring value))
+        ((lui.backend:ecl-oget canvas "setAttribute") #j"aria-label"
+         (lui.backend:ecl-jsstring label))))))

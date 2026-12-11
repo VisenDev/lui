@@ -1,38 +1,44 @@
 (defpackage #:%lui.example.daw-midi
   (:use #:cl)
-  (:export #:input #:list-inputs #:open-input #:close-input #:poll-input #:midi-error))
+  (:export #:input #:list-inputs #:open-input #:close-input #:poll-input
+           #:midi-error))
 (in-package #:%lui.example.daw-midi)
 
 (define-condition midi-error (error)
   ((message :initarg :message :reader midi-error-message))
-  (:report (lambda (condition stream) (write-string (midi-error-message condition) stream)))
+  (:report (lambda (condition stream)
+             (write-string (midi-error-message condition) stream)))
   (:documentation "A native MIDI library, device, or input operation failed."))
 
 (cffi:define-foreign-library rtmidi
-  (:darwin (:or "librtmidi.7.dylib" "librtmidi.6.dylib" "librtmidi.dylib"))
+    (:darwin (:or "librtmidi.7.dylib" "librtmidi.6.dylib" "librtmidi.dylib"))
   (:windows "rtmidi.dll")
   (:unix (:or "librtmidi.so.7" "librtmidi.so.6" "librtmidi.so")))
 
 ;; RtMidi 5/6 use two pointers before OK. The newer error-callback API adds
 ;; a third pointer. Select that layout by its exported API, never by SONAME.
-(cffi:defcstruct wrapper (object :pointer) (callback :pointer) (ok :bool) (message :pointer))
+(cffi:defcstruct wrapper
+    (object :pointer) (callback :pointer) (ok :bool) (message :pointer))
 (cffi:defcstruct callback-wrapper
-  (object :pointer) (callback :pointer) (error-callback :pointer)
-  (ok :bool) (message :pointer))
+    (object :pointer) (callback :pointer) (error-callback :pointer)
+    (ok :bool) (message :pointer))
 
 (defvar *library* nil "Lazily loaded so editing/export need no MIDI library.")
 (defvar *wrapper-type* '(:struct wrapper))
 
-(cffi:defcfun ("rtmidi_in_create" create-device) :pointer (api :int) (name :string) (queue-size :unsigned-int))
+(cffi:defcfun ("rtmidi_in_create" create-device) :pointer
+  (api :int) (name :string) (queue-size :unsigned-int))
 (cffi:defcfun ("rtmidi_in_free" free-device) :void (device :pointer))
-(cffi:defcfun ("rtmidi_open_port" open-port) :void (device :pointer) (index :unsigned-int) (name :string))
+(cffi:defcfun ("rtmidi_open_port" open-port) :void
+  (device :pointer) (index :unsigned-int) (name :string))
 (cffi:defcfun ("rtmidi_close_port" close-port) :void (device :pointer))
 (cffi:defcfun ("rtmidi_get_port_count" port-count) :unsigned-int (device :pointer))
 (cffi:defcfun ("rtmidi_get_port_name" port-name) :int
   (device :pointer) (index :unsigned-int) (buffer :pointer) (size :pointer))
 (cffi:defcfun ("rtmidi_in_ignore_types" ignore-types) :void
   (device :pointer) (sysex :bool) (timing :bool) (sense :bool))
-(cffi:defcfun ("rtmidi_in_get_message" get-message) :double (device :pointer) (buffer :pointer) (size :pointer))
+(cffi:defcfun ("rtmidi_in_get_message" get-message) :double
+  (device :pointer) (buffer :pointer) (size :pointer))
 
 (defstruct (input (:constructor make-input (device)))
   (device (cffi:null-pointer) :type cffi:foreign-pointer)
@@ -42,8 +48,11 @@
   "Load RtMidi only on demand; LUI_DAW_MIDI_LIBRARY can name its full path."
   (unless *library*
     (handler-case
-        (setf *library* (cffi:load-foreign-library (or (uiop:getenv "LUI_DAW_MIDI_LIBRARY") 'rtmidi)))
-      (error (condition) (error 'midi-error :message (format nil "Install the RtMidi shared library: ~A" condition))))
+        (setf *library*
+              (cffi:load-foreign-library (or (uiop:getenv "LUI_DAW_MIDI_LIBRARY") 'rtmidi)))
+      (error (condition)
+        (error 'midi-error :message
+               (format nil "Install the RtMidi shared library: ~A" condition))))
     (setf *wrapper-type*
           (if (cffi:foreign-symbol-pointer "rtmidi_set_error_callback" :library *library*)
               '(:struct callback-wrapper)
@@ -53,7 +62,8 @@
 
 (defun check-device (device)
   "Translate the C wrapper status before making another native call."
-  (when (cffi:null-pointer-p device) (error 'midi-error :message "RtMidi could not allocate an input."))
+  (when (cffi:null-pointer-p device)
+    (error 'midi-error :message "RtMidi could not allocate an input."))
   (unless (cffi:foreign-slot-value device *wrapper-type* 'ok)
     ;; Older RtMidi wrappers can retain a destroyed exception's message
     ;; pointer. Never dereference it, even to report an initialization error.
@@ -65,7 +75,9 @@
   (ensure-library)
   (let ((device (create-device 0 "LUI Pocket Studio" 4096)))
     (handler-case (check-device device)
-      (error (condition) (unless (cffi:null-pointer-p device) (free-device device)) (error condition)))))
+      (error (condition)
+        (unless (cffi:null-pointer-p device) (free-device device))
+        (error condition)))))
 
 (defun input-name (device index)
   "Read an input name with the size negotiated through RtMidi's C API."
@@ -74,7 +86,8 @@
     (port-name device index (cffi:null-pointer) size)
     (check-device device)
     (let ((length (cffi:mem-ref size :int)))
-      (unless (< 0 length 65536) (error 'midi-error :message "RtMidi returned an invalid name length."))
+      (unless (< 0 length 65536)
+        (error 'midi-error :message "RtMidi returned an invalid name length."))
       (cffi:with-foreign-object (buffer :char length)
         (port-name device index buffer size)
         (check-device device)
@@ -87,7 +100,8 @@
          (let* ((count (port-count device))
                 (names (make-array count :element-type 'string :initial-element "")))
            (check-device device)
-           (dotimes (index count) (setf (aref names index) (input-name device index)))
+           (dotimes (index count) (setf (aref names index)
+                                        (input-name device index)))
            names)
       (free-device device))))
 
@@ -124,14 +138,16 @@ No Lisp callback runs on a foreign thread. Limit work per frame to queue size."
   (cffi:with-foreign-objects ((buffer :unsigned-char 3) (size :size))
     (loop :repeat 4096
           :do (setf (cffi:mem-ref size :size) 3)
-              (let* ((delta (get-message (input-device input) buffer size))
-                     (length (cffi:mem-ref size :size)))
-                (check-device (input-device input))
-                (when (zerop length) (return))
-                (setf (input-seconds input) (if (input-seconds input) (+ (input-seconds input) (max 0 delta)) elapsed))
-                (when (= length 3)
-                  (funcall receiver (input-seconds input)
-                           (cffi:mem-aref buffer :unsigned-char 0)
-                           (cffi:mem-aref buffer :unsigned-char 1)
-                           (cffi:mem-aref buffer :unsigned-char 2))))))
+          (let* ((delta (get-message (input-device input) buffer size))
+                 (length (cffi:mem-ref size :size)))
+            (check-device (input-device input))
+            (when (zerop length) (return))
+            (setf (input-seconds input)
+                  (if (input-seconds input)
+                      (+ (input-seconds input) (max 0 delta)) elapsed))
+            (when (= length 3)
+              (funcall receiver (input-seconds input)
+                       (cffi:mem-aref buffer :unsigned-char 0)
+                       (cffi:mem-aref buffer :unsigned-char 1)
+                       (cffi:mem-aref buffer :unsigned-char 2))))))
   (values))

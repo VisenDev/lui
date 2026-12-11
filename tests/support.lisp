@@ -5,8 +5,8 @@
 
 (fn (test-lines (vector string)) ((text string) width)
   (wrap-lines text width
-                       (lambda (text start end)
-                         (declare (ignore text)) (- end start))))
+              (lambda (text start end)
+                (declare (ignore text)) (- end start))))
 
 (fn make-test-context ()
   "Create a compact layout fixture with deterministic character-count metrics.
@@ -20,11 +20,14 @@ This fixture measures declarations; it does not draw or emulate a terminal."
                         (length lines))))))
 
 (fn visible-node-p ((node element))
-  (let ((box (element-box node)) (clip (element-clip node)))
+  (let ((box (element-box node))
+        (clip (element-clip node)))
     (and (plusp (box-width box)) (plusp (box-height box))
          (plusp (box-width clip)) (plusp (box-height clip))
-         (< (max (box-x box) (box-x clip)) (min (+ (box-x box) (box-width box)) (+ (box-x clip) (box-width clip))))
-         (< (max (box-y box) (box-y clip)) (min (+ (box-y box) (box-height box)) (+ (box-y clip) (box-height clip)))))))
+         (< (max (box-x box) (box-x clip))
+            (min (+ (box-x box) (box-width box)) (+ (box-x clip) (box-width clip))))
+         (< (max (box-y box) (box-y clip))
+            (min (+ (box-y box) (box-height box)) (+ (box-y clip) (box-height clip)))))))
 
 (fn has-text-p ((context context) (text string) &key visible)
   "Inspect widget text in the solved tree, optionally requiring a visible clip.
@@ -48,7 +51,10 @@ This checks content and geometry, without asserting any backend's pixel output."
   (let ((count 0))
     (when (context-root context)
       (walk-elements (context-root context)
-                     (lambda (node) (when (and (widget-p (element-content node)) (visible-node-p node)) (incf count)))))
+                     (lambda (node)
+                       (when (and (widget-p (element-content node))
+                                  (visible-node-p node))
+                         (incf count)))))
     count))
 
 ;; Reuse a declaration site across frames spelled out separately in fixtures.

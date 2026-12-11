@@ -12,7 +12,8 @@
   (declare (ignore family weight)) font)
 
 (defstruct (engine-renderer (:include lui.protocols:renderer))
-  (commands (make-array 0 :element-type 'list :adjustable t :fill-pointer 0) :type (vector list)))
+  (commands (make-array 0 :element-type 'list :adjustable t :fill-pointer 0)
+            :type (vector list)))
 (defmethod lui.protocols:renderer-clip ((renderer engine-renderer) box)
   (vector-push-extend (list :clip box) (engine-renderer-commands renderer)))
 (defmethod lui.protocols:renderer-polygons
@@ -37,5 +38,6 @@
 
 (defun run-example ()
   "Render ordinary toolkit controls in an engine without any built-in backend."
-  (lui:run (lambda () (lui:column () (lui:label "Engine-owned loop") (lui:button "Launch")))
+  (lui:run (lambda ()
+             (lui:column () (lui:label "Engine-owned loop") (lui:button "Launch")))
            :backend :example-engine :width 320 :height 200))

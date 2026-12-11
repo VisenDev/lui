@@ -11,7 +11,9 @@
   (let ((box nil))
     (lui:walk-elements
      (lui:context-root context)
-     (lambda (node) (when (equal key (lui:widget-key (lui:element-id node))) (setf box (lui:element-box node)))))
+     (lambda (node)
+       (when (equal key (lui:widget-key (lui:element-id node)))
+         (setf box (lui:element-box node)))))
     (assert box)
     box))
 
@@ -35,7 +37,8 @@
                (lui:with-frame (context 1200 1200 :events events)
                  (%lui.example.daw-demo:draw session)))
              (pointer (kind beat pitch &optional (button :primary) (buttons 1))
-               (frame (list (pointer-event context session kind beat pitch :button button :buttons buttons))))
+               (frame (list (pointer-event context session kind beat pitch
+                                           :button button :buttons buttons))))
              (at (pitch beat) (note-at (current-track session) pitch beat)))
       (frame)
       (pointer :press 2.02 61)
@@ -157,7 +160,8 @@
       (frame)
       (%lui.example.daw-model:save-song (session-song session) "build/daw-boundary-test.lisp")
       (let ((loaded (%lui.example.daw-model:load-song "build/daw-boundary-test.lisp")))
-        (assert (= 1/8 (note-duration (note-at (aref (song-tracks loaded) 0) 61 127/8))))))))
+        (assert (= 1/8 (note-duration
+                        (note-at (aref (song-tracks loaded) 0) 61 127/8))))))))
 
 (defun test-idle-note-inspector ()
   "Opening an inspector on an off-grid note must not quantize or dirty it."
@@ -232,7 +236,8 @@
   "Decode PCM samples using the existing independent audio test helper."
   (with-open-file (stream path :element-type '(unsigned-byte 8))
     (file-position stream 44)
-    (let ((samples (make-array (/ (- (file-length stream) 44) 2) :element-type '(signed-byte 16))))
+    (let ((samples (make-array (/ (- (file-length stream) 44) 2)
+                               :element-type '(signed-byte 16))))
       (dotimes (index (length samples))
         (let ((word (+ (read-byte stream) (* 256 (read-byte stream)))))
           (setf (aref samples index) (if (> word 32767) (- word 65536) word))))
@@ -253,7 +258,8 @@
 
 (defun test-cycle-playback ()
   "Run multiple real SDL cycles, then resume from a different cursor."
-  (let ((session (make-editor-session :song (make-song :beats 4 :tempo 240) :cycle-p t :cycle-start 0 :cycle-end 1)))
+  (let ((session (make-editor-session :song (make-song :beats 4 :tempo 240)
+                                      :cycle-p t :cycle-start 0 :cycle-end 1)))
     (unwind-protect
          (progn
            (%lui.example.daw-demo:play-song session)
@@ -267,7 +273,8 @@
            (%lui.example.daw-demo:play-song session)
            (assert (= 2 (session-play-start session)))
            (assert (= 4 (session-play-end session)))
-           (assert (= 44100 (%lui.example.daw-audio:player-frames (%lui.example.daw-demo:session-player session)))))
+           (assert (= 44100 (%lui.example.daw-audio:player-frames
+                             (%lui.example.daw-demo:session-player session)))))
       (%lui.example.daw-demo:close-session session))))
 
 (defun test-save-shortcut ()
@@ -282,12 +289,14 @@
          (progn
            (lui:with-frame (context 1200 1200)
              (%lui.example.daw-demo:draw session))
-           (setf (lui:context-focus context) (lui:widget-id :track-name context))
+           (setf (lui:context-focus context)
+                 (lui:widget-id :track-name context))
            (lui:reset-editor :track-name "Keys")
            (lui:with-frame
                (context 1200 1200 :events
                         (list (lui.protocols:event-make :kind :text :value "x")
-                              (lui.protocols:event-make :kind :key :key lui.key:s :modifiers 2)))
+                              (lui.protocols:event-make :kind :key :key lui.key:s
+                                                        :modifiers 2)))
              (%lui.example.daw-demo:draw session))
            (assert (probe-file path))
            (assert (string= "Keysx"
@@ -301,7 +310,8 @@
   (let* ((session (make-editor-session))
          (context (%lui.tests.support:make-test-context))
          (lui:*context* context))
-    (setf (lui:context-on-close context) (lambda () (%lui.example.daw-demo:request-session-close session)))
+    (setf (lui:context-on-close context)
+          (lambda () (%lui.example.daw-demo:request-session-close session)))
     (assert (lui.protocols:backend-close-p context t))
     (edit-note session 70 2)
     (assert (not (lui.protocols:backend-close-p context t)))
@@ -313,7 +323,8 @@
     (lui.protocols:backend-close-p context t)
     (with-open-file (stream "build/daw-close-blocker" :direction :output :if-exists :supersede)
       (write-line "This file cannot be a directory." stream))
-    (setf (%lui.example.daw-demo:session-path session) "build/daw-close-blocker/project")
+    (setf (%lui.example.daw-demo:session-path session)
+          "build/daw-close-blocker/project")
     (%lui.example.daw-demo:resolve-close session :confirm)
     (assert (session-dirty-p session))
     (assert (eq :close (session-pending session)))
@@ -398,21 +409,24 @@
          (lambda (node)
            (case (lui:widget-key (lui:element-id node))
              (:track-header (push (lui:element-box node) headers))
-             (:arrangement-lane (push (lui:element-box node) lanes)))))
+             (:arrangement-lane
+              (push (lui:element-box node) lanes)))))
         (assert (= 3 (length headers) (length lanes)))
         (loop :for header :in headers :for lane :in lanes
               :do (assert (plusp (lui.protocols:box-width lane)))
-                  (assert (<= (+ (lui.protocols:box-x header) (lui.protocols:box-width header))
-                              (lui.protocols:box-x lane)))
-                  (assert (<= (lui.protocols:box-y lane) (lui.protocols:box-y header)))
-                  (assert (<= (+ (lui.protocols:box-y header) (lui.protocols:box-height header))
-                              (+ (lui.protocols:box-y lane) (lui.protocols:box-height lane)))))))))
+              (assert (<= (+ (lui.protocols:box-x header) (lui.protocols:box-width header))
+                          (lui.protocols:box-x lane)))
+              (assert (<= (lui.protocols:box-y lane) (lui.protocols:box-y header)))
+              (assert (<= (+ (lui.protocols:box-y header) (lui.protocols:box-height header))
+                          (+ (lui.protocols:box-y lane) (lui.protocols:box-height lane)))))))))
 
 (defun test-responsive-layout ()
   "Use native text metrics to catch overflow and focus loss during resizing."
   (let* ((font (lui.protocols:font-open))
          (renderer (lui.protocols:renderer-make :font font))
-         (context (lui:make-context :measure (lambda (widget width) (lui:%measure-widget renderer widget width))))
+         (context (lui:make-context
+                   :measure (lambda (widget width)
+                              (lui:%measure-widget renderer widget width))))
          (lui:*context* context)
          (session (%lui.example.daw-state:make-session))
          (lui.protocols:*unit* 8)
@@ -429,7 +443,8 @@
     (dotimes (toggle 2)
       (lui:with-frame
           (context 1200 880 :events
-                   (list (lui.protocols:event-make :kind :activate :id (lui:widget-id :daw-details context))))
+                   (list (lui.protocols:event-make
+                          :kind :activate :id (lui:widget-id :daw-details context))))
         (%lui.example.daw-demo:draw session))
       (assert (eql (zerop toggle) (%lui.tests.support:has-text-p context "Refresh devices"))))
     (setf (%lui.example.daw-model:track-name (current-track session))
@@ -440,45 +455,47 @@
           (vector "A very long MIDI device name with many descriptive words"))
     (unwind-protect
          (progn
-         (dolist (width '(1200 800 640 480 320 1800 640))
-           (lui:with-frame (context width 360)
+           (dolist (width '(1200 800 640 480 320 1800 640))
+             (lui:with-frame (context width 360)
+               (%lui.example.daw-demo:draw session))
+             (if focus
+                 (assert (equal focus (lui:context-focus context)))
+                 (setf focus (lui:widget-id :track-name context)
+                       (lui:context-focus context) focus))
+             (lui:walk-elements
+              (lui:context-root context)
+              (lambda (node)
+                (let ((box (lui:element-box node)))
+                  (assert (>= (lui.protocols:box-x box) 0))
+                  (assert (<= (+ (lui.protocols:box-x box) (lui.protocols:box-width box))
+                              (+ width 0.01))))))
+             ;; A short window must still expose file actions by scrolling.
+             (lui:with-frame (context width 360)
+               (lui:scroll-to :daw-page 0 100000)
+               (%lui.example.daw-demo:draw session))
+             (lui:with-frame (context width 360)
+               (%lui.example.daw-demo:draw session))
+             (assert (%lui.tests.support:visible-text-p context "Export MP3"))
+             (lui:with-frame (context width 360)
+               (lui:scroll-to :daw-page 0 0)
+               (%lui.example.daw-demo:draw session)))
+           (setf (session-pending session) :close)
+           (lui:with-frame (context 320 240)
              (%lui.example.daw-demo:draw session))
-           (if focus
-               (assert (equal focus (lui:context-focus context)))
-               (setf focus (lui:widget-id :track-name context)
-                     (lui:context-focus context) focus))
            (lui:walk-elements
-            (lui:context-root context)
+            (lui:context-modal context)
             (lambda (node)
-              (let ((box (lui:element-box node)))
-                (assert (>= (lui.protocols:box-x box) 0))
-                (assert (<= (+ (lui.protocols:box-x box) (lui.protocols:box-width box)) (+ width 0.01))))))
-           ;; A short window must still expose file actions by scrolling.
-           (lui:with-frame (context width 360)
-             (lui:scroll-to :daw-page 0 100000)
-             (%lui.example.daw-demo:draw session))
-           (lui:with-frame (context width 360)
-             (%lui.example.daw-demo:draw session))
-           (assert (%lui.tests.support:visible-text-p context "Export MP3"))
-           (lui:with-frame (context width 360)
-             (lui:scroll-to :daw-page 0 0)
-             (%lui.example.daw-demo:draw session)))
-         (setf (session-pending session) :close)
-         (lui:with-frame (context 320 240)
-           (%lui.example.daw-demo:draw session))
-         (lui:walk-elements
-          (lui:context-modal context)
-          (lambda (node)
-            (let ((widget (lui:element-content node))
-                  (box (lui:element-box node))
-                  (clip (lui:element-clip node)))
-              (when (and (lui:widget-p widget) (eq (lui:widget-kind widget) :button))
-                (assert (<= (lui.protocols:box-x clip) (lui.protocols:box-x box)))
-                (assert (<= (lui.protocols:box-y clip) (lui.protocols:box-y box)))
-                (assert (<= (+ (lui.protocols:box-x box) (lui.protocols:box-width box))
-                            (+ (lui.protocols:box-x clip) (lui.protocols:box-width clip))))
-                (assert (<= (+ (lui.protocols:box-y box) (lui.protocols:box-height box))
-                            (+ (lui.protocols:box-y clip) (lui.protocols:box-height clip)))))))))
+              (let ((widget (lui:element-content node))
+                    (box (lui:element-box node))
+                    (clip (lui:element-clip node)))
+                (when (and (lui:widget-p widget)
+                           (eq (lui:widget-kind widget) :button))
+                  (assert (<= (lui.protocols:box-x clip) (lui.protocols:box-x box)))
+                  (assert (<= (lui.protocols:box-y clip) (lui.protocols:box-y box)))
+                  (assert (<= (+ (lui.protocols:box-x box) (lui.protocols:box-width box))
+                              (+ (lui.protocols:box-x clip) (lui.protocols:box-width clip))))
+                  (assert (<= (+ (lui.protocols:box-y box) (lui.protocols:box-height box))
+                              (+ (lui.protocols:box-y clip) (lui.protocols:box-height clip)))))))))
       (lui.protocols:font-close font))))
 
 (defun test-track-context-menu ()
@@ -509,8 +526,12 @@
                (let* ((box (widget-box context key))
                       (x (+ (lui.protocols:box-x box) (/ (lui.protocols:box-width box) 2)))
                       (y (+ (lui.protocols:box-y box) (/ (lui.protocols:box-height box) 2))))
-                 (frame (list (lui.protocols:event-make :kind :press :button :primary :buttons 1 :x x :y y)))
-                 (frame (list (lui.protocols:event-make :kind :release :button :primary :buttons 0 :x x :y y))))))
+                 (frame (list (lui.protocols:event-make
+                               :kind :press :button :primary :buttons 1
+                               :x x :y y)))
+                 (frame (list (lui.protocols:event-make
+                               :kind :release :button :primary :buttons 0
+                               :x x :y y))))))
       (open-menu)
       (assert (%lui.tests.support:has-text-p context "Remove track…"))
       (activate :track-menu-mute)

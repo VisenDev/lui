@@ -28,10 +28,13 @@
   (lui.protocols:backend-update backend 400 200 draw)
   (assert (lui.protocols:backend-ready-p backend))
   (assert (eq :tab (lui.protocols:event-kind (key-event input :tab nil))))
-  (assert (eq lui.key:backward (lui.protocols:event-key (key-event input :tab '(:shift)))))
+  (assert (eq lui.key:backward
+              (lui.protocols:event-key (key-event input :tab '(:shift)))))
   (lui:focus-widget field-id)
-  (assert (eq lui.key:copy (lui.protocols:event-key (key-event input :c '(:control)))))
-  (assert (eq lui.key:shift-left (lui.protocols:event-key (key-event input :left '(:shift)))))
+  (assert (eq lui.key:copy
+              (lui.protocols:event-key (key-event input :c '(:control)))))
+  (assert (eq lui.key:shift-left
+              (lui.protocols:event-key (key-event input :left '(:shift)))))
   (assert (null (key-event input :space nil)))
   (lui:focus-widget button-id)
   (assert (eq :activate (lui.protocols:event-kind (key-event input :space nil))))

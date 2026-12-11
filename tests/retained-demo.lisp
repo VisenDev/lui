@@ -13,7 +13,8 @@
              (id (lui:element-id node)))
          (when (and (lui:widget-p widget)
                     (equal key (lui:widget-key id))
-                    (or (null value) (equal value (lui:widget-value widget))))
+                    (or (null value)
+                        (equal value (lui:widget-value widget))))
            (setf found id)))))
     (assert found)
     found))
@@ -21,10 +22,10 @@
 (defun check-appearance (context toolkit palette)
   "Check rendered widget styles and the root's resolved palette background."
   (let ((expected
-          (lui:with-toolkit (toolkit)
-            (lui:with-palette (palette)
-              (let ((colors (lui:toolkit-palette)))
-                (getf colors :window-background (getf colors :background)))))))
+         (lui:with-toolkit (toolkit)
+           (lui:with-palette (palette)
+             (let ((colors (lui:toolkit-palette)))
+               (getf colors :window-background (getf colors :background)))))))
     (lui:walk-elements
      (lui:context-root context)
      (lambda (node)

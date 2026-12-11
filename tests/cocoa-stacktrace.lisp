@@ -8,7 +8,8 @@
 (in-package #:%lui.tests.cocoa-stacktrace)
 
 (fn trace-value ()
-  (lui.backend:cocoa-message lui.backend:cocoa-object (lui.backend:cocoa-objc-class "NSThread") "callStackSymbols"))
+  (lui.backend:cocoa-message lui.backend:cocoa-object
+                             (lui.backend:cocoa-objc-class "NSThread") "callStackSymbols"))
 
 (fn trace-count ((count integer) &optional null-p)
   (sb-alien:alien-funcall
@@ -37,7 +38,8 @@
                  (lambda ()
                    (dolist (null-p '(nil t nil))
                      (trace-count 0 null-p)
-                     (assert (= 1 (lui.backend:cocoa-message sb-alien:unsigned-long (trace-value) "count"))))
+                     (assert (= 1 (lui.backend:cocoa-message sb-alien:unsigned-long
+                                                             (trace-value) "count"))))
                    (assert lui.backend:*cocoa-stacktrace-reported-p*)
                    (trace-count 5)
                    (let ((trace (trace-value)))
@@ -45,11 +47,13 @@
                      (assert (= (sb-sys:sap-int trace)
                                 (sb-sys:sap-int
                                  (sb-alien:alien-funcall
-                                  (sb-alien:extern-alien "test_original" (function lui.backend:cocoa-object)))))))
+                                  (sb-alien:extern-alien "test_original"
+                                                         (function lui.backend:cocoa-object)))))))
                    (let ((entered nil))
                      (assert (eq :blocked
                                  (handler-case
-                                     (lui.backend:cocoa-call-with-stacktrace-guard (lambda () (setf entered t)))
+                                     (lui.backend:cocoa-call-with-stacktrace-guard
+                                      (lambda () (setf entered t)))
                                    (error () :blocked))))
                      (assert (null entered)))
                    :returned))))
@@ -59,7 +63,8 @@
       (assert at)
       (assert (null (search "placeholder" diagnostic :start2 (1+ at))))))
   (dolist (exit '(:throw :error))
-    (let ((before (drains)) (entered nil))
+    (let ((before (drains))
+          (entered nil))
       (assert (eq :escaped
                   (catch 'leave
                     (handler-case
@@ -80,39 +85,47 @@
     (unwind-protect
          (sb-alien:with-alien-callable
              ((observe sb-alien:int ()
-                       (assert (null (intersection traps (getf (sb-int:get-floating-point-modes) :traps))))
+                       (assert (null (intersection
+                                      traps (getf (sb-int:get-floating-point-modes) :traps))))
                        (incf observed)
                        (sb-int:set-floating-point-modes :rounding-mode :zero)
                        1))
            (sb-alien:alien-funcall
-            (sb-alien:extern-alien "test_observer" (function sb-alien:void lui.backend:cocoa-object))
+            (sb-alien:extern-alien "test_observer"
+                                   (function sb-alien:void lui.backend:cocoa-object))
             (sb-alien:alien-sap observe))
-           (sb-int:set-floating-point-modes :traps traps :current-exceptions nil :accrued-exceptions nil)
+           (sb-int:set-floating-point-modes
+            :traps traps :current-exceptions nil :accrued-exceptions nil)
            (let ((before (sb-int:get-floating-point-modes)))
              (trace-count 3)
              (lui.backend:cocoa-call-with-stacktrace-guard (lambda () (trace-value)))
              (assert (= observed 1))
              (assert (equal before (sb-int:get-floating-point-modes)))))
       (sb-alien:alien-funcall
-       (sb-alien:extern-alien "test_observer" (function sb-alien:void lui.backend:cocoa-object)) (sb-sys:int-sap 0))
+       (sb-alien:extern-alien "test_observer"
+                              (function sb-alien:void lui.backend:cocoa-object)) (sb-sys:int-sap 0))
       (apply #'sb-int:set-floating-point-modes original))))
 
 (fn counter ((which integer))
-  (sb-alien:alien-funcall (sb-alien:extern-alien "test_counter" (function sb-alien:int sb-alien:int)) which))
+  (sb-alien:alien-funcall
+   (sb-alien:extern-alien "test_counter" (function sb-alien:int sb-alien:int)) which))
 
 (fn last-fill ()
-  (sb-alien:alien-funcall (sb-alien:extern-alien "test_last_fill" (function lui.backend:cocoa-object))))
+  (sb-alien:alien-funcall
+   (sb-alien:extern-alien "test_last_fill" (function lui.backend:cocoa-object))))
 
 (fn test-selector-cache ()
   (let ((before (counter 0)))
     (let ((lui.backend:*cocoa-selectors* (make-hash-table :test 'equal)))
       (let ((first (lui.backend:cocoa-selector "fixtureCacheSelector")))
-        (assert (lui.backend:cocoa-same-object-p first (lui.backend:cocoa-selector (copy-seq "fixtureCacheSelector"))))
+        (assert (lui.backend:cocoa-same-object-p
+                 first (lui.backend:cocoa-selector (copy-seq "fixtureCacheSelector"))))
         (assert (= (1+ before) (counter 0)))))
     (let ((lui.backend:*cocoa-selectors* (make-hash-table :test 'equal)))
       (lui.backend:cocoa-selector "fixtureCacheSelector")
       (assert (= (+ before 2) (counter 0)))))
-  (let ((lui.backend:*cocoa-selectors* nil) (before (counter 0)))
+  (let ((lui.backend:*cocoa-selectors* nil)
+        (before (counter 0)))
     (lui.backend:cocoa-selector "fixtureCacheSelector")
     (lui.backend:cocoa-selector "fixtureCacheSelector")
     (assert (= (+ before 2) (counter 0)))))
@@ -122,13 +135,19 @@
          (lui.backend:*cocoa-app* (lui.backend:cocoa-make-cocoa-app))
          (lui.backend:*cocoa-selectors* (make-hash-table :test 'equal))
          (cache (lui.backend:cocoa-app-text-paths lui.backend:*cocoa-app*))
-         (builds (counter 1)) (retains (counter 2)) (releases (counter 3))
-         (fills (counter 4)) (translates (counter 7)) (concats (counter 8))
+         (builds (counter 1))
+         (retains (counter 2))
+         (releases (counter 3))
+         (fills (counter 4))
+         (translates (counter 7))
+         (concats (counter 8))
          (color (symbol-function 'lui.backend:cocoa-color)))
     (unwind-protect
          (progn
            (lui.backend:cocoa-text font "AV" 10 20 "#000000")
-           (let ((path (last-fill)) (moves (counter 5)) (lines (counter 6)))
+           (let ((path (last-fill))
+                 (moves (counter 5))
+                 (lines (counter 6)))
              ;; Position and color belong to the draw, not the cached geometry.
              (lui.backend:cocoa-text font (copy-seq "AV") 100 -30 "#ff0000")
              (assert (lui.backend:cocoa-same-object-p path (last-fill)))
@@ -187,7 +206,8 @@
          (lui.backend:*cocoa-app* (lui.backend:cocoa-make-cocoa-app))
          (lui.backend:*cocoa-selectors* (make-hash-table :test 'equal))
          (cache (lui.backend:cocoa-app-text-paths lui.backend:*cocoa-app*))
-         (retains (counter 2)) (releases (counter 3)))
+         (retains (counter 2))
+         (releases (counter 3)))
     (unwind-protect
          (progn
            (dotimes (i 256)
@@ -211,7 +231,9 @@
   (let* ((lui.backend:*cocoa-app* (lui.backend:cocoa-make-cocoa-app))
          (cache (lui.backend:cocoa-app-shape-paths lui.backend:*cocoa-app*))
          (contours '#(#((0 . 0) (40 . 0) (40 . 20) (0 . 20))))
-         (builds (counter 1)) (retains (counter 2)) (releases (counter 3)))
+         (builds (counter 1))
+         (retains (counter 2))
+         (releases (counter 3)))
     (unwind-protect
          (let ((path (lui.backend:cocoa-cached-shape contours)))
            (dotimes (frame 100)

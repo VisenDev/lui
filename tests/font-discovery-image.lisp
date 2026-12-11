@@ -8,8 +8,10 @@
   (asdf:load-system "zpb-ttf")
   (let* ((*features* (cons :darwin (remove :linux *features*)))
          (dependency
-           (find-if (lambda (entry) (and (consp entry) (equal "font-discovery" (third entry))))
-                    (asdf:system-depends-on (asdf:find-system "lui/font")))))
+          (find-if (lambda (entry)
+                     (and (consp entry)
+                          (equal "font-discovery" (third entry))))
+                   (asdf:system-depends-on (asdf:find-system "lui/font")))))
     (assert dependency)
     (assert (not (uiop:featurep (second dependency))))
     (load "modules/05-font/01-package.lisp")
