@@ -365,3 +365,56 @@ Final combined UI campaigns with the recorded source hash:
   Final expressions: 18569/26107 (71.13%).
   Final branch outcomes: 2137/3470 (61.59%).
   48 instrumented module files; six uninstrumented.
+
+Aggressive retained UI campaign (2026-12-11)
+------------------------------------------
+Source SHA-256, tests/ui-fuzz.lisp:
+  b4b3d0c4723ddd4d81f9bf74f4b2edfb564f3abae9bad63cf83703ec895733a0
+
+The generator now forces a deep branch and bounds total generated controls.
+UI_FUZZ_DEPTH/UI_FUZZ_FRAMES/UI_FUZZ_NODES default to 6/200/96; table wrappers
+are additional nodes. It samples vector/list/single-node children, object/key
+identities, fractional/deferred spacing, bounded sizing, focus/scroll options,
+font/paint options, canvas circles, and 17 leaf kinds. It switches controlled
+and owned values and dispatches function/symbol callbacks. Each frame carries
+up to 16 mixed input events, with resize, visibility, order and option changes.
+Calendar today is fixed during random cases; replay output includes parameters.
+Directed cases cover calendar year/month/day navigation at boundary years,
+measure-label widths, unknown adapters, malformed graphs, and frame recovery.
+Existing deliberately corrupted geometry tests still verify oracle rejection.
+
+Completed campaigns on the recorded final source:
+  UI_FUZZ_NATIVE=1 UI_FUZZ_DEPTH=12 UI_FUZZ_FRAMES=500 UI_FUZZ_NODES=128
+    make test-ui-fuzz FUZZ_SEED=1100000 FUZZ_CASES=500: PASS.
+    Maximum actual depth 31, nodes 209; 41,318 callbacks.
+  UI_FUZZ_DEPTH=24 UI_FUZZ_FRAMES=1000 UI_FUZZ_NODES=192
+    make test-ui-fuzz FUZZ_SEED=1200000 FUZZ_CASES=500: PASS.
+    Maximum actual depth 53, nodes 313; 76,835 callbacks.
+  UI_FUZZ_NATIVE=1 UI_FUZZ_DEPTH=8 UI_FUZZ_FRAMES=200
+    CCACHE_DIR=/tmp/lui-coverage-ccache make test-coverage
+    COVERAGE_HOST=1 FUZZ_SEED=2000000000 FUZZ_CASES=1000: PASS.
+    Maximum actual depth 25, nodes 164; 35,605 callbacks.
+  Total: 2,000 trees and 950,000 randomized frames, plus initial layouts,
+  semantic probes and directed cases. Earlier development campaigns also passed
+  1.3 million frames, reaching depth 57; those used an intermediate test source.
+
+Coverage comparison at the same 1,000-case coverage sample size:
+  Overall expressions: 18569 -> 18630 / 26107 (71.13% -> 71.36%).
+  Overall branch outcomes: 2137 -> 2134 / 3470 (61.59% -> 61.50%).
+  Retained expressions: 267 -> 278 / 532; branches unchanged at 42 / 164.
+  Immediate facade expressions: 3005 -> 3037 / 3318; branches 403 -> 405 / 462.
+  Draw branches: 372 -> 368 / 398; Garnet branches: 36 -> 35 / 36.
+  The changed random distribution gains runtime paths but does not subsume the
+  previous painter sample. Retained totals also include macro/structure/load-time
+  forms whose hits are reset before runtime tests. These are not line coverage,
+  and the six previously uninstrumented platform/browser files remain excluded.
+
+No library invariant violation or library defect was found. An unsupported font
+family in the developing generator was corrected to valid families; assertions
+and geometry tolerances were not weakened. Native mode uses actual font assets,
+measurement and painters through a test renderer, not complete UI pixel checks.
+Passing bounded generated inputs cannot establish correctness for every possible
+UI/input or custom callback. Real AppKit and Win32 runtime testing is still
+required on those operating systems.
+Validation: make lint, make docs-pages, and make test-docs: PASS (six offline
+browser tests). Generated documentation was unchanged. No module sources changed.
