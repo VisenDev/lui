@@ -3,12 +3,8 @@
 (fn (qt-bevel t) ((renderer renderer) (widget widget) (box box)
                   &optional ((recessed boolean) nil) ((disabled boolean) nil))
   "Paint a Qt-style raised or recessed surface."
-  (let ((light (widget-color widget (if disabled :disabled-bevel-light
-                                        ;; else
-                                        :bevel-light)))
-        (dark (widget-color widget (if disabled :disabled-bevel-dark
-                                       ;; else
-                                       :bevel-dark)))
+  (let ((light (widget-color widget (if disabled :disabled-bevel-light :bevel-light)))
+        (dark (widget-color widget (if disabled :disabled-bevel-dark :bevel-dark)))
         (x (box-x box))
         (y (box-y box))
         (width (box-width box))

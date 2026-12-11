@@ -1,14 +1,12 @@
 (defpackage #:lui.retained
   (:use #:cl)
   (:nicknames #:luir)
-  (:export
-   #:button #:button-accent #:button-accessible-name #:button-background
+  (:export #:button #:button-accent #:button-accessible-name #:button-background
    #:button-disabled-p #:button-font-family #:button-font-size
    #:button-font-weight #:button-foreground #:button-frost #:button-height
    #:button-id #:button-offset-x #:button-offset-y #:button-on-activate
    #:button-opacity #:button-p #:button-padding #:button-painter
-   #:button-palette #:button-position #:button-radius
-   #:button-terminal-border #:button-terminal-label #:button-text
+   #:button-palette #:button-position #:button-radius #:button-terminal-border #:button-terminal-label #:button-text
    #:button-visible-p #:button-width #:canvas #:canvas-accent
    #:canvas-accessible-name #:canvas-background #:canvas-commands
    #:canvas-disabled-p #:canvas-font-family #:canvas-font-size
@@ -31,25 +29,19 @@
    #:checkbox-opacity #:checkbox-p #:checkbox-padding #:checkbox-painter
    #:checkbox-palette #:checkbox-position #:checkbox-radius
    #:checkbox-terminal-border #:checkbox-terminal-label #:checkbox-text
-   #:checkbox-value #:checkbox-visible-p #:checkbox-width #:children
-   #:use-owned-value #:column
-   #:column-accessible-name #:column-align #:column-children
-   #:column-clickable-p #:column-clip-p #:column-cross-align
+   #:checkbox-value #:checkbox-visible-p #:checkbox-width #:children #:use-owned-value #:column
+   #:column-accessible-name #:column-align #:column-children #:column-clickable-p #:column-clip-p #:column-cross-align
    #:column-disabled-p #:column-gap #:column-height #:column-id
    #:column-interactive-p #:column-keyboard-focus-p #:column-offset-x
    #:column-offset-y #:column-on-activate #:column-p #:column-padding
    #:column-pointer-focus-p #:column-position #:column-scroll-p
-   #:column-scrollbar-p #:column-scrollbar-width #:column-visible-p
-   #:column-width #:date-picker #:date-picker-accent
-   #:date-picker-accessible-name #:date-picker-background
-   #:date-picker-disabled-p #:date-picker-default-value
-   #:date-picker-font-family
-   #:date-picker-font-size #:date-picker-font-weight #:date-picker-foreground
+   #:column-scrollbar-p #:column-scrollbar-width #:column-visible-p #:column-width #:date-picker #:date-picker-accent
+   #:date-picker-accessible-name #:date-picker-background #:date-picker-disabled-p #:date-picker-default-value
+   #:date-picker-font-family #:date-picker-font-size #:date-picker-font-weight #:date-picker-foreground
    #:date-picker-frost #:date-picker-height #:date-picker-id
    #:date-picker-offset-x #:date-picker-offset-y #:date-picker-on-change
    #:date-picker-opacity #:date-picker-p #:date-picker-padding
-   #:date-picker-painter #:date-picker-palette #:date-picker-position
-   #:date-picker-radius #:date-picker-terminal-border
+   #:date-picker-painter #:date-picker-palette #:date-picker-position #:date-picker-radius #:date-picker-terminal-border
    #:date-picker-terminal-label #:date-picker-value #:date-picker-visible-p
    #:date-picker-width #:draw #:gauge #:gauge-accent #:gauge-accessible-name
    #:gauge-background #:gauge-disabled-p #:gauge-font-family
@@ -64,8 +56,7 @@
    #:hr-painter #:hr-palette #:hr-position #:hr-radius #:hr-terminal-border
    #:hr-terminal-label #:hr-visible-p #:hr-width #:label #:label-accent
    #:label-accessible-name #:label-background #:label-disabled-p
-   #:label-font-family #:label-font-size #:label-font-weight
-   #:label-foreground #:label-frost #:label-height #:label-id
+   #:label-font-family #:label-font-size #:label-font-weight #:label-foreground #:label-frost #:label-height #:label-id
    #:label-offset-x #:label-offset-y #:label-opacity #:label-p
    #:label-padding #:label-painter #:label-palette #:label-position
    #:label-radius #:label-terminal-border #:label-terminal-label #:label-text
@@ -76,8 +67,7 @@
    #:list-item-offset-x #:list-item-offset-y #:list-item-on-activate
    #:list-item-opacity #:list-item-p #:list-item-padding #:list-item-painter
    #:list-item-palette #:list-item-position #:list-item-radius
-   #:list-item-selected-p #:list-item-terminal-border
-   #:list-item-terminal-label #:list-item-text #:list-item-visible-p
+   #:list-item-selected-p #:list-item-terminal-border #:list-item-terminal-label #:list-item-text #:list-item-visible-p
    #:list-item-width #:make-button #:make-canvas #:make-cell #:make-checkbox
    #:make-column #:make-date-picker #:make-gauge #:make-hr #:make-label
    #:make-list-item #:make-panel #:make-radio #:make-row
@@ -114,12 +104,10 @@
    #:searchable-combobox-choices #:searchable-combobox-default-value
    #:searchable-combobox-disabled-p #:searchable-combobox-font-family
    #:searchable-combobox-font-size #:searchable-combobox-font-weight
-   #:searchable-combobox-foreground #:searchable-combobox-frost
-   #:searchable-combobox-height #:searchable-combobox-id
+   #:searchable-combobox-foreground #:searchable-combobox-frost #:searchable-combobox-height #:searchable-combobox-id
    #:searchable-combobox-max-results #:searchable-combobox-offset-x
    #:searchable-combobox-offset-y #:searchable-combobox-on-change
-   #:searchable-combobox-opacity #:searchable-combobox-p
-   #:searchable-combobox-padding #:searchable-combobox-painter
+   #:searchable-combobox-opacity #:searchable-combobox-p #:searchable-combobox-padding #:searchable-combobox-painter
    #:searchable-combobox-palette #:searchable-combobox-password-p
    #:searchable-combobox-placeholder #:searchable-combobox-position
    #:searchable-combobox-radius #:searchable-combobox-terminal-border
@@ -157,25 +145,21 @@
    #:table-cell-keyboard-focus-p #:table-cell-offset-x #:table-cell-offset-y
    #:table-cell-on-activate #:table-cell-p #:table-cell-padding
    #:table-cell-pointer-focus-p #:table-cell-position #:table-cell-scroll-p
-   #:table-cell-scrollbar-p #:table-cell-scrollbar-width
-   #:table-cell-visible-p #:table-cell-width #:table-children
+   #:table-cell-scrollbar-p #:table-cell-scrollbar-width #:table-cell-visible-p #:table-cell-width #:table-children
    #:table-clickable-p #:table-clip-p #:table-column-gap #:table-cross-align
    #:table-disabled-p #:table-gap #:table-height #:table-id
    #:table-interactive-p #:table-keyboard-focus-p #:table-offset-x
-   #:table-offset-y #:table-on-activate #:table-p #:table-padding
-   #:table-pointer-focus-p #:table-position #:table-row
+   #:table-offset-y #:table-on-activate #:table-p #:table-padding #:table-pointer-focus-p #:table-position #:table-row
    #:table-row-accessible-name #:table-row-align #:table-row-children
    #:table-row-clickable-p #:table-row-clip-p #:table-row-cross-align
-   #:table-row-disabled-p #:table-row-height #:table-row-id
-   #:table-row-interactive-p #:table-row-keyboard-focus-p
+   #:table-row-disabled-p #:table-row-height #:table-row-id #:table-row-interactive-p #:table-row-keyboard-focus-p
    #:table-row-offset-x #:table-row-offset-y #:table-row-on-activate
    #:table-row-p #:table-row-padding #:table-row-pointer-focus-p
    #:table-row-position #:table-row-scroll-p #:table-row-scrollbar-p
    #:table-row-scrollbar-width #:table-row-visible-p #:table-row-width
    #:table-scroll-p #:table-scrollbar-p #:table-scrollbar-width
    #:table-visible-p #:table-width #:text-field #:text-field-accent
-   #:text-field-accessible-name #:text-field-background
-   #:text-field-default-value #:text-field-disabled-p
+   #:text-field-accessible-name #:text-field-background #:text-field-default-value #:text-field-disabled-p
    #:text-field-font-family #:text-field-font-size #:text-field-font-weight
    #:text-field-foreground #:text-field-frost #:text-field-height
    #:text-field-id #:text-field-offset-x #:text-field-offset-y
@@ -188,5 +172,4 @@
    #:vr-background #:vr-disabled-p #:vr-font-family #:vr-font-size
    #:vr-font-weight #:vr-foreground #:vr-frost #:vr-height #:vr-id
    #:vr-offset-x #:vr-offset-y #:vr-opacity #:vr-p #:vr-padding #:vr-painter
-   #:vr-palette #:vr-position #:vr-radius #:vr-terminal-border
-   #:vr-terminal-label #:vr-visible-p #:vr-width))
+   #:vr-palette #:vr-position #:vr-radius #:vr-terminal-border #:vr-terminal-label #:vr-visible-p #:vr-width))

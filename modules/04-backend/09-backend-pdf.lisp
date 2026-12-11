@@ -13,20 +13,16 @@
         (let ((offset (- code #x10000)))
           (format nil "FEFF~4,'0X~4,'0X" (+ #xd800 (ash offset -10)) (+ #xdc00 (logand offset #x3ff)))))))
 
-(fn (pdf-search-character (values))
-    ((char character) (x real) (y real) (width real) (size real))
+(fn (pdf-search-character (values)) ((char character) (x real) (y real) (width real) (size real))
   "Attach Unicode replacement text to an invisible, positioned text glyph.
 cl-pdf has no public marked-content API; keep its stream access here only."
   ;; ActualText preserves supplementary characters which cl-pdf's native
   ;; Unicode font encoder cannot represent. Outlines remain the visible ink.
   (format pdf::*page-stream* "/Span << /ActualText <~A> >> BDC~%" (pdf-character-hex char))
   (unwind-protect
-       (pdf:in-text-mode
-         (pdf:set-font (pdf:get-font "Helvetica") size)
-         (pdf:set-text-rendering-mode 3)
-         (pdf:set-text-matrix 1 0 0 -1 x y)
-         (pdf:set-text-x-scale (* 100 (/ (max width 0.01f0) (* size 0.5f0))))
-         (pdf:draw-text "x"))
+       (pdf:in-text-mode (pdf:set-font (pdf:get-font "Helvetica") size)
+         (pdf:set-text-rendering-mode 3) (pdf:set-text-matrix 1 0 0 -1 x y)
+         (pdf:set-text-x-scale (* 100 (/ (max width 0.01f0) (* size 0.5f0)))) (pdf:draw-text "x"))
     (write-line "EMC" pdf::*page-stream*))
   (values))
 
@@ -46,8 +42,7 @@ cl-pdf has no public marked-content API; keep its stream access here only."
             (let ((width (* scale advance)))
               ;; Do not expose completely clipped text to search/extraction.
               (when (or (null clip)
-                        (and (< cursor (box-right clip))
-                             (> (+ cursor (max width 0.01f0)) (box-x clip))
+                        (and (< cursor (box-right clip)) (> (+ cursor (max width 0.01f0)) (box-x clip))
                              (< (- y (font-baseline font)) (box-bottom clip))
                              (> (+ y (- (font-line-height font) (font-baseline font))) (box-y clip))))
                 (pdf-search-character char cursor y width (font-size font)))
@@ -76,11 +71,8 @@ cl-pdf has no public marked-content API; keep its stream access here only."
                    (pdf:close-path)))
            (pdf:fill-path))))
 
-(fn (render-pdf pathname) ((draw function) pathname &key ((kind symbol) *backend-kind*)
-                                                      ((width real) 612)
-                                                      ((height real) 792)
-                                                      ((title string) "LUI")
-                                                      (background "#1f2430"))
+(fn (render-pdf pathname) ((draw function) pathname &key ((kind symbol) *backend-kind*) ((width real) 612)
+                                                      ((height real) 792) ((title string) "LUI") (background "#1f2430"))
   "Render DRAW once to PATHNAME and return the pathname. Sizes are PDF points.
 Text keeps its visible outlines and a searchable Unicode replacement layer."
   (assert (and (plusp width) (plusp height)))

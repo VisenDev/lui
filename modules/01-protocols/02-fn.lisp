@@ -8,10 +8,7 @@
   (defun parse-typed-parameter (parameter mode)
     "Return one ordinary binding, FTYPE argument, and local type declaration."
     (let* ((optional (member mode '(&optional &key &aux)))
-           (binding (if (and optional (consp parameter))
-                        parameter
-                        ;; else
-                        (list parameter)))
+           (binding (if (and optional (consp parameter)) parameter (list parameter)))
            (head (first binding))
            (typed (consp head))
            (name (if typed (first head) head))
@@ -40,9 +37,7 @@
         (cond
           ;; Section markers change how following bindings are interpreted.
           ((member parameter '(&optional &key &rest &aux))
-           (setf mode parameter)
-           (push parameter lambda-list)
-           (unless (eq mode '&aux) (push parameter argument-types)))
+           (setf mode parameter) (push parameter lambda-list) (unless (eq mode '&aux) (push parameter argument-types)))
 
           ;; Aux variables have local declarations but are not arguments.
           (t

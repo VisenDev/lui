@@ -1,14 +1,11 @@
 (defpackage #:lui
   (:use #:cl #:lui.protocols)
-  (:export
-   #:%*default-backend-function* #:%*toolkit* #:%*toolkit-definition*
-   #:%copy-selection #:%make-text-selection
-   #:%measure-widget #:%paint-frame #:%paint-text-field #:%selectable-nodes
+  (:export #:%*default-backend-function* #:%*toolkit* #:%*toolkit-definition*
+   #:%copy-selection #:%make-text-selection #:%measure-widget #:%paint-frame #:%paint-text-field #:%selectable-nodes
    #:%selection-area #:%trapezoids #:%typed-vector #:*backend* #:*context*
    #:*garnet-defaults* #:*glass-defaults* #:*key-scope* #:*macos-defaults*
    #:*motif-defaults* #:*parent* #:*qt-defaults* #:*toolkits* #:*unit*
-   #:*widget-option-groups* #:+palette-dark+ #:+palette-default+
-   #:+palette-forest+ #:+palette-light+ #:+palette-ocean+
+   #:*widget-option-groups* #:+palette-dark+ #:+palette-default+ #:+palette-forest+ #:+palette-light+ #:+palette-ocean+
    #:activated-ids #:activated-p #:activation-focused-p #:advance-scroll
    #:append-child #:available-palettes #:backend-error #:backend-names
    #:begin-frame #:box #:box-bottom #:box-height #:box-make #:box-right
@@ -23,15 +20,12 @@
    #:context-next-frame #:context-on-close #:context-page-height-p
    #:context-page-top #:context-paste #:context-popup-draw
    #:context-posted-events #:context-previous-root #:context-regions
-   #:context-root #:context-scroll #:context-scroll-motion
-   #:context-selection #:context-state #:context-statistics
+   #:context-root #:context-scroll #:context-scroll-motion #:context-selection #:context-state #:context-statistics
    #:context-text-mode-p #:context-time #:context-values #:context-width
    #:contour #:contours #:control #:current-toolkit #:cursor-at #:date-picker
    #:debugger #:debugger-enabled-p #:debugger-state
-   #:debugger-state-collapsed #:debugger-state-details-grab
-   #:debugger-state-details-height #:debugger-state-grab
-   #:debugger-state-nodes #:debugger-state-open-p
-   #:debugger-state-reveal-selection-p #:debugger-state-rows
+   #:debugger-state-collapsed #:debugger-state-details-grab #:debugger-state-details-height #:debugger-state-grab
+   #:debugger-state-nodes #:debugger-state-open-p #:debugger-state-reveal-selection-p #:debugger-state-rows
    #:debugger-state-selected #:debugger-state-width #:declare-widget
    #:default-context-menu #:define-control #:define-toolkit #:define-widget
    #:define-widget-options #:details #:do-children #:draw-debugger
@@ -49,8 +43,7 @@
    #:events-for #:extend-text-selection #:fit #:fixed #:floating-expander
    #:focus-visible-p #:focus-widget #:focused-p #:focused-widget #:font-error
    #:frame-height #:frame-rate-label #:frame-rate-limit #:frame-state-error
-   #:frame-statistics-count #:frame-time #:frame-width
-   #:garnet-button #:garnet-checkbox #:garnet-label #:garnet-panel
+   #:frame-statistics-count #:frame-time #:frame-width #:garnet-button #:garnet-checkbox #:garnet-label #:garnet-panel
    #:garnet-slider #:garnet-tab #:garnet-text-field #:gauge #:geometry
    #:geometry-bottom #:geometry-center-x #:geometry-center-y #:geometry-left
    #:geometry-min-height #:geometry-min-width #:geometry-offset-x
@@ -71,8 +64,7 @@
    #:palette-disabled-bevel-dark #:palette-disabled-bevel-light
    #:palette-disabled-surface #:palette-foreground #:palette-light
    #:palette-on-accent #:palette-outline #:palette-p #:palette-selection
-   #:palette-shadow #:palette-thumb #:palette-track
-   #:palette-window-background #:panel #:parent-scroll-position
+   #:palette-shadow #:palette-thumb #:palette-track #:palette-window-background #:panel #:parent-scroll-position
    #:parse-picker-date #:pending-input-context #:percent #:point #:popup
    #:position-mode #:preview #:previous-box #:previous-frame-box #:properties
    #:property-text #:radio #:readline-key #:record-activation
@@ -92,8 +84,7 @@
    #:text-selection-anchor #:text-selection-dragging-p #:text-selection-focus
    #:toolkit #:toolkit-defaults #:toolkit-geometry #:toolkit-native-labels-p
    #:toolkit-paint #:toolkit-palette #:toolkit-revision #:tree #:units
-   #:units-count #:units-p #:viewport-height
-   #:visible-span #:vr #:walk-elements #:wheel-scroll #:widget
+   #:units-count #:units-p #:viewport-height #:visible-span #:vr #:walk-elements #:wheel-scroll #:widget
    #:widget-accent #:widget-accessible-name #:widget-background
    #:widget-color #:widget-disabled-p #:widget-display-value #:widget-font
    #:widget-font-family #:widget-font-size #:widget-font-weight

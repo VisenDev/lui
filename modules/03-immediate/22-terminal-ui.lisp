@@ -11,10 +11,8 @@
          (horizontal (char border 4))
          (vertical (char border 5)))
     (flet ((put (x y character)
-             (when (and (<= 0 x) (< x (array-dimension cells 1))
-                        (<= 0 y) (< y (array-dimension cells 0))
-                        (lui.backend:terminal-cell-visible-p (element-clip node) x y 1)
-                        (not (aref borders y x)))
+             (when (and (<= 0 x) (< x (array-dimension cells 1)) (<= 0 y) (< y (array-dimension cells 0))
+                        (lui.backend:terminal-cell-visible-p (element-clip node) x y 1) (not (aref borders y x)))
                (setf (uncursed::cell-string (aref cells y x)) (string character)
                      (uncursed::cell-style (aref cells y x)) style
                      (aref borders y x) t))))
@@ -49,10 +47,7 @@
                      (concatenate 'string label " ")
                      ;; else
                      ""))
-         (suffix (if (>= width (+ (lui.backend:terminal-text-width prefix) (length readout) 3))
-                     readout
-                     ;; else
-                     ""))
+         (suffix (if (>= width (+ (lui.backend:terminal-text-width prefix) (length readout) 3)) readout ""))
          (length (max 1 (- width (lui.backend:terminal-text-width prefix) (length suffix))))
          (position (round (* fraction (1- length))))
          (track (make-string length :initial-element #\-)))
@@ -86,19 +81,16 @@
               (outline-style (lui.backend:terminal-cell-style (or stroke (widget-foreground widget))
                                          (widget-background widget) nil))
               (fill-style (lui.backend:terminal-cell-style (or fill (widget-foreground widget))
-                                      (or fill (widget-background widget))
-                                      nil)))
+                                      (or fill (widget-background widget)) nil)))
 
           ;; Visit only clipped cells near the circle; preserved borders win.
           (loop :for row :from (max 0 (lui.backend:terminal-cell-edge (box-y clip)) (ceiling (- center-y extent 0.5f0)))
                 :below (min (array-dimension cells 0)
-                            (lui.backend:terminal-cell-edge (box-bottom clip))
-                            (1+ (floor (+ center-y extent -0.5f0))))
+                            (lui.backend:terminal-cell-edge (box-bottom clip)) (1+ (floor (+ center-y extent -0.5f0))))
                 :do (loop :for column
                           :from (max 0 (lui.backend:terminal-cell-edge (box-x clip))
                                      (ceiling (- center-x extent 0.5f0)))
-                          :below (min (array-dimension cells 1)
-                                      (lui.backend:terminal-cell-edge (box-right clip))
+                          :below (min (array-dimension cells 1) (lui.backend:terminal-cell-edge (box-right clip))
                                       (1+ (floor (+ center-x extent -0.5f0))))
                           :unless (aref borders row column)
                           :do (let* ((distance
@@ -108,19 +100,15 @@
 
                                 ;; Use an outline marker at the edge and a fill marker in the interior.
                                 (when (or edge (and fill (< distance radius)))
-                                  (setf (uncursed::cell-string (aref cells row column))
-                                        (if edge "o" ".")
+                                  (setf (uncursed::cell-string (aref cells row column)) (if edge "o" ".")
                                         (uncursed::cell-style (aref cells row column))
-                                        (if edge outline-style
-                                            ;; else
-                                            fill-style))))))))))
+                                        (if edge outline-style fill-style))))))))))
   (values))
 
 (fn (terminal-style uncursed:style) ((widget widget) (node element) (context context) &optional background)
   "Resolve a widget's terminal colors and interaction emphasis."
   (let* ((enabled (and (element-interactive-p node) (not (widget-disabled-p widget))))
-         (hover (and enabled
-                     (member (widget-kind widget) '(:button :tab :checkbox :radio :list-item :cell))
+         (hover (and enabled (member (widget-kind widget) '(:button :tab :checkbox :radio :list-item :cell))
                      (equal (element-id node) (context-hover context))))
          (selected (and enabled (member (widget-kind widget) '(:tab :list-item :cell)) (widget-value widget)))
          (pressed (and hover (equal (element-id node) (context-active context))))
@@ -132,23 +120,18 @@
                       (filled "#ffffff")
                       (hover (widget-accent widget))
                       (t (widget-foreground widget)))
-                (if filled (if cell-p "#e7effa" (widget-accent widget))
-                    ;; else
-                    (or background (widget-background widget)))
-                (eq (widget-font-weight widget) :bold)
-                (and hover (not filled)))))
+                (if filled (if cell-p "#e7effa" (widget-accent widget)) (or background (widget-background widget)))
+                (eq (widget-font-weight widget) :bold) (and hover (not filled)))))
 
 (fn (terminal-background-color t) ((cells array) (widget widget) (clip box))
   "Read the underlying cell background for transparent labels and list items."
   (let ((left (max 0 (lui.backend:terminal-cell-edge (box-x clip))))
         (top (max 0 (lui.backend:terminal-cell-edge (box-y clip)))))
     (when (and (member (widget-kind widget) '(:label :list-item))
-               (< left (array-dimension cells 1))
-               (< top (array-dimension cells 0)))
+               (< left (array-dimension cells 1)) (< top (array-dimension cells 0)))
       (uncursed:bg (uncursed::cell-style (aref cells top left))))))
 
-(fn (terminal-paint-state terminal-paint-state)
-    ((context context) (cells array) (node element))
+(fn (terminal-paint-state terminal-paint-state) ((context context) (cells array) (node element))
   "Resolve a widget's terminal colors, padding, scrollbar, and splitter emphasis."
   (let* ((widget (element-content node))
          (box (element-box node))
@@ -161,8 +144,7 @@
 
                 ;; else
                 (lui.backend:terminal-cell-style (widget-accent widget) (widget-background widget) t)))))
-    (make-terminal-paint-state
-     :widget widget :clip clip :rail-style rail-style
+    (make-terminal-paint-state :widget widget :clip clip :rail-style rail-style
      :style (terminal-style widget node context (terminal-background-color cells widget clip))
      :thumb (when (eq (widget-kind widget) :scrollbar) (scrollbar-thumb node))
      :x (lui.backend:terminal-cell-edge (+ (box-x box) padding))
@@ -170,8 +152,7 @@
      :right (lui.backend:terminal-cell-edge (- (box-right box) padding))
      :bottom (lui.backend:terminal-cell-edge (- (box-bottom box) padding)))))
 
-(fn (paint-terminal-cell (values))
-    ((state terminal-paint-state) cell border (row integer) (column integer))
+(fn (paint-terminal-cell (values)) ((state terminal-paint-state) cell border (row integer) (column integer))
   "Paint one background cell, preserving borders and special rail/highlight shapes."
   (let* ((widget (terminal-paint-state-widget state))
          (kind (widget-kind widget))
@@ -192,10 +173,7 @@
                  ;; else
                  "│")
              (uncursed::cell-style cell) (terminal-paint-state-style state)))
-      ((and (eq kind :splitter)
-            (if horizontal (= row (floor (+ y bottom) 2))
-                ;; else
-                (= column (floor (+ x right) 2))))
+      ((and (eq kind :splitter) (if horizontal (= row (floor (+ y bottom) 2)) (= column (floor (+ x right) 2))))
        (setf (uncursed::cell-string cell) (if horizontal "─" "│")
              (uncursed::cell-style cell) (terminal-paint-state-rail-style state)))
 
@@ -213,8 +191,7 @@
              (uncursed::cell-style cell) (terminal-paint-state-style state)))))
   (values))
 
-(fn (paint-terminal-text (values))
-    ((state terminal-paint-state) (cells array) (borders array))
+(fn (paint-terminal-text (values)) ((state terminal-paint-state) (cells array) (borders array))
   "Paint wrapped text without splitting wide characters or overwriting borders."
   (let* ((widget (terminal-paint-state-widget state))
          (x (terminal-paint-state-x state))
@@ -236,13 +213,9 @@
                     :while (<= (+ column size) (min width right))
                     :do (when (and (>= row 0) (>= column 0)
                                    (lui.backend:terminal-cell-visible-p
-                                    clip (if (zerop size) (1- column) column)
-                                    row (max 1 size))
+                                    clip (if (zerop size) (1- column) column) row (max 1 size))
                                    (loop :for index
-                                         :from (if (zerop size)
-                                                   (1- column)
-                                                   ;; else
-                                                   column)
+                                         :from (if (zerop size) (1- column) column)
                                          :below (+ column size)
                                          :never (aref borders row index)))
                           (lui.backend:terminal-paint-character cells (terminal-paint-state-style state)
@@ -250,8 +223,7 @@
                     (incf column size))))
   (values))
 
-(fn (paint-terminal-node (values))
-    ((context context) (cells array) (borders array) (node element))
+(fn (paint-terminal-node (values)) ((context context) (cells array) (borders array) (node element))
   "Paint a widget's clipped background, border or canvas, and terminal text."
   (let ((widget (element-content node)))
     (when (widget-p widget)
@@ -283,8 +255,7 @@
             (let ((cell (aref cells y x)))
               (setf (uncursed::cell-style cell)
                     (uncursed:copy-style (uncursed::cell-style cell)
-                     :boldp :preserve :italicp :preserve
-                     :reversep :preserve :underlinep t))))))))
+                     :boldp :preserve :italicp :preserve :reversep :preserve :underlinep t))))))))
   (values))
 
 (fn (paint-terminal array) ((context context) (cells array))
@@ -353,10 +324,7 @@
   (let* ((capture (pending-pointer-capture
                    context (rest (lui.backend:terminal-input-events lui.backend:terminal-input))))
          (press (eq (event-kind event) :press))
-         (id (if press
-                 (hit context (event-x event) (event-y event))
-                 ;; else
-                 capture))
+         (id (if press (hit context (event-x event) (event-y event)) capture))
          (target (gethash id (context-ids context)))
          (widget (when target (element-content target))))
     ;; Preserve the topmost target even when a batch starts on a non-slider.
@@ -374,8 +342,7 @@
          (widget (and node (element-content node))))
 
     ;; Only visible keyboard focus or an editor exposes terminal focus.
-    (when (and (widget-p widget)
-               (not (eq (widget-kind widget) :splitter))
+    (when (and (widget-p widget) (not (eq (widget-kind widget) :splitter))
                (or (context-focus-visible-p context) (eq (widget-kind widget) :text-field)))
 
       ;; Compute clipped text columns and the horizontal caret scroll offset.
@@ -385,8 +352,7 @@
              (origin (lui.backend:terminal-cell-edge (+ (box-x box) padding)))
              (x (max 0 origin (lui.backend:terminal-cell-edge (box-x clip))))
              (y (lui.backend:terminal-cell-edge (+ (box-y box) padding)))
-             (right (min (context-width context)
-                         (lui.backend:terminal-cell-edge (box-right clip))
+             (right (min (context-width context) (lui.backend:terminal-cell-edge (box-right clip))
                          (lui.backend:terminal-cell-edge (+ (box-x box) (box-width box) (- padding)))))
              (width (max 0 (- right x)))
              (state (gethash (element-id node) (context-state context)))

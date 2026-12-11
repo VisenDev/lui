@@ -9,14 +9,10 @@ Set NIL before opening a window to use only explicit paths and directories.")
 (defvar *font-paths* nil "Optional ((family weight) . pathname) overrides for additional font faces.")
 
 (defvar *font-directories*
-    '("/usr/share/fonts/dejavu-sans-fonts/"
-      "/usr/share/fonts/dejavu-sans-mono-fonts/"
-      "/usr/share/fonts/truetype/dejavu/"
-      "/usr/share/fonts/liberation-sans-fonts/"
-      "/usr/share/fonts/liberation-mono-fonts/"
-      "/usr/share/fonts/truetype/liberation2/"
-      "/usr/share/fonts/truetype/liberation/"
-      "C:/Windows/Fonts/" "/System/Library/Fonts/Supplemental/")
+    '("/usr/share/fonts/dejavu-sans-fonts/" "/usr/share/fonts/dejavu-sans-mono-fonts/"
+      "/usr/share/fonts/truetype/dejavu/" "/usr/share/fonts/liberation-sans-fonts/"
+      "/usr/share/fonts/liberation-mono-fonts/" "/usr/share/fonts/truetype/liberation2/"
+      "/usr/share/fonts/truetype/liberation/" "C:/Windows/Fonts/" "/System/Library/Fonts/Supplemental/")
     "Ordered font search roots; subdirectories are searched after direct matches.")
 
 (defvar *font-names*

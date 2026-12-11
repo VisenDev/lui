@@ -48,8 +48,7 @@
                    (close-clipboard)))))
         (unless (cffi:null-pointer-p memory) (global-free memory))))))
 
-(fn (win32-paste-text (values))
-    ((window cffi:foreign-pointer) (receive function))
+(fn (win32-paste-text (values)) ((window cffi:foreign-pointer) (receive function))
   "Read Unicode clipboard text while retaining and unlocking its global handle."
   (unless (zerop (open-clipboard window))
     (unwind-protect
@@ -80,8 +79,7 @@
 (win32-api ("GetDC" get-dc) :pointer (window :pointer))
 (win32-api ("ReleaseDC" release-dc) :int (window :pointer) (dc :pointer))
 (win32-api ("PeekMessageW" peek-message) :int
-     (message :pointer) (window :pointer) (first :uint32)
-     (last :uint32) (remove :uint32))
+     (message :pointer) (window :pointer) (first :uint32) (last :uint32) (remove :uint32))
 (win32-api ("TranslateMessage" translate-message) :int (message :pointer))
 (win32-api ("DispatchMessageW" dispatch-message) :intptr (message :pointer))
 (win32-api ("SetCapture" set-capture) :pointer (window :pointer))
@@ -98,8 +96,7 @@
 (win32-api ("SelectObject" select-object) :pointer (dc :pointer) (object :pointer))
 (win32-api ("DeleteObject" delete-object) :int (object :pointer))
 (win32-api ("DeleteDC" delete-dc) :int (dc :pointer))
-(win32-api ("BitBlt" bit-blt) :int
-     (dest :pointer) (x :int) (y :int) (width :int) (height :int)
+(win32-api ("BitBlt" bit-blt) :int (dest :pointer) (x :int) (y :int) (width :int) (height :int)
      (source :pointer) (sx :int) (sy :int) (operation :uint32))
 (win32-api ("GdiplusStartup" startup) :int (token :pointer) (input :pointer) (output :pointer))
 (win32-api ("GdiplusShutdown" shutdown) :void (token :uintptr))
@@ -115,20 +112,17 @@
 (win32-api ("GdipFillPath" fill-path) :int (graphics :pointer) (brush :pointer) (path :pointer))
 (win32-api ("GdipResetClip" reset-clip) :int (graphics :pointer))
 (win32-api ("GdipSetClipRect" set-clip) :int
-     (graphics :pointer) (x :float) (y :float) (width :float)
-     (height :float) (mode :int))
+     (graphics :pointer) (x :float) (y :float) (width :float) (height :float) (mode :int))
 (win32-api ("GdipFlush" flush-graphics) :int (graphics :pointer) (intent :int))
 
 (win32-api ("GdipGetDC" graphics-dc) :int (graphics :pointer) (dc :pointer))
 (win32-api ("GdipReleaseDC" release-graphics-dc) :int (graphics :pointer) (dc :pointer))
 (win32-api ("GdipCreateBitmapFromScan0" create-image) :int
-     (width :int) (height :int) (stride :int) (format :int)
-     (pixels :pointer) (image :pointer))
+     (width :int) (height :int) (stride :int) (format :int) (pixels :pointer) (image :pointer))
 (win32-api ("GdipGetImageGraphicsContext" image-graphics) :int (image :pointer) (graphics :pointer))
 (win32-api ("GdipDisposeImage" dispose-image) :int (image :pointer))
 (win32-api ("GdipSetInterpolationMode" interpolation-mode) :int (graphics :pointer) (mode :int))
-(win32-api ("GdipDrawImageRectRectI" draw-image) :int
-     (graphics :pointer) (image :pointer) (dx :int) (dy :int)
+(win32-api ("GdipDrawImageRectRectI" draw-image) :int (graphics :pointer) (image :pointer) (dx :int) (dy :int)
      (dw :int) (dh :int) (sx :int) (sy :int) (sw :int) (sh :int)
      (unit :int) (attributes :pointer) (callback :pointer) (data :pointer))
 (win32-api ("GdipSaveGraphics" save-graphics) :int (graphics :pointer) (state :pointer))
@@ -164,19 +158,14 @@
 
 (fn (win32-checked (values)) ((status integer))
   "Signal BACKEND-ERROR for a nonzero GDI+ status."
-  (unless (zerop status) (error 'backend-error
-                                :backend :win32
-                                :operation :checked
-                                :format-control "GDI+ status ~D."
-                                :format-arguments (list status)))
+  (unless (zerop status) (error 'backend-error :backend :win32
+                                :operation :checked :format-control "GDI+ status ~D." :format-arguments (list status)))
   (values))
 
 (fn (win32-nonnull cffi:foreign-pointer) (pointer)
   "Return a non-null foreign pointer or signal BACKEND-ERROR with the Windows status."
-  (when (cffi:null-pointer-p pointer) (error 'backend-error
-                                             :backend :win32
-                                             :operation :nonnull
-                                             :format-control "Win32 allocation failed."))
+  (when (cffi:null-pointer-p pointer) (error 'backend-error :backend :win32
+                                             :operation :nonnull :format-control "Win32 allocation failed."))
   pointer)
 
 (fn (win32-signed-word integer) ((value integer))
@@ -197,8 +186,7 @@
      (when (win32-win-window-surrogate window)
        (win32-character-input window
                         (+ #x10000 (* (- (win32-win-window-surrogate window) #xd800) 1024) (- code #xdc00)))))
-    (t
-     (setf (win32-win-window-surrogate window) nil)
+    (t (setf (win32-win-window-surrogate window) nil)
      (when (>= code 32)
        (let ((char (code-char code)))
          (when char (win32-queue-input window (event-make :kind :text :value (string char))))))))
@@ -208,22 +196,15 @@
   "Name editor keys and actual ASCII virtual keys, never navigation or F keys."
   (case code
     (37 "ArrowLeft") (39 "ArrowRight") (8 "Backspace")
-    (otherwise
-     (if (or (= code 32) (<= 48 code 57) (<= 65 code 90))
-         (string (code-char code))
-         ;; else
-         ""))))
+    (otherwise (if (or (= code 32) (<= 48 code 57) (<= 65 code 90)) (string (code-char code)) ""))))
 
 (fn (win32-key-input (or null event)) ((code integer) control alt shift text-p &optional activation-p super-p)
   "Translate a Windows virtual key and modifiers into a LUI input event."
   (let* ((*event-modifiers* (modifier-mask shift control alt super-p))
          (key (cdr (assoc code
-                          '((37 . lui.key:left) (38 . lui.key:up)
-                            (39 . lui.key:right) (40 . lui.key:down)
-                            (36 . lui.key:home) (35 . lui.key:end)
-                            (8 . lui.key:backspace) (46 . lui.key:delete)
-                            (27 . lui.key:escape) (93 . lui.key:kb-menu)
-                            (121 . lui.key:f10)))))
+                          '((37 . lui.key:left) (38 . lui.key:up) (39 . lui.key:right) (40 . lui.key:down)
+                            (36 . lui.key:home) (35 . lui.key:end) (8 . lui.key:backspace) (46 . lui.key:delete)
+                            (27 . lui.key:escape) (93 . lui.key:kb-menu) (121 . lui.key:f10)))))
          (name (win32-key-name code))
          (shortcut (modified-character-key name *event-modifiers*))
          (clipboard (clipboard-shortcut-key name *event-modifiers*))
@@ -251,8 +232,7 @@
               (y (cffi:mem-aref point :int 1)))
           (when (and (<= 0 x) (< x (win32-win-window-width window)) (<= 0 y) (< y (win32-win-window-height window)))
             (set-cursor
-             (load-cursor
-              (cffi:null-pointer)
+             (load-cursor (cffi:null-pointer)
               (cffi:make-pointer (win32-cursor-id (backend-cursor (win32-win-window-context window) x y)))))))))))
 
 (fn (win32-pointer-message (values))
@@ -281,10 +261,7 @@
                (event-make :kind
                            (case message ((#x201 #x204) :press)
                                  ((#x202 #x205) :release) (otherwise :move))
-                           :button (if (member message '(#x204 #x205))
-                                       :secondary
-                                       ;; else
-                                       :primary)
+                           :button (if (member message '(#x204 #x205)) :secondary :primary)
                            :buttons (logand wparam 3) :x x :y y))
   (values))
 
@@ -294,14 +271,10 @@
   (let* ((context (win32-win-window-context window))
          (predicted
           (when context
-            (backend-pending-input
-             context (win32-win-window-events window)
+            (backend-pending-input context (win32-win-window-events window)
              (win32-win-window-width window) (win32-win-window-height window))))
-         (input (win32-key-input
-                 wparam (minusp (key-state 17))
-                 (minusp (key-state 18)) (minusp (key-state 16))
-                 (and predicted (backend-text-input-p predicted))
-                 (and predicted (backend-activation-p predicted))
+         (input (win32-key-input wparam (minusp (key-state 17)) (minusp (key-state 18)) (minusp (key-state 16))
+                 (and predicted (backend-text-input-p predicted)) (and predicted (backend-activation-p predicted))
                  (or (minusp (key-state 91)) (minusp (key-state 92))))))
     (when input
       (win32-queue-input window input)
@@ -311,8 +284,7 @@
       (return-from win32-keyboard-message (default-procedure handle message wparam lparam))))
   0)
 
-(fn (win32-cancel-window-capture (values))
-    ((window win32-win-window) (message integer))
+(fn (win32-cancel-window-capture (values)) ((window win32-win-window) (message integer))
   "Release native capture and queue cancellation except for an already-released capture notification."
   (let ((owned (win32-win-window-capture-p window)))
     (when (or (/= message #x215) owned)
@@ -321,22 +293,18 @@
       (win32-queue-input window (event-make :kind :cancel :buttons 0))))
   (values))
 
-(fn (win32-wheel-message (values))
-    ((window win32-win-window) handle (wparam integer) (x integer) (y integer))
+(fn (win32-wheel-message (values)) ((window win32-win-window) handle (wparam integer) (x integer) (y integer))
   "Translate screen-relative Windows wheel coordinates into a LUI scroll event."
   (cffi:with-foreign-object (point :int 2)
     (setf (cffi:mem-aref point :int 0) x
           (cffi:mem-aref point :int 1) y)
     (screen-to-client handle point)
     (win32-queue-input window
-                 (event-make :kind :scroll
-                             :x (cffi:mem-aref point :int 0)
-                             :y (cffi:mem-aref point :int 1)
+                 (event-make :kind :scroll :x (cffi:mem-aref point :int 0) :y (cffi:mem-aref point :int 1)
                              :value (* -32 (/ (win32-signed-word (ash wparam -16)) 120)))))
   (values))
 
-(fn (win32-window-message integer)
-    ((window win32-win-window) (message integer) (wparam integer) (lparam integer))
+(fn (win32-window-message integer) ((window win32-win-window) (message integer) (wparam integer) (lparam integer))
   "Dispatch a native window message, updating lifecycle, dimensions, and input state."
   (let ((handle (win32-win-window-handle window))
         (x (win32-signed-word lparam))
@@ -354,8 +322,7 @@
 
       ;; Focus loss and pointer messages maintain capture and hover state.
       ((#x8 #x1f #x215) (win32-cancel-window-capture window message))
-      (#x2a3
-       (setf (win32-win-window-tracking-p window) nil)
+      (#x2a3 (setf (win32-win-window-tracking-p window) nil)
        ;; Captured WM_MOUSEMOVE retains real out-of-window drag coordinates.
        (unless (win32-win-window-capture-p window)
          (win32-queue-input window (event-make :kind :move :x -1 :y -1 :buttons 0))))
@@ -364,8 +331,7 @@
 
       ;; Translate key messages before their associated character messages.
       ((#x100 #x104) (return-from win32-window-message (win32-keyboard-message window handle message wparam lparam)))
-      (#x105
-       (setf (win32-win-window-suppress-system-char window) nil)
+      (#x105 (setf (win32-win-window-suppress-system-char window) nil)
        (return-from win32-window-message (default-procedure handle message wparam lparam)))
       (#x106
        (unless (shiftf (win32-win-window-suppress-system-char window) nil)
@@ -375,10 +341,8 @@
            (decf (win32-win-window-suppressed-spaces window))
            ;; else
            (let ((*event-modifiers*
-                   (modifier-mask (minusp (key-state 16))
-                                  (minusp (key-state 17))
-                                  (minusp (key-state 18))
-                                  (or (minusp (key-state 91)) (minusp (key-state 92))))))
+                   (modifier-mask (minusp (key-state 16)) (minusp (key-state 17))
+                                  (minusp (key-state 18)) (or (minusp (key-state 91)) (minusp (key-state 92))))))
              (win32-character-input window wparam))))
       (otherwise (return-from win32-window-message (default-procedure handle message wparam lparam)))))
   0)
@@ -408,8 +372,7 @@
         (win32-win-window-bitmap window) (cffi:null-pointer)
         (win32-win-window-old-bitmap window) (cffi:null-pointer)))
 
-(fn (win32-resize-buffer (values))
-    ((window win32-win-window) (width integer) (height integer))
+(fn (win32-resize-buffer (values)) ((window win32-win-window) (width integer) (height integer))
   "Recreate the backing drawing surface for the requested dimensions."
   (win32-free-buffer window)
   (let ((dc (win32-nonnull (get-dc (win32-win-window-handle window)))))
@@ -418,8 +381,7 @@
            (setf (win32-win-window-width window) (max 1 width)
                  (win32-win-window-height window) (max 1 height)
                  (win32-win-window-dc window) (win32-nonnull (compatible-dc dc))
-                 (win32-win-window-bitmap window)
-                 (win32-nonnull (compatible-bitmap dc (max 1 width) (max 1 height)))
+                 (win32-win-window-bitmap window) (win32-nonnull (compatible-bitmap dc (max 1 width) (max 1 height)))
                  (win32-win-window-old-bitmap window)
                  (select-object (win32-win-window-dc window) (win32-win-window-bitmap window)))
            (cffi:with-foreign-object (out :pointer)
@@ -433,8 +395,7 @@
   "Pack a hexadecimal color and alpha into a GDI+ ARGB integer."
   (logior (ash (round (* 255 (max 0 (min 1 alpha)))) 24) (parse-integer color :start 1 :radix 16)))
 
-(fn (win32-draw-polygons (values))
-    ((window win32-win-window) (contours contours) (color string) (alpha real))
+(fn (win32-draw-polygons (values)) ((window win32-win-window) (contours contours) (color string) (alpha real))
   "Fill polygon contours on WINDOW's graphics surface."
   (cffi:with-foreign-objects ((path-out :pointer) (brush-out :pointer))
     (win32-checked (create-path 1 path-out))
@@ -447,10 +408,8 @@
                      (cffi:with-foreign-object (data :float (* 2 (length points)))
                        (loop :for point :across points :for i :from 0 :by 2
                              :do
-                             (setf (cffi:mem-aref data :float i)
-                                   (float (car point) 1.0f0)
-                                   (cffi:mem-aref data :float (1+ i))
-                                   (float (cdr point) 1.0f0)))
+                             (setf (cffi:mem-aref data :float i) (float (car point) 1.0f0)
+                                   (cffi:mem-aref data :float (1+ i)) (float (cdr point) 1.0f0)))
                        (win32-checked (add-polygon path data (length points))))))
              (win32-checked (solid-fill (win32-argb color alpha) brush-out))
              (setf brush (cffi:mem-ref brush-out :pointer))
@@ -463,10 +422,8 @@
   "Set WINDOW's GDI+ clip rectangle from logical bounds."
   (win32-checked (reset-clip (win32-win-window-graphics window)))
   (win32-checked
-   (set-clip (win32-win-window-graphics window)
-             (float (box-x box) 1.0f0) (float (box-y box) 1.0f0)
-             (float (max 0 (box-width box)) 1.0f0)
-             (float (max 0 (box-height box)) 1.0f0) 0))
+   (set-clip (win32-win-window-graphics window) (float (box-x box) 1.0f0) (float (box-y box) 1.0f0)
+             (float (max 0 (box-width box)) 1.0f0) (float (max 0 (box-height box)) 1.0f0) 0))
   (values))
 
 (fn (win32-blit-image (values))
@@ -501,9 +458,7 @@
              (setf source-dc (cffi:mem-ref out :pointer))
              (unless (plusp (bit-blt target-dc 0 0 width height source-dc x y #x00cc0020))
                (error 'backend-error
-                      :backend :win32
-                      :operation :capture-backdrop
-                      :format-control "Native backdrop capture failed."))
+                      :backend :win32 :operation :capture-backdrop :format-control "Native backdrop capture failed."))
              (setf complete t)
              image)
         (when source-dc (release-graphics-dc source source-dc))
@@ -511,16 +466,13 @@
         (when target (delete-graphics target))
         (when (and image (not complete)) (dispose-image image))))))
 
-(fn (win32-add-rounded-clip-path (values))
-    (path (box box) (radius real))
+(fn (win32-add-rounded-clip-path (values)) (path (box box) (radius real))
   "Append a rounded rectangle contour to an owned GDI+ clipping path."
   (let ((points (rounded-polygon box radius)))
     (cffi:with-foreign-object (data :float (* 2 (length points)))
       (loop :for point :across points :for i :from 0 :by 2 :do
-            (setf (cffi:mem-aref data :float i)
-                  (float (car point) 1.0f0)
-                  (cffi:mem-aref data :float (1+ i))
-                  (float (cdr point) 1.0f0)))
+            (setf (cffi:mem-aref data :float i) (float (car point) 1.0f0)
+                  (cffi:mem-aref data :float (1+ i)) (float (cdr point) 1.0f0)))
       (win32-checked (add-polygon path data (length points)))))
   (values))
 
@@ -533,8 +485,7 @@
         (bottom (min (win32-win-window-height window) (ceiling (+ (box-y box) (box-height box) (* 2 blur))))))
     (values left top (- right left) (- bottom top))))
 
-(fn (win32-blur-backdrop (values))
-    ((window win32-win-window) (box box) (radius real) (blur real))
+(fn (win32-blur-backdrop (values)) ((window win32-win-window) (box box) (radius real) (blur real))
   "Approximate backdrop blur with native filtered downsampling and upsampling.
 GDI+ owns all image storage, filtering, clipping, and rasterization. This is a
 compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
@@ -609,8 +560,7 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
   (unless (win32-win-window-quit window) (backend-limit-rate context))
   (values))
 
-(fn (win32-render-frame backend)
-    ((window win32-win-window) (renderer renderer) (context backend) (draw function))
+(fn (win32-render-frame backend) ((window win32-win-window) (renderer renderer) (context backend) (draw function))
   "Build and paint one application frame into WINDOW's backing surface."
   (cffi:with-foreign-object (rect :int 4)
     (unless (plusp (client-rect (win32-win-window-handle window) rect))
@@ -629,14 +579,12 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
     (unwind-protect
          (unless (plusp
                   (bit-blt dc 0 0 (win32-win-window-width window)
-                           (win32-win-window-height window) (win32-win-window-dc window)
-                           0 0 #x00cc0020))
+                           (win32-win-window-height window) (win32-win-window-dc window) 0 0 #x00cc0020))
            (error 'backend-error :backend :win32 :operation :render-frame :format-control "BitBlt failed."))
       (release-dc (win32-win-window-handle window) dc)))
   context)
 
-(fn (win32-register-window-class (eql t))
-    ((class-name string))
+(fn (win32-register-window-class (eql t)) ((class-name string))
   "Register a unique Win32 window class, releasing its temporary UTF-16 name."
   (cffi:with-foreign-object (class '(:struct window-class))
     (loop :for i :below
@@ -662,8 +610,7 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
 (defmethod renderer-backdrop-effect ((renderer win32-win-renderer) box radius blur)
   (win32-blur-backdrop (win32-win-renderer-window renderer) box radius blur))
 
-(fn (win32-run-win32-frames backend)
-    ((window win32-win-window) (font font) (draw function) interactive)
+(fn (win32-run-win32-frames backend) ((window win32-win-window) (font font) (draw function) interactive)
   "Create renderer callbacks and process Windows messages and application frames."
   (let* ((renderer (win32-make-win-renderer :font font :window window))
          (context
@@ -683,8 +630,7 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
        (when (backend-close-p context (shiftf (win32-win-window-quit window) nil)) (return context))
        (wait-win32 window context input)))))
 
-(fn (win32-start-gdi-plus integer)
-    ()
+(fn (win32-start-gdi-plus integer) ()
   "Start GDI+ and return its shutdown token."
   (cffi:with-foreign-objects
       ((input '(:struct startup-input)) (out :uintptr))
@@ -719,18 +665,13 @@ compact tent-like blur rather than a Gaussian kernel; it also works in Wine."
                        (cffi:mem-aref rect :int 3) (or height 520))
                  (unless (plusp (adjust-rect rect #x00cf0000 0))
                    (error 'backend-error
-                          :backend :win32
-                          :operation :run-win32
-                          :format-control "AdjustWindowRect failed."))
+                          :backend :win32 :operation :run-win32 :format-control "AdjustWindowRect failed."))
                  (setf (win32-win-window-handle window)
                        (win32-nonnull
                         (create-window 0 name caption #x00cf0000
-                                       80 80
-                                       (- (cffi:mem-aref rect :int 2) (cffi:mem-aref rect :int 0))
+                                       80 80 (- (cffi:mem-aref rect :int 2) (cffi:mem-aref rect :int 0))
                                        (- (cffi:mem-aref rect :int 3) (cffi:mem-aref rect :int 1))
-                                       (cffi:null-pointer)
-                                       (cffi:null-pointer) instance
-                                       (cffi:null-pointer))))))
+                                       (cffi:null-pointer) (cffi:null-pointer) instance (cffi:null-pointer))))))
 
              ;; Publish the handle for callbacks, then enter the normal frame loop.
              (setf (gethash (cffi:pointer-address (win32-win-window-handle window)) *win32-windows*) window

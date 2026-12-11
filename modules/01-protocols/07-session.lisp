@@ -23,12 +23,10 @@
   (:documentation "Create raw or UI backend state for RENDERER and window OPTIONS."))
 (defmethod backend-create ((kind (eql :raw)) renderer &rest options)
   (apply #'backend-make :renderer renderer :allow-other-keys t options))
-(fn (backend-check-rates (values))
-    ((minimum real) (maximum (or null real)))
+(fn (backend-check-rates (values)) ((minimum real) (maximum (or null real)))
   "Validate pacing limits at application and direct backend entry points."
   (unless (and (plusp minimum) (or (null maximum) (<= minimum maximum)))
-    (error 'configuration-error :operation :backend-check-rates
-           :setting :frame-rate :value (list minimum maximum)
+    (error 'configuration-error :operation :backend-check-rates :setting :frame-rate :value (list minimum maximum)
            :format-control "Frame rates must satisfy 0 < MIN-FPS <= MAX-FPS."))
   (values))
 
@@ -43,8 +41,7 @@
   "Invalidate incomplete drawing and reset the shared clock and deadline."
   (setf (backend-ready-p backend) nil
         (backend-next-frame backend) nil
-        (backend-time backend)
-        (/ (get-internal-real-time) internal-time-units-per-second))
+        (backend-time backend) (/ (get-internal-real-time) internal-time-units-per-second))
   (values))
 
 (defmethod backend-update :before ((backend backend) width height draw &key events)

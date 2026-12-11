@@ -2,8 +2,7 @@
 
 (define-condition lui-error (simple-error)
   ((operation :initarg :operation :initform nil :reader error-operation
-              :documentation
-              "Operation that failed, or NIL when unspecified."))
+              :documentation "Operation that failed, or NIL when unspecified."))
   (:documentation
    "Base class for LUI failures. The inherited SIMPLE-CONDITION format control
 and arguments retain the diagnostic message; ERROR-OPERATION identifies the
@@ -12,8 +11,7 @@ operation. Catch a more specific subtype when recovery depends on the cause."))
 (define-condition configuration-error (lui-error)
   ((setting :initarg :setting :reader error-setting :documentation "Configuration setting that could not be resolved.")
    (value :initarg :value :initform nil :reader error-value
-          :documentation
-          "Requested value for the invalid or missing setting."))
+          :documentation "Requested value for the invalid or missing setting."))
   (:documentation
     "An invalid or unavailable backend, toolkit, palette, control, rendering callback, or widget key.
 ERROR-SETTING identifies the setting and ERROR-VALUE contains its requested

@@ -7,14 +7,11 @@
      (when extra (list (uiop:ensure-directory-pathname extra))))
    *font-directories*
    #+linux
-   (list (merge-pathnames
-          "fonts/"
+   (list (merge-pathnames "fonts/"
           (uiop:ensure-directory-pathname
            (or (uiop:getenvp "XDG_DATA_HOME") (merge-pathnames ".local/share/" (user-homedir-pathname)))))
          (merge-pathnames ".fonts/" (user-homedir-pathname))
-         (pathname "/usr/local/share/fonts/")
-         (pathname "/usr/share/fonts/")
-         (pathname "/usr/share/Fonts/"))))
+         (pathname "/usr/local/share/fonts/") (pathname "/usr/share/fonts/") (pathname "/usr/share/Fonts/"))))
 
 (fn (native-find-font-file (or null pathname)) ((names list) (directories list))
   "Find a candidate directly in these directories, preserving filename order."
@@ -43,14 +40,12 @@
     (nreverse result)))
 
 #+(and linux (not darwin))
-(fn (native-discover-system-face (or null pathname))
-  ((family symbol) (weight symbol))
+(fn (native-discover-system-face (or null pathname)) ((family symbol) (weight symbol))
   "Find a readable standalone TrueType face through Linux Fontconfig."
   (when *font-discovery-p*
     (handler-case
         (loop :for face :in
-              (org.shirakumo.font-discovery:list-fonts
-               :family (if (eq family :monospace) "monospace" "sans-serif")
+              (org.shirakumo.font-discovery:list-fonts :family (if (eq family :monospace) "monospace" "sans-serif")
                :spacing (if (eq family :monospace) :monospace :proportional)
                :slant :roman :weight (if (eq weight :bold) :bold :regular))
               :for path := (org.shirakumo.font-discovery:file face)
@@ -82,16 +77,11 @@
   (let* ((key (list family weight))
          (names (cdr (assoc key *font-names* :test #'equal)))
          (directories (native-font-search-directories)))
-    (or (cdr (assoc key *font-paths* :test #'equal))
-        (native-find-font-file names directories)
+    (or (cdr (assoc key *font-paths* :test #'equal)) (native-find-font-file names directories)
         (and names (native-find-font-file names (native-font-subdirectories directories)))
         #+(and linux (not darwin)) (native-discover-system-face family weight)
-        (error 'font-error
-               :backend :native :request key
-               :operation :resolve-face
-               :format-control
-               "No TrueType font for ~S. Set lui.font:*FONT-PATHS* or LUI_FONT_DIR."
-               :format-arguments (list key)))))
+        (error 'font-error :backend :native :request key :operation :resolve-face :format-control
+               "No TrueType font for ~S. Set lui.font:*FONT-PATHS* or LUI_FONT_DIR." :format-arguments (list key)))))
 
 (fn (native-default-font (or pathname string)) ()
   "Resolve the configured base font, then the environment and default face."

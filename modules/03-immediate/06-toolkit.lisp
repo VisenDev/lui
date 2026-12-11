@@ -24,11 +24,8 @@
 
 (fn (%find-toolkit toolkit) ((name symbol))
   "Resolve a toolkit name or signal a CONFIGURATION-ERROR for an unknown name."
-  (or (gethash name *toolkits*) (error 'configuration-error
-                                       :setting :toolkit :value name
-                                       :operation :find-toolkit
-                                       :format-control "Unknown toolkit ~S."
-                                       :format-arguments (list name))))
+  (or (gethash name *toolkits*) (error 'configuration-error :setting :toolkit :value name :operation :find-toolkit
+                                       :format-control "Unknown toolkit ~S." :format-arguments (list name))))
 
 (fn (rendering-option t) ((name symbol) (key symbol))
   "Resolve an inherited toolkit rendering policy through its parent chain."
@@ -57,8 +54,7 @@
 
 (fn (register-toolkit-rendering symbol)
     ((name symbol) &key ((paint (or null function)) nil paint-p)
-                     ((geometry (or null function)) nil geometry-p)
-                     ((native-labels boolean) nil labels-p))
+                     ((geometry (or null function)) nil geometry-p) ((native-labels boolean) nil labels-p))
   "Set graphical callbacks for registered NAME. Omitted keys retain their
 settings or inherit from :PARENT; explicit NIL disables the inherited setting."
   (let ((entry (%find-toolkit name)))
@@ -72,10 +68,8 @@ settings or inherit from :PARENT; explicit NIL disables the inherited setting."
 
 (fn (register-toolkit symbol)
     ((name symbol) &key ((parent symbol) nil)
-     ((defaults (or list function)) nil) ((controls list) nil)
-     ((paint (or null function)) nil paint-p)
-     ((geometry (or null function)) nil geometry-p)
-     ((native-labels boolean) nil labels-p))
+     ((defaults (or list function)) nil) ((controls list) nil) ((paint (or null function)) nil paint-p)
+     ((geometry (or null function)) nil geometry-p) ((native-labels boolean) nil labels-p))
   "Register a toolkit. DEFAULTS is a plist or a zero-argument function.
 Its :PALETTE may be a palette object, preset name, or internal role plist.
 CONTROLS maps control names to functions taking the public arguments and options.
@@ -84,21 +78,15 @@ inherit only from an explicit PARENT."
   (loop :for ancestor := parent
         :then (%toolkit-parent (%find-toolkit ancestor))
         :while ancestor :when (eq ancestor name)
-        :do (error 'configuration-error
-                   :setting :toolkit :value name
-                   :operation :register-toolkit
-                   :format-control "Circular toolkit inheritance at ~S."
-                   :format-arguments (list name)))
+        :do (error 'configuration-error :setting :toolkit :value name :operation :register-toolkit
+                   :format-control "Circular toolkit inheritance at ~S." :format-arguments (list name)))
   (when paint-p (check-type paint (or null function)))
   (when geometry-p (check-type geometry (or null function)))
   (incf %*toolkit-revision*)
   (setf (gethash name *toolkits*)
         (make-toolkit :parent parent :defaults defaults :controls controls
-                      :paint (if paint-p paint :inherit)
-                      :geometry (if geometry-p geometry :inherit)
-                      :native-labels (if labels-p (not (null native-labels))
-                                         ;; else
-                                         :inherit)))
+                      :paint (if paint-p paint :inherit) :geometry (if geometry-p geometry :inherit)
+                      :native-labels (if labels-p (not (null native-labels)) :inherit)))
   name)
 
 (fn (current-toolkit symbol) ()
@@ -110,16 +98,13 @@ inherit only from an explicit PARENT."
   (let* ((parent (%toolkit-parent entry))
          (source (%toolkit-defaults entry))
          (defaults (if (functionp source) (funcall source) source)))
-    (if parent (append defaults (defaults-of (%find-toolkit parent)))
-        ;; else
-        defaults)))
+    (if parent (append defaults (defaults-of (%find-toolkit parent))) defaults)))
 
 (fn (toolkit-palette list) (&optional ((name symbol) %*toolkit*))
   "Return scoped semantic colors followed by NAME's inherited palette."
   (%resolve-palette (defaults-of (%find-toolkit name))))
 
-(fn (toolkit-defaults (values list list))
-    (&optional ((name symbol) %*toolkit*) ((kind symbol) nil))
+(fn (toolkit-defaults (values list list)) (&optional ((name symbol) %*toolkit*) ((kind symbol) nil))
   "Return appearance defaults for KIND and the captured palette as a second value.
 For :PANEL, prepend :panel-options (graphical panel layout defaults).
 For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
@@ -129,8 +114,7 @@ For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
       (setf (getf options :palette) snapshot)
       (values options snapshot))))
 
-(fn (%control-defaults (values list list))
-    (&optional ((name symbol) %*toolkit*) ((kind symbol) nil))
+(fn (%control-defaults (values list list)) (&optional ((name symbol) %*toolkit*) ((kind symbol) nil))
   "Resolve control defaults; DECLARE-WIDGET captures the palette on declaration."
   (let* ((defaults (defaults-of (%find-toolkit name)))
          (palette (%resolve-palette defaults)))
@@ -140,9 +124,7 @@ For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
         (:panel (getf defaults :panel-options))
         (:menu-bar (getf defaults :menu-bar-options))
         (otherwise nil))
-      (list* :palette palette
-             :foreground (palette-color palette :foreground)
-             :background
+      (list* :palette palette :foreground (palette-color palette :foreground) :background
              (or (when (member kind '(:button :tab :text-field)) (palette-color palette :control-background))
                  (palette-color palette :background))
              :accent (palette-color palette :accent)
@@ -160,15 +142,11 @@ For :MENU-BAR, prepend the toolkit's :menu-bar-options plist, including
 (fn (control t) ((kind symbol) &rest (arguments list))
   "Invoke a user-defined control from the current toolkit or its ancestors."
   (apply (or (%override kind (or %*toolkit-definition* (%find-toolkit %*toolkit*)))
-             (error 'configuration-error
-                    :setting :control :value kind
-                    :operation :control
-                    :format-control "No ~S control in toolkit ~S."
-                    :format-arguments (list kind %*toolkit*)))
+             (error 'configuration-error :setting :control :value kind :operation :control
+                    :format-control "No ~S control in toolkit ~S." :format-arguments (list kind %*toolkit*)))
          arguments))
 
-(fn (call-with-toolkit (values &rest t))
-    ((designator symbol) (draw function))
+(fn (call-with-toolkit (values &rest t)) ((designator symbol) (draw function))
   "Call DRAW with toolkit DESIGNATOR; restore enclosing bindings on exit.
 Built-ins use self-valued symbols such as LUI.TOOLKIT:QT, not keyword names."
   (let* ((%*toolkit* designator)

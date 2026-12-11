@@ -2,10 +2,8 @@
 
 (fn (run t)
     ((draw function) &key ((backend symbol) *backend*) ((title string) "LUI")
-     ((width (or null real)) nil) ((height (or null real)) nil)
-     ((interactive boolean) t) ((context-menu-p boolean) t)
-     ((on-close (or null function)) nil)
-     ((min-fps real) 1) ((max-fps (or null real)) 240))
+     ((width (or null real)) nil) ((height (or null real)) nil) ((interactive boolean) t) ((context-menu-p boolean) t)
+     ((on-close (or null function)) nil) ((min-fps real) 1) ((max-fps (or null real)) 240))
   "Run the same immediate-mode DRAW function on any registered backend.
 Backend-specific window, DOM, input, frame, and lifetime management stay in LUI.
 WIDTH/HEIGHT are optional backend coordinates; omit them for sensible defaults.
@@ -32,11 +30,9 @@ INTERACTIVE NIL renders one frame (useful for tests and terminal snapshots)."
   (defparameter *widget-option-groups*
     '((placement id width height padding position offset-x offset-y context-menu)
       (flow align cross-align clip-p scroll-p scrollbar-p scrollbar-width)
-      (focus interactive-p keyboard-focus-p pointer-focus-p)
-      (activation clickable-p disabled-p accessible-name)
+      (focus interactive-p keyboard-focus-p pointer-focus-p) (activation clickable-p disabled-p accessible-name)
       (appearance foreground background palette radius frost font-size
-                   font-family font-weight opacity accent painter terminal-label
-                   terminal-border accessible-name)
+                   font-family font-weight opacity accent painter terminal-label terminal-border accessible-name)
       (value value default-value))
     "Shared keyword sets for the public widget signatures."))
 
@@ -72,8 +68,7 @@ Return activation and resolved ID as two values, ignoring BODY values.
                           (cons 'list forms))))
          ,@body))))
 
-(fn (container-result (values boolean object-id))
-    ((node element))
+(fn (container-result (values boolean object-id)) ((node element))
   "Return this container's activation and resolved ID after declaring its body.
 Clickable containers use release activation and keyboard focus. Interactive
 children take precedence; activation never bubbles. Disabled containers block
@@ -82,9 +77,7 @@ ancestor clicks while leaving their children enabled. Body values are ignored."
         (widget (element-content node)))
     (when (element-clickable-p node)
       (setf (element-focus-color node)
-            (if (widget-p widget) (widget-accent widget)
-                ;; else
-                (palette-color (toolkit-palette) :accent))))
+            (if (widget-p widget) (widget-accent widget) (palette-color (toolkit-palette) :accent))))
     (values (and (element-clickable-p node) (element-interactive-p node) (activated-p id)) id)))
 
 (define-widget-options row (&body) (placement flow focus activation) (gap)
@@ -115,10 +108,8 @@ Use a distinct :ID or WITH-KEY scope for each repeated instance."
     `(let* ((,settings ,options)
             (*palette* (scoped-palette (getf ,settings :palette)))
             (*parent*
-              (declare-panel
-               %*toolkit*
-               (container-options
-                ',(gensym "PANEL")
+              (declare-panel %*toolkit*
+               (container-options ',(gensym "PANEL")
                 (append (%without-option :palette ,settings)
                         (toolkit-defaults %*toolkit* (unless (context-text-mode-p *context*) :panel)))))))
        ,@body
@@ -171,8 +162,7 @@ Use a distinct :ID or WITH-KEY scope for each repeated instance."
           ,keys
        ,doc
        (list 'invoke-widget (list 'function ',internal)
-             (list 'quote (gensym ,(symbol-name name)))
-             (list* 'list (list ,@public)) options ,value-p ,default))))
+             (list 'quote (gensym ,(symbol-name name))) (list* 'list (list ,@public)) options ,value-p ,default))))
 
 (defmacro define-control (name args keys doc &body body)
   "Define a public widget macro and a typed implementation with resolved identity."
@@ -226,8 +216,7 @@ The default size is zero. For padding around children, use ROW or COLUMN."
   (apply #'declare-widget :vr style id ""
          (append options (list :width (fixed 1) :height (grow) :foreground (palette-color palette :border)) defaults)))
 
-(fn (selectable boolean)
-    ((kind symbol) (style symbol) (id object-id) (text string) (options list) (defaults list))
+(fn (selectable boolean) ((kind symbol) (style symbol) (id object-id) (text string) (options list) (defaults list))
   "Declare a selectable control and return whether it was activated."
   ;; Extract selection while removing its public option in one pass. Preserve
   ;; GETF's first-value rule, including an explicitly supplied NIL.
@@ -256,8 +245,7 @@ The default size is zero. For padding around children, use ROW or COLUMN."
   `(let ((*parent*
           (emit-container
            (apply #'make-element
-                  :direction :column :table-p t
-                  (container-options ',(gensym "TABLE") ,options)) %*toolkit*)))
+                  :direction :column :table-p t (container-options ',(gensym "TABLE") ,options)) %*toolkit*)))
      ,@body
      (container-result *parent*)))
 
@@ -288,8 +276,7 @@ Each direct child occupies one column by default. TABLE sets the gaps."
   "Display a compact grid cell. Use :selected-p to mark the active cell."
   (selectable :cell style id text options
               (list* :background (palette-color palette :cell-background "#ffffff")
-                     :foreground (palette-color palette :cell-foreground "#202430")
-                     defaults)))
+                     :foreground (palette-color palette :cell-foreground "#202430") defaults)))
 
 (define-control checkbox (id value text) ()
   "Return the boolean, change flag, and ID. :default-value initializes owned state.
@@ -326,18 +313,14 @@ Owned state is discarded when this widget is absent from a completed frame."
 is two spacing units square, or one terminal cell. :disabled-p pauses it.
 No timer is retained after the spinner disappears from the frame."
   (let* ((disabled (getf options :disabled-p))
-         (size (if (context-text-mode-p *context*)
-                   1
-                   ;; else
-                   (resolve-units (units 2))))
+         (size (if (context-text-mode-p *context*) 1 (resolve-units (units 2))))
          (phase (if disabled 0 (mod (floor (* 10 (frame-time))) 8))))
     ;; Schedule only the next animation step; absence stops future requests.
     (unless disabled (request-frame 0.1f0))
     (apply #'declare-widget :spinner style id "" :value phase
            (append options
                    (list :width (fixed size) :height (fixed size)
-                         :foreground (palette-color palette :accent)
-                         :accessible-name "Loading")
+                         :foreground (palette-color palette :accent) :accessible-name "Loading")
                    defaults))))
 
 (define-control canvas (id commands) ()
@@ -348,12 +331,10 @@ No timer is retained after the spinner disappears from the frame."
 ;; The registry and this extension symbol are owned by LUI.
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defparameter *toolkit-alias-arguments*
-    '((label text) (button text) (tab text) (checkbox text)
-      (radio choice text) (slider) (text-field) (cell text)
+    '((label text) (button text) (tab text) (checkbox text) (radio choice text) (slider) (text-field) (cell text)
       (list-item text) (gauge fraction) (canvas commands) (spinner)
       (spacer) (hr) (vr) (date-picker) (searchable-combobox choices)
-      (panel &body) (row &body) (column &body) (table &body)
-      (table-row &body) (table-cell &body))
+      (panel &body) (row &body) (column &body) (table &body) (table-row &body) (table-cell &body))
     "Public controls available as explicit DEFINE-TOOLKIT aliases."))
 
 (defmacro define-toolkit (name defaults &rest aliases)
@@ -370,15 +351,11 @@ and duplicate local names signal CONFIGURATION-ERROR during macroexpansion."
                                 (eql (handler-case (list-length binding)
                                        (type-error () nil)) 2)
                                 (symbolp (second binding))
-                                (second binding)
-                                (not (keywordp (second binding)))
-                                (not (constantp (second binding)))
+                                (second binding) (not (keywordp (second binding))) (not (constantp (second binding)))
                                 (not (assoc (second binding) *toolkit-alias-arguments*))
                                 (not (member (second binding) seen)))
-                     (error 'configuration-error :operation :define-toolkit
-                            :setting :aliases :value binding
-                            :format-control "Invalid toolkit alias ~S."
-                            :format-arguments (list binding)))
+                     (error 'configuration-error :operation :define-toolkit :setting :aliases :value binding
+                            :format-control "Invalid toolkit alias ~S." :format-arguments (list binding)))
                    (push (second binding) seen)
                :collect
                (if (member '&body (cdr spec))
@@ -413,17 +390,14 @@ and duplicate local names signal CONFIGURATION-ERROR during macroexpansion."
 
 (fn (anchored-popup element)
     ((id object-id) (anchor element) (options list)
-     &key ((side (member :below :right)) :below)
-     ((content-width-p boolean) nil))
+     &key ((side (member :below :right)) :below) ((content-width-p boolean) nil))
   "Declare a floating popup whose geometry is constrained to ANCHOR."
   (let ((*parent* (make-element)))
     (let ((pane
-           (declare-panel
-            %*toolkit*
+           (declare-panel %*toolkit*
             (append options
                     (list :id id :position :absolute :opacity 1 :scroll-p t
-                         :scrollbar-p nil :clip-p t :interactive-p t
-                         :keyboard-focus-p nil :padding (units 1))
+                         :scrollbar-p nil :clip-p t :interactive-p t :keyboard-focus-p nil :padding (units 1))
                     (toolkit-defaults)))))
       (setf (element-popup-anchor pane) anchor
             (element-popup-side pane) side
@@ -443,15 +417,12 @@ and duplicate local names signal CONFIGURATION-ERROR during macroexpansion."
 
 (fn (dialog-body (member nil :confirm :cancel :alternate))
     ((id object-id) (text string) (title string)
-     (confirm-label string) (cancel-label (or null string))
-     (alternate-label (or null string)))
+     (confirm-label string) (cancel-label (or null string)) (alternate-label (or null string)))
   "Build a bounded dialog with scrolling text and visible actions."
   (let ((answer nil))
-    (panel (:id (list id :pane)
-                :width (fixed (min (context-width *context*) (resolve-units (units 50))))
+    (panel (:id (list id :pane) :width (fixed (min (context-width *context*) (resolve-units (units 50))))
                 :height (fit 0 (context-viewport-height *context*))
-                :padding (units 1) :gap (units 1) :opacity 1
-                :clip-p t :accessible-name title)
+                :padding (units 1) :gap (units 1) :opacity 1 :clip-p t :accessible-name title)
       (unless (zerop (length title)) (%label (list id :title) title (list :font-weight :bold)))
       (column (:id (list id :text) :width (grow) :height (grow) :clip-p t :scroll-p t)
         (%label (list id :message) text (list :width (grow))))
@@ -460,8 +431,7 @@ and duplicate local names signal CONFIGURATION-ERROR during macroexpansion."
 
 (fn (draw-dialog (member nil :confirm :cancel :alternate))
     ((id object-id) (text string) (title string)
-     (confirm-label string) (cancel-label (or null string))
-     (alternate-label (or null string)))
+     (confirm-label string) (cancel-label (or null string)) (alternate-label (or null string)))
   "Declare one modal surface and return the chosen action, or NIL while waiting."
   (when (context-modal-declared-p *context*)
     (error 'configuration-error :operation :confirm :setting :modal
@@ -470,13 +440,9 @@ and duplicate local names signal CONFIGURATION-ERROR during macroexpansion."
          (opening (not (and previous (equal id (element-id previous)))))
          (*parent* (make-element))
          (surface
-           (emit (make-element
-                  :id id :position :fixed
-                  :width (fixed (context-width *context*))
-                  :height (fixed (context-viewport-height *context*))
-                  :align :center :cross-align :center :clip-p t
-                  :interactive-p t :keyboard-focus-p nil
-                  :pointer-focus-p nil)))
+           (emit (make-element :id id :position :fixed :width (fixed (context-width *context*))
+                  :height (fixed (context-viewport-height *context*)) :align :center :cross-align :center :clip-p t
+                  :interactive-p t :keyboard-focus-p nil :pointer-focus-p nil)))
          (answer nil))
     (let ((*parent* surface))
       (setf answer (dialog-body id text title confirm-label cancel-label alternate-label)))
@@ -493,8 +459,7 @@ and duplicate local names signal CONFIGURATION-ERROR during macroexpansion."
             (context-floating-path *context*) #()))
     (unless (or (modal-member-p *context* (context-focus *context*))
                 (and (context-popup-draw *context*) (floating-owner *context* (context-focus *context*))))
-      (setf (context-focus *context*)
-            (list id (if cancel-label :cancel :confirm))
+      (setf (context-focus *context*) (list id (if cancel-label :cancel :confirm))
             (context-focus-visible-p *context*) t))
     (when answer (request-frame))
     answer))
@@ -561,8 +526,7 @@ frame for the same error. Closing the window discards its pending messages."
 (defvar *floating-parent* nil)
 (defvar *menu-bar* nil)
 
-(fn (floating-state-for (or null floating-state))
-    ((context context) (id object-id))
+(fn (floating-state-for (or null floating-state)) ((context context) (id object-id))
   "Find retained expander state without confusing it with another control kind."
   (let ((state (gethash id (context-state context))))
     (when (floating-state-p state) state)))
@@ -571,8 +535,7 @@ frame for the same error. Closing the window discards its pending messages."
   "Derive a stable popup identity from its trigger's resolved identity."
   (list id :floating-popup))
 
-(fn (floating-depth (or null integer))
-    ((context context) (state floating-state))
+(fn (floating-depth (or null integer)) ((context context) (state floating-state))
   "Return STATE's level when its parent is open, or NIL for a closed parent."
   (if (floating-state-parent state)
       (let ((parent (position (floating-state-parent state) (context-floating-path context) :test #'equal)))
@@ -585,8 +548,7 @@ frame for the same error. Closing the window discards its pending messages."
   "Whether ID owns one level of the active floating-content chain."
   (not (null (position id (context-floating-path context) :test #'equal))))
 
-(fn (forget-floating-pane (values))
-    ((context context) (pane element))
+(fn (forget-floating-pane (values)) ((context context) (pane element))
   "Remove identities from a closed pane, including children declared after closing."
   (walk-elements pane (lambda (node) (when (element-id node) (remhash (element-id node) (context-ids context)))))
   (values))
@@ -600,8 +562,7 @@ frame for the same error. Closing the window discards its pending messages."
       (let* ((id (element-id pane))
              (anchor (element-popup-anchor pane))
              (closed (and (consp id) (consp (cdr id))
-                           (eq (second id) :floating-popup)
-                           (not (find (first id) path :test #'equal)))))
+                           (eq (second id) :floating-popup) (not (find (first id) path :test #'equal)))))
         (if (or closed (and anchor (not (gethash (element-id anchor) (context-ids context)))))
             (forget-floating-pane context pane)
 
@@ -628,18 +589,13 @@ frame for the same error. Closing the window discards its pending messages."
     (request-frame))
   (values))
 
-(fn (close-floating (values))
-    ((context context) (depth integer) &optional ((restore boolean) t))
+(fn (close-floating (values)) ((context context) (depth integer) &optional ((restore boolean) t))
   "Close DEPTH and its descendants, optionally returning focus to its trigger."
   (let ((path (context-floating-path context)))
     (when (< depth (length path))
       (let ((state (floating-state-for context (aref path depth))))
         (when restore
-          (setf (context-focus context)
-                (if state
-                    (floating-state-return-focus state)
-                    ;; else
-                    (aref path depth))))
+          (setf (context-focus context) (if state (floating-state-return-focus state) (aref path depth))))
         (when (zerop depth) (setf (context-popup-draw context) nil)))
       (loop :for i :from depth :below (length path)
             :for state = (floating-state-for context (aref path i))
@@ -649,8 +605,7 @@ frame for the same error. Closing the window discards its pending messages."
       (request-frame)))
   (values))
 
-(fn (floating-owner (or null floating-state))
-    ((context context) (id object-id))
+(fn (floating-owner (or null floating-state)) ((context context) (id object-id))
   "Find the deepest open pane that owns ID or uses it as its trigger."
   (let ((path (context-floating-path context)))
     (loop :for i :downfrom (1- (length path)) :to 0
@@ -659,18 +614,15 @@ frame for the same error. Closing the window discards its pending messages."
                      (or (equal id (floating-state-id state)) (find id (floating-state-items state) :test #'equal)))
             :return state)))
 
-(fn (menu-group-ids (vector object-id))
-    ((context context) (group object-id))
+(fn (menu-group-ids (vector object-id)) ((context context) (group object-id))
   "Collect enabled root menus in their declared order within GROUP."
   (let ((ids (make-array 0 :element-type 'object-id :adjustable t :fill-pointer 0)))
     (when (context-root context)
       (walk-elements (context-root context)
         (lambda (node)
           (let ((state (floating-state-for context (element-id node))))
-            (when (and state (floating-state-menu-p state)
-                       (null (floating-state-parent state))
-                       (equal group (floating-state-group state))
-                       (element-interactive-p node))
+            (when (and state (floating-state-menu-p state) (null (floating-state-parent state))
+                       (equal group (floating-state-group state)) (element-interactive-p node))
               (vector-push-extend (floating-state-id state) ids))))))
     ids))
 
@@ -685,8 +637,7 @@ frame for the same error. Closing the window discards its pending messages."
         (open-floating context (floating-state-for context next) :first))
       t)))
 
-(fn (navigate-menu-items (values))
-    ((context context) (state floating-state) (key symbol))
+(fn (navigate-menu-items (values)) ((context context) (state floating-state) (key symbol))
   "Move focus through a menu's enabled items and remember an edge for first open."
   (let* ((items (floating-state-items state))
          (count (length items))
@@ -711,10 +662,7 @@ frame for the same error. Closing the window discards its pending messages."
          (root (aref path 0)))
     (setf (context-focus context)
           (let ((state (floating-state-for context root)))
-            (if state
-                (floating-state-return-focus state)
-                ;; else
-                root))
+            (if state (floating-state-return-focus state) root))
           (context-focus-visible-p context) t)
     (focus-next context backward
       (lambda (node)
@@ -723,8 +671,7 @@ frame for the same error. Closing the window discards its pending messages."
     (close-floating context 0 nil))
   (values))
 
-(fn (menu-key-input boolean)
-    ((context context) (key symbol) (trigger (or null floating-state)))
+(fn (menu-key-input boolean) ((context context) (key symbol) (trigger (or null floating-state)))
   "Navigate an open menu without taking editing keys from embedded fields."
   (let ((owner (floating-owner context (context-focus context)))
         (depth (length (context-floating-path context))))
@@ -733,12 +680,7 @@ frame for the same error. Closing the window discards its pending messages."
 
     (case key
       ((lui.key:up lui.key:down lui.key:home lui.key:end) (navigate-menu-items context owner key) t)
-      (lui.key:left
-       (if (> depth 1)
-           (close-floating context (1- depth))
-           ;; else
-           (cycle-root-menu context -1))
-       t)
+      (lui.key:left (if (> depth 1) (close-floating context (1- depth)) (cycle-root-menu context -1)) t)
       (lui.key:right
        (if (and trigger (floating-state-parent trigger))
            (open-floating context trigger :first)
@@ -755,8 +697,7 @@ frame for the same error. Closing the window discards its pending messages."
       ;; All expanders can open from their focused trigger.
       ((and trigger (member key '(lui.key:up lui.key:down lui.key:right))
             (not (floating-open-p context (floating-state-id trigger))))
-       (open-floating context trigger (if (eq key lui.key:up) :last :first))
-       t)
+       (open-floating context trigger (if (eq key lui.key:up) :last :first)) t)
 
       ((zerop depth) nil)
 
@@ -765,8 +706,7 @@ frame for the same error. Closing the window discards its pending messages."
 
       (t (menu-key-input context key trigger)))))
 
-(fn (floating-hit-p boolean)
-    ((context context) (x real) (y real) &optional ((depth integer) 0))
+(fn (floating-hit-p boolean) ((context context) (x real) (y real) &optional ((depth integer) 0))
   "Whether a pointer is inside any open pane or its owning trigger."
   (loop :for i :from depth :below (length (context-floating-path context))
         :for id = (aref (context-floating-path context) i)
@@ -776,8 +716,7 @@ frame for the same error. Closing the window discards its pending messages."
                   (and node (contains-p (element-clip node) x y))))
               (list id (floating-popup-id id)))))
 
-(fn (dismiss-hovered-floating (values))
-    ((context context) (event event))
+(fn (dismiss-hovered-floating (values)) ((context context) (event event))
   "Close hover-opened panes once the pointer leaves their trigger and descendants."
   (loop :for i :below (length (context-floating-path context))
         :for state = (floating-state-for context (aref (context-floating-path context) i))
@@ -803,8 +742,7 @@ frame for the same error. Closing the window discards its pending messages."
              (context-focus-visible-p context) nil))))
   (values))
 
-(fn (floating-input (or null event))
-    ((context context) (event event) (resized boolean))
+(fn (floating-input (or null event)) ((context context) (event event) (resized boolean))
   "Route floating-menu input before ordinary activation and focus processing."
   (let ((*context* context)
         (pointer-menu (context-popup-draw context)))
@@ -841,15 +779,13 @@ frame for the same error. Closing the window discards its pending messages."
           (vector-push-extend (element-id node) items))))
     items))
 
-(fn (finish-floating-pane (values))
-    ((state floating-state) (pane element))
+(fn (finish-floating-pane (values)) ((state floating-state) (pane element))
   "Retain keyboard targets and reveal the focused item after declaring a pane."
   (let ((items (floating-items pane))
         (edge (floating-state-focus-edge state)))
     (setf (floating-state-items state) items)
     (when (and edge (plusp (length items)))
-      (setf (context-focus *context*)
-            (aref items (if (eq edge :last) (1- (length items)) 0))
+      (setf (context-focus *context*) (aref items (if (eq edge :last) (1- (length items)) 0))
             (context-focus-visible-p *context*) t
             (floating-state-focus-edge state) nil))
 
@@ -858,22 +794,14 @@ frame for the same error. Closing the window discards its pending messages."
       (setf (element-popup-reveal pane) (gethash (context-focus *context*) (context-ids *context*)))))
   (values))
 
-(fn (draw-floating-pane (values))
-    ((state floating-state) (options list) (draw function))
+(fn (draw-floating-pane (values)) ((state floating-state) (options list) (draw function))
   "Declare floating content beside its trigger and scope its child identities."
   (let* ((id (floating-state-id state))
          (anchor (gethash id (context-ids *context*)))
-         (pane (anchored-popup
-                (floating-popup-id id) anchor
-                (list :width (getf options :popup-width (fit))
-                     :height (getf options :popup-height (fit))
-                     :padding (if (context-text-mode-p *context*)
-                                  1
-                                  ;; else
-                                  (resolve-units (units 0.5f0)))
-                     :gap 0)
-                :side (if (floating-state-parent state) :right :below)
-                :content-width-p t)))
+         (pane (anchored-popup (floating-popup-id id) anchor
+                (list :width (getf options :popup-width (fit)) :height (getf options :popup-height (fit))
+                     :padding (if (context-text-mode-p *context*) 1 (resolve-units (units 0.5f0))) :gap 0)
+                :side (if (floating-state-parent state) :right :below) :content-width-p t)))
     ;; The popup is detached from normal flow, but owns its body's key scope.
     (let ((*parent* pane)
           (*floating-parent* id))
@@ -886,8 +814,7 @@ frame for the same error. Closing the window discards its pending messages."
       (t (forget-floating-pane *context* pane) (discard-floating-popups *context*))))
   (values))
 
-(fn (%open-pointer-menu (values))
-    ((x real) (y real) (draw function))
+(fn (%open-pointer-menu (values)) ((x real) (y real) (draw function))
   "Open an anchored menu at X/Y. DRAW returns NIL to invalidate the menu."
   (let* ((context *context*)
          (id (gensym "POINTER-MENU"))
@@ -906,10 +833,8 @@ frame for the same error. Closing the window discards its pending messages."
             (cond
               ((not (floating-open-p context id)) (setf (context-popup-draw context) nil))
               (show
-               (emit (make-element
-                      :id id :interactive-p t :keyboard-focus-p nil
-                      :position :fixed :offset-x x :offset-y y
-                      :width (fixed 1) :height (fixed 1)))
+               (emit (make-element :id id :interactive-p t :keyboard-focus-p nil
+                      :position :fixed :offset-x x :offset-y y :width (fixed 1) :height (fixed 1)))
                (with-toolkit (toolkit)
                  (with-palette (palette)
                    (draw-floating-pane state nil (lambda () (unless (funcall draw) (close-floating context 0)))))))
@@ -925,8 +850,7 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
   (when *default-context-menu* (funcall *default-context-menu*))
   (values))
 
-(fn (context-menu-path list)
-    ((node element) (x real) (y real))
+(fn (context-menu-path list) ((node element) (x real) (y real))
   "Find the topmost deepest hit and its ancestors, including passive widgets."
   ;; Children may paint outside an unclipped parent's own box.
   (let ((children (element-children node)))
@@ -935,8 +859,7 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
           :when path :do (return-from context-menu-path (append path (list node)))))
   (when (contains-p (element-clip node) x y) (list node)))
 
-(fn (context-menu-focus-path list)
-    ((node element) (id object-id))
+(fn (context-menu-focus-path list) ((node element) (id object-id))
   "Resolve keyboard invocation from the focused owner, not a child at its center."
   (when (equal id (element-id node)) (return-from context-menu-focus-path (list node)))
   (loop :for child :across (element-children node)
@@ -948,8 +871,7 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
   (loop :for node :in path :until (element-disabled-p node)
         :collect node))
 
-(fn (context-menu-owner (values (or null element) (or null function)))
-    ((context context) (event event) (path list))
+(fn (context-menu-owner (values (or null element) (or null function))) ((context context) (event event) (path list))
   "Resolve nearest explicit menu, suppression, then the widget default provider."
   (setf path (enabled-menu-path path))
   (dolist (node path)
@@ -984,22 +906,16 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
         (focus (context-focus context)))
     (configured-context-menu-p context (when (and root focus) (context-menu-focus-path root focus)))))
 
-(fn (draw-context-menu boolean)
-    ((context context) (id object-id) (modal object-id) (default (or null function)))
+(fn (draw-context-menu boolean) ((context context) (id object-id) (modal object-id) (default (or null function)))
   "Refresh the owner callback and dismiss a removed, disabled or suppressed owner."
   (let ((node (gethash id (context-ids context))))
-    (when (and (context-menu-p context) node
-               (not (element-disabled-p node))
+    (when (and (context-menu-p context) node (not (element-disabled-p node))
                (context-menu-focus-path (or (context-modal context) (context-root context)) id)
-               (element-context-menu node)
-               (or default (functionp (element-context-menu node)))
+               (element-context-menu node) (or default (functionp (element-context-menu node)))
                (equal modal (when (context-modal context) (element-id (context-modal context)))))
       (let ((*default-context-menu* default)
             (draw (element-context-menu node)))
-        (if (eq draw :default)
-            (default-context-menu)
-            ;; else
-            (funcall draw)))
+        (if (eq draw :default) (default-context-menu) (funcall draw)))
       t)))
 
 (fn (context-menu-key-p boolean) ((event event))
@@ -1017,10 +933,7 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
            (y (if box (+ (box-y box) (/ (box-height box) 2)) (event-y event)))
            (root (or (context-modal context) (context-root context)))
            (path (when root
-                   (if focus
-                       (context-menu-focus-path root (context-focus context))
-                       ;; else
-                       (context-menu-path root x y)))))
+                   (if focus (context-menu-focus-path root (context-focus context)) (context-menu-path root x y)))))
       (when (and (context-menu-key-p event) (null focus)) (return-from %context-menu-input nil))
       (multiple-value-bind (owner default)
           (context-menu-owner context event path)
@@ -1037,8 +950,7 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
 
 (setf *context-menu-input* #'%context-menu-input)
 
-(fn (floating-trigger t)
-    ((state floating-state) (text string) (options list))
+(fn (floating-trigger t) ((state floating-state) (text string) (options list))
   "Draw a regular toolkit control with popup state and an accessible caption."
   (let* ((nested (not (null (floating-state-parent state))))
          (menu (floating-state-menu-p state))
@@ -1072,8 +984,7 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
           (floating-state-parent state) *floating-parent*
           (floating-state-group state) *menu-bar*
           (floating-state-menu-p state) menu
-          (floating-state-hover-open-p state)
-          (not (null (getf options :open-on-hover-p menu))))
+          (floating-state-hover-open-p state) (not (null (getf options :open-on-hover-p menu))))
 
     ;; Activation toggles; a hover edge opens without repeatedly reopening.
     (let ((activated (floating-trigger state text options)))
@@ -1091,10 +1002,7 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
     (setf (floating-state-hover-p state) hover)
 
     ;; Declare children only while their trigger belongs to the open path.
-    (if (floating-open-p *context* id)
-        (draw-floating-pane state options draw)
-        ;; else
-        (setf (floating-state-items state) #()))
+    (if (floating-open-p *context* id) (draw-floating-pane state options draw) (setf (floating-state-items state) #()))
 
     ;; Body actions may close the pane; publish its final state to the renderer.
     (let* ((open (floating-open-p *context* id))
@@ -1123,8 +1031,7 @@ closes one level, and Tab or an outside click dismisses the chain. Options
 and return values match FLOATING-EXPANDER; hover opening defaults to true."
   `(invoke-floating ',(gensym "MENU") ,text ,options (lambda () ,@body) t))
 
-(fn (invoke-menu-bar (values))
-    ((site symbol) (options list) (draw function))
+(fn (invoke-menu-bar (values)) ((site symbol) (options list) (draw function))
   "Group root menus with toolkit-defined framing and keyboard cycling."
   (let* ((id (call-site-id site options))
          (*menu-bar* id)
@@ -1132,9 +1039,7 @@ and return values match FLOATING-EXPANDER; hover opening defaults to true."
          (border (getf defaults :border-p))
          (appearance (%without-option :border-p defaults))
          (layout (append (list :id id :direction :row)
-                         (widget-options options)
-                         (when border appearance)
-                         (list :width (grow) :padding 0 :gap 0)))
+                         (widget-options options) (when border appearance) (list :width (grow) :padding 0 :gap 0)))
          (*parent* (if border
                        (declare-panel %*toolkit* layout)
                        ;; else
@@ -1153,8 +1058,7 @@ Left/Right cycle enabled menus in this bar."
   "Declare a menu action in a bar or floating pane and dismiss on activation."
   (unless (or *floating-parent* *menu-bar*)
     (error 'configuration-error :operation :menu-item :setting :parent
-           :value nil :format-control
-           "MENU-ITEM requires a MENU-BAR, MENU, or FLOATING-EXPANDER."))
+           :value nil :format-control "MENU-ITEM requires a MENU-BAR, MENU, or FLOATING-EXPANDER."))
   (let* ((selected (and *floating-parent* (equal id (context-focus *context*))))
          (activated
            (%list-item id text
@@ -1171,8 +1075,7 @@ width and support button-style pointer and keyboard activation.
 
 (fn (combobox-popup (values))
     ((id object-id) (matches (vector (cons integer string)))
-     (index (or null integer)) (anchor element)
-     (reveal (or null event)))
+     (index (or null integer)) (anchor element) (reveal (or null event)))
   "Declare the filtered combobox choices with stable source-index IDs."
   (let* ((pane (anchored-popup (list id :popup) anchor nil))
          (*parent* pane))
@@ -1192,15 +1095,11 @@ width and support button-style pointer and keyboard activation.
     ((matches sequence) (index (or null integer)) (last integer) (event event))
   "Advance the highlighted completion index, retaining NIL for an empty result set."
   (when (plusp (length matches))
-    (if (eq lui.key:down (event-key event))
-        (min last (1+ (or index -1)))
-        ;; else
-        (max 0 (1- (or index (1+ last)))))))
+    (if (eq lui.key:down (event-key event)) (min last (1+ (or index -1))) (max 0 (1- (or index (1+ last)))))))
 
 (fn (combobox-completion (or null string))
     ((id object-id) (state combobox-state) (text string) (choices sequence)
-     (limit (integer 1 *)) (events (vector event))
-     (anchor element))
+     (limit (integer 1 *)) (events (vector event)) (anchor element))
   "Apply autocomplete navigation or selection to the combobox editor state."
   (let ((navigate (find-if #'completion-navigation-p events)))
     (unless (or navigate (combobox-state-open-p state)) (return-from combobox-completion nil))
@@ -1283,10 +1182,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
 (fn (month-days (integer 28 31)) ((year integer) (month (integer 1 12)))
   "Return the number of days in MONTH of YEAR, including leap-year February."
   (if (= month 2)
-      (if (and (zerop (mod year 4)) (or (not (zerop (mod year 100))) (zerop (mod year 400))))
-          29
-          ;; else
-          28)
+      (if (and (zerop (mod year 4)) (or (not (zerop (mod year 100))) (zerop (mod year 400)))) 29 28)
 
       ;; else
       (if (member month '(4 6 9 11)) 30 31)))
@@ -1339,19 +1235,16 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
     (declare (ignore s m h))
     (make-date-parts year month day)))
 
-(fn (shift-month (values integer (integer 1 12)))
-    ((year integer) (month (integer 1 12)) (delta integer))
+(fn (shift-month (values integer (integer 1 12))) ((year integer) (month (integer 1 12)) (delta integer))
   "Shift the displayed calendar month, carrying across year boundaries."
   (multiple-value-bind (year-offset index) (floor (+ month -1 delta) 12)
     (values (+ year year-offset) (1+ index))))
 
-(fn (calendar-item boolean)
-    ((id object-id) (text string) &rest (options list))
+(fn (calendar-item boolean) ((id object-id) (text string) &rest (options list))
   "Declare one selectable calendar entry with its date-specific options."
   (%list-item id text (append options (list :font-size 14))))
 
-(fn (calendar-day (values integer integer integer))
-    ((year integer) (month (integer 1 12)) (day integer))
+(fn (calendar-day (values integer integer integer)) ((year integer) (month (integer 1 12)) (day integer))
   "Resolve a day in MONTH or either adjacent month, including year bounds."
   (let* ((count (month-days year month))
          (offset (cond ((< day 1) -1) ((> day count) 1) (t 0))))
@@ -1383,28 +1276,17 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                             (context-focus *context*) (list id :day day))))))))))
   (values))
 
-(fn (calendar-header (values))
-    ((id object-id) (state picker-state) (year integer) (month integer) (months boolean))
+(fn (calendar-header (values)) ((id object-id) (state picker-state) (year integer) (month integer) (months boolean))
   "Declare month/year navigation and update the picker state when activated."
   (row (:width (grow))
-    (when (calendar-item (list id :month-menu)
-                         (format nil "~A ~4,'0D ▼" (aref *month-names* (1- month)) year)
+    (when (calendar-item (list id :month-menu) (format nil "~A ~4,'0D ▼" (aref *month-names* (1- month)) year)
                          :width (grow) :font-weight :bold)
       (setf (picker-state-months-p state) (not months)))
     (dolist (step '(-1 1))
-      (multiple-value-bind (y m) (shift-month year month (* step (if months
-                                                                     12
-                                                                     ;; else
-                                                                     1)))
-        (when (calendar-item (list id (if (minusp step) :previous-month
-                                          ;; else
-                                          :next-month))
+      (multiple-value-bind (y m) (shift-month year month (* step (if months 12 1)))
+        (when (calendar-item (list id (if (minusp step) :previous-month :next-month))
                              (if (minusp step) "↑" "↓") :font-size 19
-                             :center-text-p t
-                             :width (fixed (if
-                                                       (context-text-mode-p *context*) 3
-                                                           ;; else
-                                                           28))
+                             :center-text-p t :width (fixed (if (context-text-mode-p *context*) 3 28))
                              :disabled-p (not (<= 1 y 9999))
                              :accessible-name (if months (if (minusp step) "Previous year" "Next year")
                                                   ;; else
@@ -1412,16 +1294,14 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
           (setf (picker-state-year state) y (picker-state-month state) m)))))
   (values))
 
-(fn (calendar-month-grid (values))
-    ((id object-id) (state picker-state) (month integer))
+(fn (calendar-month-grid (values)) ((id object-id) (state picker-state) (month integer))
   "Declare the month chooser and switch back to the day grid after selection."
   (dotimes (r 4)
     (row (:id r :width (grow))
       (dotimes (c 3)
         (let ((m (+ 1 (* r 3) c)))
           (when (calendar-item (list id :month m) (subseq (aref *month-names* (1- m)) 0 3)
-                               :width (percent (/ 1 3))
-                               :selected-p (= m month))
+                               :width (percent (/ 1 3)) :selected-p (= m month))
             (setf (picker-state-month state) m (picker-state-months-p state) nil))))))
   (values))
 
@@ -1457,15 +1337,10 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
                 (multiple-value-bind (y m day)
                     (calendar-day year month (- (+ 1 (* week 7) column) start))
                   (let ((current (= m month)))
-                    (when (calendar-item
-                           (if current (list id :day day)
-                               ;; else
-                               (list id :adjacent y m day))
+                    (when (calendar-item (if current (list id :day day) (list id :adjacent y m day))
                            (princ-to-string day) :width width :center-text-p t
-                           :disabled-p (not (<= 1 y 9999))
-                           :foreground (if current foreground muted)
-                           :selected-p
-                           (equalp (make-date-parts y m day) selected))
+                           :disabled-p (not (<= 1 y 9999)) :foreground (if current foreground muted)
+                           :selected-p (equalp (make-date-parts y m day) selected))
                       (return-from picker-calendar (values (make-date-parts y m day) t))))))))))
 
     ;; Footer actions clear the value or choose today without a day click.
@@ -1482,23 +1357,18 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
   "Toggle the calendar from its icon or field and establish its initial date and focus."
   (let* ((input (list id :input))
          (field-click (or (activated-p input) (activated-p (list id :field))))
-         (icon-click (calendar-item trigger "▦" :icon :calendar
-                                    :disabled-p disabled
-                                    :accessible-name "Choose date"
-                                    :height (grow) :width
-                                    (fixed (if terminal 3 26)))))
+         (icon-click (calendar-item trigger "▦" :icon :calendar :disabled-p disabled
+                                    :accessible-name "Choose date" :height (grow) :width (fixed (if terminal 3 26)))))
     (when disabled
       (setf (picker-state-open-p state) nil)
       (return-from calendar-trigger (values)))
     (cond ((and icon-click (picker-state-open-p state))
-           (setf (picker-state-open-p state) nil (context-focus *context*)
-                 trigger))
+           (setf (picker-state-open-p state) nil (context-focus *context*) trigger))
           ((or icon-click field-click)
            (when (or icon-click (not (picker-state-open-p state)))
              (let ((initial (or parts (local-today))))
                (setf (picker-state-open-p state) t (picker-state-months-p state) nil
-                                                    (picker-state-year state)
-                                                    (aref initial 0)
+                                                    (picker-state-year state) (aref initial 0)
                                                     (picker-state-month state) (aref initial 1))
                (when icon-click (setf (context-focus *context*) (list id :day (aref initial 2))))))
            (when field-click (setf (context-focus *context*) input)))))
@@ -1529,19 +1399,14 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
               ((and bounds focus (not (and (consp focus) (equal (first focus) id))))
                (setf (picker-state-open-p state) nil))
               (t
-               (let ((*parent* (anchored-popup popup *parent*
-                                               (list :width (fixed
-                                                            (if terminal 32
-                                                                ;; else
-                                                                260))))))
+               (let ((*parent* (anchored-popup popup *parent* (list :width (fixed (if terminal 32 260))))))
 
                  ;; A chosen date removes the overlay and returns focus to its trigger.
                  (multiple-value-bind (date action)
                      (picker-calendar id state (or parts (local-today)))
                    (when action
                      (pop (context-popups *context*))
-                     (setf (picker-state-open-p state) nil (context-focus *context*)
-                           trigger)
+                     (setf (picker-state-open-p state) nil (context-focus *context*) trigger)
                      (return-from calendar-popup (values date t)))))))))
     (values nil nil)))
 
@@ -1556,8 +1421,7 @@ Enter accepts it. Escape dismisses the suggestions and keeps the typed text."
             '(:font-size :font-family :font-weight :foreground :background :accent :accessible-name :disabled-p))
           (list :width (grow) :height (grow) :accessible-name "Date" :placeholder "mm/dd/yyyy")))
 
-(fn (%date-picker (or null string))
-    ((id object-id) (value (or null string)) &optional ((options list) nil))
+(fn (%date-picker (or null string)) ((id object-id) (value (or null string)) &optional ((options list) nil))
   "Type a date as MM/DD/YYYY or pick it from the calendar. Return YYYY-MM-DD
 or NIL when cleared. An incomplete or invalid draft preserves the model value."
   (let ((date (parse-picker-date value))
@@ -1569,22 +1433,15 @@ or NIL when cleared. An incomplete or invalid draft preserves the model value."
     ;; An external model change replaces the editable draft.
     (unless (equal value (picker-state-value state))
       (setf (picker-state-value state) value
-            (picker-state-draft state) (if date
-                                       (picker-display date)
-                                           ;; else
-                                           (or value ""))))
+            (picker-state-draft state) (if date (picker-display date) (or value ""))))
 
     ;; Keep incomplete typed text visible while preserving the model date.
     (column (:id id :options
              (picker-options options '(:width :height :padding :position :offset-x :offset-y :context-menu)))
-      (panel (:id (list id :field) :interactive-p t :keyboard-focus-p nil
-              :width (grow) :height (grow)
-              :options (append
+      (panel (:id (list id :field) :interactive-p t :keyboard-focus-p nil :width (grow) :height (grow) :options (append
                         (picker-options options
-                          '(:foreground :background :radius :frost :font-size
-                            :font-family :font-weight :opacity :accent
-                            :painter :terminal-label :terminal-border :accessible-name
-                            :disabled-p))
+                          '(:foreground :background :radius :frost :font-size :font-family :font-weight :opacity :accent
+                            :painter :terminal-label :terminal-border :accessible-name :disabled-p))
                         (list :direction :row :padding 1 :gap 0)))
              (let* ((old (picker-state-draft state))
                (draft (%text-field (list id :input) old (picker-editor-options options))))
@@ -1627,9 +1484,7 @@ also apply to its editable field.
 
 (fn (measure-label (values real real))
     ((text string) &key ((width (or null real)) nil)
-     ((font-family symbol) :sans-serif)
-     ((font-size (or null real)) nil)
-     ((font-weight (or null symbol)) nil))
+     ((font-family symbol) :sans-serif) ((font-size (or null real)) nil) ((font-weight (or null symbol)) nil))
   "Measure label text with current backend metrics and toolkit geometry.
 Call during a frame. WIDTH is available content width; NIL measures intrinsic
 size. Font size and weight default to the current toolkit's values. Returns
@@ -1637,7 +1492,6 @@ width and height in logical backend coordinates without declaring a widget."
   (let ((defaults (toolkit-defaults)))
     (funcall (context-measure *context*)
              (make-widget :kind :label :style (current-toolkit) :text text
-                          :font-family font-family
-                          :font-size (or font-size (getf defaults :font-size 16))
+                          :font-family font-family :font-size (or font-size (getf defaults :font-size 16))
                           :font-weight (or font-weight (getf defaults :font-weight :normal)))
              width)))

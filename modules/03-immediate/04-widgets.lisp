@@ -17,10 +17,8 @@
   '(:foreground "#ffffff" :background "#303040" :accent "#258bff"
     :disabled "#777777" :selection "#e7effa" :border "#939ba5" :outline "#000000"
     :thumb "#ffffff" :on-accent "#ffffff" :light "#ffffff" :shadow "#000000"
-    :track "#777777"
-    :disabled-accent "#999999" :disabled-surface "#a0a0a0"
-    :bevel-light "#ffffff" :bevel-dark "#505050"
-    :disabled-bevel-light "#d0d0d0" :disabled-bevel-dark "#989898"
+    :track "#777777" :disabled-accent "#999999" :disabled-surface "#a0a0a0"
+    :bevel-light "#ffffff" :bevel-dark "#505050" :disabled-bevel-light "#d0d0d0" :disabled-bevel-dark "#989898"
     :cell-background "#ffffff" :cell-foreground "#202430"))
 
 (defstruct widget
@@ -93,10 +91,8 @@
       (:gauge
        (let* ((fraction (min 1 (max 0 value)))
               (filled (round (* 10 fraction))))
-         (format nil "[~A~A] ~D%"
-                 (make-string filled :initial-element #\#)
-                 (make-string (- 10 filled) :initial-element #\.)
-                 (round (* 100 fraction)))))
+         (format nil "[~A~A] ~D%" (make-string filled :initial-element #\#)
+                 (make-string (- 10 filled) :initial-element #\.) (round (* 100 fraction)))))
       (:slider
        (let* ((minimum (widget-minimum widget))
               (range (- (widget-maximum widget) minimum))
@@ -180,25 +176,17 @@ An optional terminal-label callback overrides the standard kind-based label."
 
 (fn (declare-widget boolean)
     ((kind symbol) (style symbol) (id object-id) (text string) &key
-     ((width (or real units sizing)) (fit))
-     ((height (or real units sizing)) (fit)) ((padding (or real units)) 0)
-     ((position position-mode) :automatic)
-     ((offset-x (or real units)) 0) ((offset-y (or real units)) 0)
+     ((width (or real units sizing)) (fit)) ((height (or real units sizing)) (fit)) ((padding (or real units)) 0)
+     ((position position-mode) :automatic) ((offset-x (or real units)) 0) ((offset-y (or real units)) 0)
      ((foreground string) "#ffffff") ((background string) "#303040")
      ((radius (or real units)) 12) ((frost (or real units)) 12)
-     ((value t) nil) ((minimum real) 0)
-     ((maximum real) 1) ((step real) 0.01f0) ((font-size (or real units)) 16)
+     ((value t) nil) ((minimum real) 0) ((maximum real) 1) ((step real) 0.01f0) ((font-size (or real units)) 16)
      ((font-family symbol) :sans-serif) ((font-weight symbol) :normal)
-     ((opacity real) 0.85f0) ((accent string) "#258bff")
-     ((context-menu (or function (member nil :default))) :default)
-     ((disabled-p boolean) nil) ((painter (or null function)) nil)
-     ((terminal-label (or null function)) nil)
-     ((terminal-border (or null (string 6))) nil)
-     ((accessible-name (or null string)) nil) ((icon symbol) nil)
-     ((popup-kind (member nil :menu :dialog)) nil)
-     ((expanded-p boolean) nil)
-     ((center-text-p boolean) nil) ((password-p boolean) nil)
-     ((palette list) *base-palette*))
+     ((opacity real) 0.85f0) ((accent string) "#258bff") ((context-menu (or function (member nil :default))) :default)
+     ((disabled-p boolean) nil) ((painter (or null function)) nil) ((terminal-label (or null function)) nil)
+     ((terminal-border (or null (string 6))) nil) ((accessible-name (or null string)) nil) ((icon symbol) nil)
+     ((popup-kind (member nil :menu :dialog)) nil) ((expanded-p boolean) nil)
+     ((center-text-p boolean) nil) ((password-p boolean) nil) ((palette list) *base-palette*))
   "Declare a low-level widget in the current frame using STYLE and stable ID.
 Layout, typography, colors, optical effects, and backend extension callbacks
 are supplied as keywords. PALETTE is a resolved role plist at this low level;
@@ -210,40 +198,23 @@ Return activation for enabled actionable kinds. Most applications should use the
 
   ;; Capture the resolved presentation and the context's text measurer.
   (let ((measure (or (context-measure *context*)
-                     (error 'configuration-error
-                            :setting :text-measurer :value nil
-                            :operation :declare-widget
-                            :format-control "A backend text measurer is required.")))
+                     (error 'configuration-error :setting :text-measurer :value nil
+                            :operation :declare-widget :format-control "A backend text measurer is required.")))
         (widget
-         (make-widget
-          :kind kind :style style :palette (copy-list palette) :text text
-          :foreground foreground
-          :background background :radius (resolve-units radius)
-          :frost (resolve-units frost) :value value
-          :minimum minimum :maximum maximum :step step
-          :font-size (resolve-units font-size)
-          :font-family font-family :font-weight font-weight
-          :opacity opacity :accent accent
-          :disabled-p (not (null disabled-p)) :painter painter
-          :icon icon :center-text-p center-text-p :terminal-label
-          terminal-label
-          :password-p (not (null password-p))
-          :terminal-border terminal-border
-          :popup-kind popup-kind :expanded-p expanded-p
-          :accessible-name accessible-name)))
+         (make-widget :kind kind :style style :palette (copy-list palette) :text text :foreground foreground
+          :background background :radius (resolve-units radius) :frost (resolve-units frost) :value value
+          :minimum minimum :maximum maximum :step step :font-size (resolve-units font-size)
+          :font-family font-family :font-weight font-weight :opacity opacity :accent accent
+          :disabled-p (not (null disabled-p)) :painter painter :icon icon :center-text-p center-text-p :terminal-label
+          terminal-label :password-p (not (null password-p)) :terminal-border terminal-border
+          :popup-kind popup-kind :expanded-p expanded-p :accessible-name accessible-name)))
 
     ;; Attach measurement and input policies to the frame-local element.
-    (emit (make-element
-           :id id :content widget :context-menu context-menu
-           :disabled-p (not (null disabled-p))
-           :width (resolve-sizing width) :height (resolve-sizing height)
-           :padding (resolve-units padding)
-           :position position
-           :offset-x (resolve-units offset-x)
-           :offset-y (resolve-units offset-y)
+    (emit (make-element :id id :content widget :context-menu context-menu :disabled-p (not (null disabled-p))
+           :width (resolve-sizing width) :height (resolve-sizing height) :padding (resolve-units padding)
+           :position position :offset-x (resolve-units offset-x) :offset-y (resolve-units offset-y)
            :interactive-p (and (not disabled-p) (not (member kind '(:label :gauge :spinner :hr :vr))))
-           :pointer-focus-p (eq kind :text-field)
-           :measure (if (member kind '(:hr :vr :spinner))
+           :pointer-focus-p (eq kind :text-field) :measure (if (member kind '(:hr :vr :spinner))
                         (lambda (content available)
                           (declare (ignore content available)) (values 0 0))
 
@@ -284,11 +255,7 @@ Backends use this to activate controls with Space without stealing editor text."
     (return-from widget-cursor (if (eq (widget-kind widget) :cell) :default :not-allowed)))
 
   (case (widget-kind widget)
-    (:splitter
-     (if (eq (widget-orientation widget) :horizontal)
-         :resize-vertical
-         ;; else
-         :resize-horizontal))
+    (:splitter (if (eq (widget-orientation widget) :horizontal) :resize-vertical :resize-horizontal))
     ((:label :text-field) :text)
     ((:button :checkbox :radio :tab :slider :list-item :cell) :pointer)
     (otherwise :default)))
@@ -315,23 +282,18 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
   "Return the end index of the line containing POSITION in TEXT."
   (or (position #\Newline text :start cursor) (length text)))
 
-(fn (word-position integer)
-    ((text string) (cursor integer) (direction integer) &optional ((whitespace boolean) nil))
+(fn (word-position integer) ((text string) (cursor integer) (direction integer) &optional ((whitespace boolean) nil))
   "Find the next word boundary for a directional editor motion."
   (let ((index (if (minusp direction) (1- cursor) cursor)))
     (flet ((word-p (character)
-             (if whitespace
-                 (not (member (char-code character) '(9 10 13 32)))
-                 ;; else
-                 (alphanumericp character))))
+             (if whitespace (not (member (char-code character) '(9 10 13 32))) (alphanumericp character))))
       (loop :while (and (<= 0 index) (< index (length text)) (not (word-p (char text index))))
             :do (incf index direction))
       (loop :while (and (<= 0 index) (< index (length text)) (word-p (char text index)))
             :do (incf index direction)))
     (if (minusp direction) (1+ index) index)))
 
-(fn (move-editor-cursor (values))
-    ((text string) (state edit-state) (position integer) &optional ((extend boolean) nil))
+(fn (move-editor-cursor (values)) ((text string) (state edit-state) (position integer) &optional ((extend boolean) nil))
   "Clamp the caret to TEXT and collapse selection unless EXTEND is true."
   (setf (edit-state-cursor state) (max 0 (min (length text) position)))
   (unless extend (setf (edit-state-anchor state) (edit-state-cursor state)))
@@ -344,8 +306,7 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
         (edit-state-anchor state) (edit-state-cursor state))
   (concatenate 'string (subseq text 0 start) replacement (subseq text end)))
 
-(fn (kill-editor-selection string)
-    ((text string) (state edit-state) (start integer) (end integer) (backward boolean))
+(fn (kill-editor-selection string) ((text string) (state edit-state) (start integer) (end integer) (backward boolean))
   "Remove START..END and append to a consecutive kill in the proper direction."
   (when (< start end)
     (let ((killed (subseq text start end)))
@@ -362,21 +323,17 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
     (setf text (replace-editor-selection text state start end "")))
   text)
 
-(fn (move-editor-line (values))
-    ((text string) (state edit-state) (direction integer))
+(fn (move-editor-line (values)) ((text string) (state edit-state) (direction integer))
   "Move to the adjacent line while preserving the column where possible."
   (let* ((cursor (edit-state-cursor state))
          (left (line-start text cursor))
          (column (- cursor left))
-         (next (if (minusp direction) (1- left)
-                   ;; else
-                   (1+ (line-end text cursor)))))
+         (next (if (minusp direction) (1- left) (1+ (line-end text cursor)))))
     (when (<= 0 next (length text))
       (move-editor-cursor text state (min (line-end text next) (+ (line-start text next) column)))))
   (values))
 
-(fn (editor-motion-p boolean)
-    ((text string) (state edit-state) (key lui.key:key) (start integer) (end integer))
+(fn (editor-motion-p boolean) ((text string) (state edit-state) (key lui.key:key) (start integer) (end integer))
   "Apply a caret-motion KEY and report whether it was handled."
   (let ((cursor (edit-state-cursor state)))
     (flet ((move-to (position &optional extend) (move-editor-cursor text state position extend)))
@@ -401,31 +358,25 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
         (otherwise (return-from editor-motion-p nil)))))
   t)
 
-(fn (edit-text-key string)
-    ((text string) (state edit-state) (key lui.key:key) (start integer) (end integer))
+(fn (edit-text-key string) ((text string) (state edit-state) (key lui.key:key) (start integer) (end integer))
   "Apply a text-editing KEY, preserving kill accumulation and caret movement."
   (when (editor-motion-p text state key start end) (return-from edit-text-key text))
   (let ((cursor (edit-state-cursor state)))
     (case key
-      (lui.key:backspace
-       (when (= start end) (setf start (max 0 (1- cursor))))
+      (lui.key:backspace (when (= start end) (setf start (max 0 (1- cursor))))
        (setf text (replace-editor-selection text state start end "")))
-      (lui.key:delete
-       (when (= start end) (setf end (min (length text) (1+ cursor))))
+      (lui.key:delete (when (= start end) (setf end (min (length text) (1+ cursor))))
        (setf text (replace-editor-selection text state start end "")))
       (lui.key:kill-end
        (when (= start end)
          (setf end (line-end text cursor))
          (when (and (< end (length text)) (= cursor end)) (incf end)))
        (setf text (kill-editor-selection text state start end nil)))
-      (lui.key:kill-start
-       (when (= start end) (setf start (line-start text cursor)))
+      (lui.key:kill-start (when (= start end) (setf start (line-start text cursor)))
        (setf text (kill-editor-selection text state start end t)))
-      (lui.key:kill-word
-       (when (= start end) (setf start (word-position text cursor -1 t)))
+      (lui.key:kill-word (when (= start end) (setf start (word-position text cursor -1 t)))
        (setf text (kill-editor-selection text state start end t)))
-      (lui.key:kill-word-forward
-       (when (= start end) (setf end (word-position text cursor 1)))
+      (lui.key:kill-word-forward (when (= start end) (setf end (word-position text cursor 1)))
        (setf text (kill-editor-selection text state start end nil)))
       (lui.key:yank (setf text (replace-editor-selection text state start end (edit-state-kill state))))
       (lui.key:transpose
@@ -458,8 +409,7 @@ Events include semantic Readline keys, text insertion, and replacement changes."
         (setf (edit-state-last-command state) (and (eq (event-kind event) :key) (event-key event))))
   text)
 
-(fn (slider-value real)
-    ((id object-id) (value real) (options list) (events (vector event)))
+(fn (slider-value real) ((id object-id) (value real) (options list) (events (vector event)))
   "Clamp the supplied value; snap to STEP only following actual slider input."
   (let ((minimum (getf options :minimum 0))
         (maximum (getf options :maximum 1))
@@ -474,8 +424,7 @@ Events include semantic Readline keys, text insertion, and replacement changes."
                (setf value (event-value event) edited t)))
             ((:press :move)
              (when (and box (plusp (box-width box))
-                        (eq (event-button event) :primary)
-                        (or (eq (event-kind event) :press) (event-dragging-p event)))
+                        (eq (event-button event) :primary) (or (eq (event-kind event) :press) (event-dragging-p event)))
                (setf edited t value
                      (+ minimum (* (- maximum minimum) (/ (- (event-x event) (box-x box)) (box-width box)))))))
             (:key
@@ -486,12 +435,7 @@ Events include semantic Readline keys, text insertion, and replacement changes."
                (lui.key:end (setf value maximum edited t))
                (otherwise nil)))
             (otherwise nil)))
-    (max minimum
-         (min maximum
-              (if edited
-                  (+ minimum (* step (round (/ (- value minimum) step))))
-                  ;; else
-                  value)))))
+    (max minimum (min maximum (if edited (+ minimum (* step (round (/ (- value minimum) step)))) value)))))
 
 (fn (value-widget (values t boolean))
     ((kind symbol) (style symbol) (id object-id) (value t) (text string) (options list))
@@ -502,12 +446,10 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
 
     ;; Apply queued input to the supplied or retained value before drawing.
     (ecase kind
-      (:checkbox
-       (when (and (not (getf options :disabled-p)) (activated-p id)) (setf value (not value)))
+      (:checkbox (when (and (not (getf options :disabled-p)) (activated-p id)) (setf value (not value)))
        (loop :for event :across events :do
              (when (eq (event-kind event) :change) (setf value (not (null (event-value event)))))))
-      (:radio
-       (when (and (not (getf options :disabled-p)) (activated-p id)) (setf value (getf options :choice)))
+      (:radio (when (and (not (getf options :disabled-p)) (activated-p id)) (setf value (getf options :choice)))
        (loop :for event :across events :do
              (when (eq (event-kind event) :change) (setf value (event-value event)))))
       (:slider (setf value (slider-value id value options events)))
@@ -519,11 +461,7 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
          (setf value (edit-text value state events)))))
 
     ;; Present radio choices as selected state, without leaking :choice.
-    (apply #'declare-widget kind style id text
-           :value (if (eq kind :radio)
-                      (equal value (getf options :choice))
-                      ;; else
-                      value)
+    (apply #'declare-widget kind style id text :value (if (eq kind :radio) (equal value (getf options :choice)) value)
            (if (eq kind :radio)
                (loop :for (key option) :on options :by #'cddr
                      :unless (eq key :choice) :append (list key option))
@@ -549,8 +487,7 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
     (box-make :x (box-x track) :width (box-width track) :height height
               :y (+ (box-y track) (* (- (box-height track) height) (/ offset (max 1 (- extent viewport))))))))
 
-(fn (scrollbar-key-offset (or null real))
-    ((key lui.key:key) (offset real) (page real) (limit real))
+(fn (scrollbar-key-offset (or null real)) ((key lui.key:key) (offset real) (page real) (limit real))
   "Return the offset requested by a scrollbar key, or NIL if unhandled."
   (case key
     ((lui.key:up lui.key:left) (- offset (max 1 (/ page 10))))
@@ -588,10 +525,7 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
                        (setf (scrollbar-state-grab state) (- (event-y event) (box-y thumb)))
 
                        ;; else
-                       (incf offset (if (< (event-y event) (box-y thumb))
-                                        (- page)
-                                        ;; else
-                                        page)))))
+                       (incf offset (if (< (event-y event) (box-y thumb)) (- page) page)))))
                 (:move
                  (when (and (scrollbar-state-grab state) (plusp travel) (event-dragging-p event))
                    (setf handled t offset
@@ -607,8 +541,7 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
         ;; Commit the bounded offset once after the whole input batch.
         (when handled (scroll-to owner (scroll-position owner) offset))))))
 
-(fn (decorate-scrollbar (or null element))
-    ((owner element) (id object-id) (widget widget))
+(fn (decorate-scrollbar (or null element)) ((owner element) (id object-id) (widget widget))
   "Attach scrollbar interaction and visuals to an overflowing container."
   (when (plusp (element-scroll-limit-y owner))
     (let* ((bounds (element-box owner))
@@ -616,19 +549,12 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
            (width (scroll-gutter owner))
            (height (max 0 (- (box-height bounds) (* 2 padding))))
            (box (box-make :x (- (box-right bounds) padding width)
-                          :y (+ (box-y bounds) padding)
-                          :width width :height height))
-           (node (make-element
-                  :id id :box box :clip (intersect-boxes box (element-clip owner))
-                  :position :absolute :interactive-p t :pointer-focus-p t
-                  :content
-                  (make-widget
-                   :kind :scrollbar :style (widget-style widget)
-                   :palette (widget-palette widget)
-                   :text "Scroll" :opacity 1 :radius 0 :frost 0
-                   :background (widget-background widget)
-                   :foreground (widget-foreground widget)
-                   :accent (widget-accent widget)
+                          :y (+ (box-y bounds) padding) :width width :height height))
+           (node (make-element :id id :box box :clip (intersect-boxes box (element-clip owner))
+                  :position :absolute :interactive-p t :pointer-focus-p t :content
+                  (make-widget :kind :scrollbar :style (widget-style widget) :palette (widget-palette widget)
+                   :text "Scroll" :opacity 1 :radius 0 :frost 0 :background (widget-background widget)
+                   :foreground (widget-foreground widget) :accent (widget-accent widget)
                    :value (list (element-scroll-y owner) height (+ height (element-scroll-limit-y owner))))))
            (*parent* owner)
            (state (or (gethash id (context-state *context*))
@@ -642,10 +568,8 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
       (element-content node)
       ;; else
       (multiple-value-bind (defaults palette) (toolkit-defaults style)
-        (make-widget :style style :palette palette
-                     :foreground (getf defaults :foreground)
-                     :background (getf defaults :background)
-                     :accent (getf defaults :accent)))))
+        (make-widget :style style :palette palette :foreground (getf defaults :foreground)
+                     :background (getf defaults :background) :accent (getf defaults :accent)))))
 
 (fn (emit-container element) ((node element) (style symbol))
   "Attach scrolling behavior to any layout container, then emit it."
@@ -666,18 +590,12 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
             (value (cadr tail)))
         (case key
           ((:palette :foreground :background :radius :frost :opacity :accent
-                     :font-size :font-family :font-weight :painter
-                     :terminal-label :terminal-border
-                     :accessible-name)
-           (push key appearance)
-           (push value appearance))
+                     :font-size :font-family :font-weight :painter :terminal-label :terminal-border :accessible-name)
+           (push key appearance) (push value appearance))
           (otherwise (push key layout) (push value layout)))))
     (setf appearance (nreverse appearance) layout (nreverse layout))
-    (let ((node (apply #'make-element
-                       :accessible-name (getf appearance :accessible-name)
+    (let ((node (apply #'make-element :accessible-name (getf appearance :accessible-name)
                        :content (apply #'make-widget :kind :panel :style style appearance)
-                       :scrollbar-p (getf options :scrollbar-p t)
-                       :scrollbar-width
-                       (getf options :scrollbar-width (if (context-text-mode-p *context*) 1 12))
-                       layout)))
+                       :scrollbar-p (getf options :scrollbar-p t) :scrollbar-width
+                       (getf options :scrollbar-width (if (context-text-mode-p *context*) 1 12)) layout)))
       (emit-container node style))))

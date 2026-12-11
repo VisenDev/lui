@@ -16,8 +16,7 @@ Preserve empty lines and allow words wider than WIDTH to overflow."
                  (cond
                    ;; The text fits: remember this break and try the next word.
                    ((<= (funcall measure text start (or space end)) width)
-                    (unless space (return))
-                    (setf previous space cursor (1+ space)))
+                    (unless space (return)) (setf previous space cursor (1+ space)))
 
                    ;; Wrap at the last fitting space, or after an oversized word.
                    ((or previous space)

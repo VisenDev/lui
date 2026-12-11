@@ -1,7 +1,6 @@
 (in-package #:lui)
 
-(deftype position-mode ()
-  "Automatic flow, parent-relative absolute placement, or fixed surface placement."
+(deftype position-mode () "Automatic flow, parent-relative absolute placement, or fixed surface placement."
   '(member :automatic :absolute :fixed))
 
 (defstruct (units (:constructor units (count)) (:copier nil))
@@ -41,8 +40,7 @@ Use UNITS in dimensional options; RESOLVE-UNITS converts for arithmetic."
   "Size to measured content, bounded by MINIMUM and optional MAXIMUM."
   (make-checked-sizing :fit 0 minimum maximum))
 
-(fn (grow sizing)
-    (&optional ((minimum (or real units)) 0) ((maximum (or null real units)) nil))
+(fn (grow sizing) (&optional ((minimum (or real units)) 0) ((maximum (or null real units)) nil))
   "Share the remaining space with grow siblings, respecting size bounds."
   (make-checked-sizing :grow 0 minimum maximum))
 
@@ -60,10 +58,8 @@ Use UNITS in dimensional options; RESOLVE-UNITS converts for arithmetic."
   (cond
     ((not (sizing-p value)) (fixed (resolve-units value)))
     ((or (units-p (sizing-value value)) (units-p (sizing-minimum value)) (units-p (sizing-maximum value)))
-     (make-checked-sizing
-      (sizing-kind value) (resolve-units (sizing-value value))
-      (resolve-units (sizing-minimum value))
-      (when (sizing-maximum value) (resolve-units (sizing-maximum value)))))
+     (make-checked-sizing (sizing-kind value) (resolve-units (sizing-value value))
+      (resolve-units (sizing-minimum value)) (when (sizing-maximum value) (resolve-units (sizing-maximum value)))))
     (t value)))
 
 (fn (resolve-layout-options list) ((options list))
@@ -162,19 +158,12 @@ Offsets use surface coordinates for :FIXED and parent coordinates otherwise."
 
 (fn (element-size-on-axis real) ((node element) (axis symbol))
   "Return NODE's calculated box width for :X or height for :Y."
-  (if (eq axis :x)
-      (box-width (element-box node))
-      ;; else
-      (box-height (element-box node))))
+  (if (eq axis :x) (box-width (element-box node)) (box-height (element-box node))))
 
-(fn ((setf element-size-on-axis) real)
-    ((value real) (node element) (axis symbol))
+(fn ((setf element-size-on-axis) real) ((value real) (node element) (axis symbol))
   "Set NODE's calculated box width for :X or height for :Y; return VALUE.
 This changes the solved dimension, not the sizing policy."
-  (if (eq axis :x)
-      (setf (box-width (element-box node)) value)
-      ;; else
-      (setf (box-height (element-box node)) value)))
+  (if (eq axis :x) (setf (box-width (element-box node)) value) (setf (box-height (element-box node)) value)))
 
 (fn (element-sizing-on-axis sizing) ((node element) (axis symbol))
   "Return NODE's width policy for :X or height policy for :Y."
@@ -195,9 +184,7 @@ This changes the solved dimension, not the sizing policy."
 (fn (flow-children (vector element)) ((node element))
   "Return automatic children in declaration order; do not mutate this vector."
   (let ((children (element-children node)))
-    (if (every #'flow-element-p children) children
-        ;; else
-        (remove-if-not #'flow-element-p children))))
+    (if (every #'flow-element-p children) children (remove-if-not #'flow-element-p children))))
 
 (fn (content-size real) ((node element) (axis symbol))
   "Return solved space inside NODE's padding and horizontal scrollbar gutter."
@@ -217,9 +204,7 @@ Measure single-column cells first, then spread spanning cells' deficits equally.
     (assert (>= gap 0))
 
     ;; Count logical columns, including spans, and share the row gap.
-    (do-children (row table)
-      (assert (eq (element-direction row) :row))
-      (setf (element-gap row) gap)
+    (do-children (row table) (assert (eq (element-direction row) :row)) (setf (element-gap row) gap)
       (setf count (max count (loop :for cell :across (element-children row)
                                    :sum (element-column-span cell)))))
     (let ((tracks (make-array count :element-type 'real :initial-element 0))
@@ -270,10 +255,7 @@ already resolved content width."
   (let ((rule (resolve-sizing (element-sizing-on-axis node axis)))
         (table-width (when (and (element-table-p node) (eq axis :x)) (measure-table-columns node))))
     ;; Keep the reusable policy untouched; this element belongs to this frame.
-    (if (eq axis :x)
-        (setf (element-width node) rule)
-        ;; else
-        (setf (element-height node) rule))
+    (if (eq axis :x) (setf (element-width node) rule) (setf (element-height node) rule))
 
     ;; Only fit and grow use intrinsic content on this axis.
     (cond
@@ -294,14 +276,11 @@ already resolved content width."
                (when (flow-element-p child)
                  (incf count)
                  (let ((size (element-size-on-axis child axis)))
-                   (setf content (if along (+ content size)
-                                     ;; else
-                                     (max content size)))))))
+                   (setf content (if along (+ content size) (max content size)))))))
 
          ;; Add padding, gaps, and scrollbar space before enforcing bounds.
          (setf (element-size-on-axis node axis)
-               (clamp-size-to-bounds
-                rule
+               (clamp-size-to-bounds rule
                 (+ (or table-width content) (* 2 (element-padding node))
                    (if along (* (max 0 (1- count)) (element-gap node)) 0)
                    (if (and (eq axis :x) (element-scroll-p node) (element-scrollbar-p node))
@@ -309,8 +288,7 @@ already resolved content width."
                        ;; else
                        0)))))))))
 
-(fn (distribute-space (values))
-    ((children (vector element)) (axis symbol) (amount real) (growing boolean))
+(fn (distribute-space (values)) ((children (vector element)) (axis symbol) (amount real) (growing boolean))
   "Add positive AMOUNT to the smallest children or remove a negative AMOUNT
 from the largest, respecting each child's size bounds. GROWING selects which
 case applies. Update solved dimensions on AXIS in place. CHILDREN is a private
@@ -323,9 +301,7 @@ working vector and may be compacted."
                   (step (abs amount)))
               (loop :for child :across children
                     :for size := (element-size-on-axis child axis)
-                    :do (setf level (if growing (min level size)
-                                       ;; else
-                                       (max level size))))
+                    :do (setf level (if growing (min level size) (max level size))))
 
               ;; Count the active level and find its next size or bound.
               ;; No temporary vectors are needed for the group or its peers.
@@ -333,9 +309,7 @@ working vector and may be compacted."
                     :for size := (element-size-on-axis child axis)
                     :do (if (= size level)
                             (let* ((rule (element-sizing-on-axis child axis))
-                                   (limit (if growing (sizing-maximum rule)
-                                              ;; else
-                                              (sizing-minimum rule))))
+                                   (limit (if growing (sizing-maximum rule) (sizing-minimum rule))))
                               (incf count)
                               (when limit (setf step (min step (abs (- limit level))))))
                             ;; else
@@ -369,8 +343,7 @@ working vector and may be compacted."
          (scale (if (plusp natural) (min 1 (/ space natural)) 1))
          (extra (/ (max 0 (- space natural)) (max 1 count))))
     ;; Every row uses the same tracks, scaled to the available content width.
-    (do-children (row node)
-      (setf (element-size-on-axis row :x) width)
+    (do-children (row node) (setf (element-size-on-axis row :x) width)
 
       ;; A spanning cell includes its tracks and the gaps between them.
       (loop :with start := 0 :for cell :across (element-children row)
@@ -382,8 +355,7 @@ working vector and may be compacted."
             (setf start end))))
   (values))
 
-(fn (resolve-independent-size (values))
-    ((child element) (axis symbol) (available real))
+(fn (resolve-independent-size (values)) ((child element) (axis symbol) (available real))
   "Size independently positioned CHILD and constrain popup width to its anchor and available space."
   ;; Manual children resolve against the parent's available size, outside flow.
   (unless (flow-element-p child)
@@ -407,8 +379,7 @@ working vector and may be compacted."
                          anchor-width))))))
   (values))
 
-(fn (resolve-flow-size (values))
-    ((child element) (axis symbol) (available real) (along boolean))
+(fn (resolve-flow-size (values)) ((child element) (axis symbol) (available real) (along boolean))
   "Apply a flow child's percentage or cross-axis sizing rule."
   (let* ((rule (element-sizing-on-axis child axis))
          (kind (sizing-kind rule)))
@@ -417,16 +388,12 @@ working vector and may be compacted."
 
       ((:fit :grow)
        (unless along
-         (let ((size (if (eq kind :grow)
-                         available
-                         ;; else
-                         (min available (element-size-on-axis child axis)))))
+         (let ((size (if (eq kind :grow) available (min available (element-size-on-axis child axis)))))
            (setf (element-size-on-axis child axis) (clamp-size-to-bounds rule size)))))
       (otherwise nil)))
   (values))
 
-(fn (distribute-child-space (values))
-    ((children (vector element)) (axis symbol) (available real))
+(fn (distribute-child-space (values)) ((children (vector element)) (axis symbol) (available real))
   "Share unused main-axis space, or shrink eligible children to absorb overflow."
   (let* ((used (loop :for child :across children
                     :sum (element-size-on-axis child axis)))
@@ -460,8 +427,7 @@ Horizontal table layout uses the shared column widths measured earlier."
     (when (and along (not (element-scroll-p node))) (distribute-child-space children axis available))
 
     ;; Manual children do not consume flow space, but still need solved sizes.
-    (do-children (child node)
-      (resolve-independent-size child axis available)
+    (do-children (child node) (resolve-independent-size child axis available)
       (unless (zerop (length (element-children child))) (resolve-child-sizes child axis))))
   (values))
 
@@ -508,8 +474,7 @@ Horizontal table layout uses the shared column widths measured earlier."
 
 (defvar *popup-viewport* nil "Visible page bounds used to constrain popups during SOLVE; NIL otherwise.")
 
-(fn (solve element)
-    ((root element) (width real) (height real) &optional ((page-top (or null real)) nil))
+(fn (solve element) ((root element) (width real) (height real) &optional ((page-top (or null real)) nil))
   "Measure and position ROOT and its descendants within WIDTH and HEIGHT.
 Update boxes, padded clipping rectangles, and bounded scroll offsets in place.
 With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport."
@@ -533,8 +498,7 @@ With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport
   ;; Floating panes stay in the visible viewport even when the page is taller.
   (let ((*popup-viewport* (when page-top
                             (box-make
-                             :y (min page-top (- (element-size-on-axis root :y) height))
-                             :width width :height height))))
+                             :y (min page-top (- (element-size-on-axis root :y) height)) :width width :height height))))
     (clip-elements root (element-box root) 0 0))
   root)
 
@@ -555,10 +519,7 @@ With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport
          (left (- (box-x anchor) (box-x viewport)))
          (flip (and (> (box-width box) right) (> left right))))
     (setf (box-height box) (min (box-height box) (box-height viewport))
-          (box-x box) (if flip
-                         (- (box-x anchor) (box-width box))
-                         ;; else
-                         (box-right anchor))
+          (box-x box) (if flip (- (box-x anchor) (box-width box)) (box-right anchor))
           (box-y box) (max (box-y viewport) (min (box-y anchor) (- (box-bottom viewport) (box-height box))))))
   (values))
 
@@ -576,9 +537,7 @@ With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport
 (fn (position-popup (values)) ((popup element) (viewport box))
   "Position a dropdown or submenu around its clipped anchor within VIEWPORT."
   (let* ((anchor-clip (element-clip (element-popup-anchor popup)))
-         (anchor (if *popup-viewport* (intersect-boxes anchor-clip viewport)
-                     ;; else
-                     anchor-clip))
+         (anchor (if *popup-viewport* (intersect-boxes anchor-clip viewport) anchor-clip))
          (box (element-box popup)))
     ;; Anchors have already been clipped by their scroll parents.
     (if (eq (element-popup-side popup) :right)
@@ -600,15 +559,13 @@ With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport
         (gutter (scroll-gutter node)))
     (if (and clipping (or (plusp padding) (plusp gutter)))
         (box-make :x (+ (box-x box) padding)
-                  :y (+ (box-y box) padding)
-                  :width (max 0 (- (box-width box) (* 2 padding) gutter))
+                  :y (+ (box-y box) padding) :width (max 0 (- (box-width box) (* 2 padding) gutter))
                   :height (max 0 (- (box-height box) (* 2 padding))))
 
         ;; else
         box)))
 
-(fn (clamp-scroll-offsets (values))
-    ((node element) (content box) (dx real) (dy real))
+(fn (clamp-scroll-offsets (values)) ((node element) (content box) (dx real) (dy real))
   "Measure scrollable child extents and keep NODE's offsets within them."
   (let* ((right (box-right content))
          (bottom (box-bottom content))
@@ -618,16 +575,12 @@ With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport
     (do-children (child node)
       (unless (eq (element-position child) :fixed)
         (setf extent-x (max extent-x (- (box-right (element-box child)) dx))
-              extent-y
-              (max extent-y (- (box-bottom (element-box child)) dy)))))
+              extent-y (max extent-y (- (box-bottom (element-box child)) dy)))))
 
     ;; Fractional line heights can put the last edge a few ULPs past its box.
-    (setf (element-scroll-limit-y node)
-          (if (< (- extent-y bottom) 1d-7) 0 (- extent-y bottom))
-          (element-scroll-x node)
-          (min (max 0 (element-scroll-x node)) (- extent-x right))
-          (element-scroll-y node)
-          (min (max 0 (element-scroll-y node)) (element-scroll-limit-y node))))
+    (setf (element-scroll-limit-y node) (if (< (- extent-y bottom) 1d-7) 0 (- extent-y bottom))
+          (element-scroll-x node) (min (max 0 (element-scroll-x node)) (- extent-x right))
+          (element-scroll-y node) (min (max 0 (element-scroll-y node)) (element-scroll-limit-y node))))
   (values))
 
 (fn (clip-elements (values)) ((node element) (clip box) (dx real) (dy real))

@@ -78,8 +78,7 @@ are returned. On failure, the next complete frame must repaint everything."))
         (incf cursor (* scale advance)))
       (setf previous char))))
 
-(fn (color-components (vector single-float 4))
-    ((color string) &optional ((alpha real) 1))
+(fn (color-components (vector single-float 4)) ((color string) &optional ((alpha real) 1))
   "Return normalized red, green, blue, and alpha in a four-float vector."
   (assert (and (= (length color) 7) (char= (char color 0) #\#)))
   (let ((rgba (make-array 4 :element-type 'single-float)))
@@ -100,10 +99,8 @@ are returned. On failure, the next complete frame must repaint everything."))
         (%typed-vector point (cons (+ x w) y) (cons (+ x w) (+ y h)) (cons x (+ y h)) (cons x y))))
     (make-array 36 :element-type 'point :initial-contents
                 (loop :for (cx cy base)
-                      :in (list (list (+ x w (- r)) (+ y r) -90)
-                                (list (+ x w (- r)) (+ y h (- r)) 0)
-                                (list (+ x r) (+ y h (- r)) 90)
-                                (list (+ x r) (+ y r) 180))
+                      :in (list (list (+ x w (- r)) (+ y r) -90) (list (+ x w (- r)) (+ y h (- r)) 0)
+                                (list (+ x r) (+ y h (- r)) 90) (list (+ x r) (+ y r) 180))
                       :append (loop :for i :from 0 :to 8
                                     :for angle := (* (+ base (* i 11.25f0)) (/ pi 180))
                                     :collect
@@ -163,16 +160,14 @@ are returned. On failure, the next complete frame must repaint everything."))
                   (when (and left (zerop winding))
                     (funcall emit
                              (%typed-vector point (cons (%edge-x left top) top)
-                                           (cons (%edge-x edge top) top)
-                                           (cons (%edge-x edge bottom) bottom)
+                                           (cons (%edge-x edge top) top) (cons (%edge-x edge bottom) bottom)
                                            (cons (%edge-x left bottom) bottom))))))))
   (values))
 
 (fn (inset-box box) ((box box) (inset real))
   "Return a new box inset on every edge, clamping dimensions to zero."
   (box-make :x (+ (box-x box) inset) :y (+ (box-y box) inset)
-            :width (max 0 (- (box-width box) (* 2 inset)))
-            :height (max 0 (- (box-height box) (* 2 inset)))))
+            :width (max 0 (- (box-width box) (* 2 inset))) :height (max 0 (- (box-height box) (* 2 inset)))))
 
 (fn (renderer-shape t) ((renderer renderer) (box box) (radius real) (color string) (alpha real))
   "Fill a rounded rectangle on RENDERER."

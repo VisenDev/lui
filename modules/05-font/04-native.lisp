@@ -39,8 +39,7 @@
   "Return baseline-to-baseline spacing including the font’s line gap."
   (* (native-scale-font font)
      (+ (zpb-ttf:ascender (native-font-loader font))
-        (- (zpb-ttf:descender (native-font-loader font)))
-        (zpb-ttf:line-gap (native-font-loader font)))))
+        (- (zpb-ttf:descender (native-font-loader font))) (zpb-ttf:line-gap (native-font-loader font)))))
 
 (defstruct (native-glyph-metrics (:constructor native-make-glyph-metrics) (:copier native-copy-glyph-metrics))
   "Font-unit advance and kerning for a character and its predecessor."
@@ -83,8 +82,7 @@ Copy the returned contours before modifying them."
         (polygons nil))
     (when cached (return-from font-glyph-polygons cached))
 
-    (zpb-ttf:do-contours
-        (contour (zpb-ttf:find-glyph char (native-font-loader font)))
+    (zpb-ttf:do-contours (contour (zpb-ttf:find-glyph char (native-font-loader font)))
       (let ((points nil))
         (zpb-ttf:do-contour-segments (p0 p1 p2) contour
           (if p1
@@ -107,8 +105,7 @@ Copy the returned contours before modifying them."
   "Resolve a sans-serif or monospace face at normal or bold weight.
 Reuse the cached face until its owner is closed."
   (let ((owner (or (native-font-owner font) font))
-        (index (+ (ecase family (:sans-serif 0) (:monospace 2))
-                  (ecase weight (:normal 0) (:bold 1)))))
+        (index (+ (ecase family (:sans-serif 0) (:monospace 2)) (ecase weight (:normal 0) (:bold 1)))))
     (if (zerop index) owner
         ;; else
         (or (aref (native-font-faces owner) index)

@@ -19,9 +19,7 @@
     (flet ((available (name) (when (find name backends) name)))
       (or #+linux (and (host-wayland-session-p) (available :wayland))
           #+(or linux (and bsd (not darwin))) (and (uiop:getenvp "DISPLAY") (available :x11))
-          #+windows (available :win32)
-          #+(and darwin sbcl) (available :cocoa)
-          (available :terminal)))))
+          #+windows (available :win32) #+(and darwin sbcl) (available :cocoa) (available :terminal)))))
 
 ;; This module is loaded only by the aggregate system. Keep core/custom backend
 ;; registration independent of host libraries and inspect the restored session.

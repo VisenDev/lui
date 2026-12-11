@@ -5,8 +5,7 @@
   "Paint the macOS surface treatment with rounded fill and edge accents."
   (declare (ignore recessed))
   (renderer-outline renderer box (min 6 (widget-radius widget))
-           (widget-color widget (if disabled :disabled-surface :border))
-           0.65f0 1))
+           (widget-color widget (if disabled :disabled-surface :border)) 0.65f0 1))
 
 (fn (paint-macos-scrollbar t) ((renderer renderer) (node element))
   "Paint the macOS scrollbar track and thumb."

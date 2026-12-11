@@ -81,22 +81,18 @@ Use a node, a vector or a list of nodes; #() and NIL clear the children."
 
 (defstruct (label (:include styled-node) (:constructor make-label
                  (text &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
-                  terminal-label terminal-border accessible-name
-                  (disabled-p nil))) (:copier nil))
+                  terminal-label terminal-border accessible-name (disabled-p nil))) (:copier nil))
   "A retained label; see DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
   (disabled-p nil :type boolean))
 
 (defstruct (button (:include styled-node) (:constructor make-button
                  (text &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
-                  terminal-label terminal-border accessible-name on-activate
-                  (disabled-p nil))) (:copier nil))
+                  terminal-label terminal-border accessible-name on-activate (disabled-p nil))) (:copier nil))
   "A retained button; see DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
   (on-activate nil :type (or function symbol))
@@ -104,14 +100,10 @@ Use a node, a vector or a list of nodes; #() and NIL clear the children."
 
 (defstruct (checkbox (:include value-node) (:constructor make-checkbox
                  (text &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
-                  terminal-label terminal-border accessible-name on-change
-                  (value nil value-supplied-p) default-value
-                  (disabled-p nil)
-                  &aux (current-value value)
-                  (controlled-p value-supplied-p))) (:copier nil))
+                  terminal-label terminal-border accessible-name on-change (value nil value-supplied-p) default-value
+                  (disabled-p nil) &aux (current-value value) (controlled-p value-supplied-p))) (:copier nil))
   "A retained checkbox whose VALUE defaults to NIL (unchecked).
 See DRAW for mutation, identity and callback rules."
   (text nil :type (or null string))
@@ -119,14 +111,10 @@ See DRAW for mutation, identity and callback rules."
 
 (defstruct (radio (:include value-node) (:constructor make-radio
                  (choice text &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
-                  terminal-label terminal-border accessible-name on-change
-                  (value nil value-supplied-p) default-value
-                  (disabled-p nil)
-                  &aux (current-value value)
-                  (controlled-p value-supplied-p))) (:copier nil))
+                  terminal-label terminal-border accessible-name on-change (value nil value-supplied-p) default-value
+                  (disabled-p nil) &aux (current-value value) (controlled-p value-supplied-p))) (:copier nil))
   "A retained radio whose VALUE defaults to NIL (initial selection).
 See DRAW for mutation, identity and callback rules."
   (choice nil :type t)
@@ -134,16 +122,11 @@ See DRAW for mutation, identity and callback rules."
   (disabled-p nil :type boolean))
 
 (defstruct (slider (:include value-node (current-value 0)) (:constructor make-slider
-                 (&key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x offset-y
-                  foreground background palette radius frost font-size
-                  font-family font-weight opacity accent painter
+                 (&key id (visible-p t) (context-menu :default) width height padding position offset-x offset-y
+                  foreground background palette radius frost font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-change
-                  (value 0 value-supplied-p) default-value
-                  (disabled-p nil)
-                  minimum maximum step text
-                  &aux (current-value value)
-                  (controlled-p value-supplied-p))) (:copier nil))
+                  (value 0 value-supplied-p) default-value (disabled-p nil)
+                  minimum maximum step text &aux (current-value value) (controlled-p value-supplied-p))) (:copier nil))
   "A retained slider whose VALUE defaults to zero.
 See DRAW for mutation, identity and callback rules."
   (disabled-p nil :type boolean)
@@ -154,16 +137,11 @@ See DRAW for mutation, identity and callback rules."
 
 (defstruct (text-field (:include value-node (current-value ""))
                       (:constructor make-text-field
-                 (&key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x offset-y
-                  foreground background palette radius frost font-size
-                  font-family font-weight opacity accent painter
+                 (&key id (visible-p t) (context-menu :default) width height padding position offset-x offset-y
+                  foreground background palette radius frost font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-change
-                  (value "" value-supplied-p) default-value
-                  (disabled-p nil)
-                  placeholder (password-p nil)
-                  &aux (current-value value)
-                  (controlled-p value-supplied-p))) (:copier nil))
+                  (value "" value-supplied-p) default-value (disabled-p nil) placeholder (password-p nil)
+                  &aux (current-value value) (controlled-p value-supplied-p))) (:copier nil))
   "A retained text-field whose VALUE defaults to the empty string.
 DRAW updates VALUE automatically before callbacks; see DRAW for ownership rules."
   (disabled-p nil :type boolean)
@@ -171,15 +149,10 @@ DRAW updates VALUE automatically before callbacks; see DRAW for ownership rules.
   (password-p nil :type boolean))
 
 (defstruct (date-picker (:include value-node) (:constructor make-date-picker
-                 (&key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x offset-y
-                  foreground background palette radius frost font-size
-                  font-family font-weight opacity accent painter
-                  terminal-label terminal-border accessible-name on-change
-                  (value nil value-supplied-p) default-value
-                  (disabled-p nil)
-                  &aux (current-value value)
-                  (controlled-p value-supplied-p))) (:copier nil))
+                 (&key id (visible-p t) (context-menu :default) width height padding position offset-x offset-y
+                  foreground background palette radius frost font-size font-family font-weight opacity accent painter
+                  terminal-label terminal-border accessible-name on-change (value nil value-supplied-p) default-value
+                  (disabled-p nil) &aux (current-value value) (controlled-p value-supplied-p))) (:copier nil))
   "A retained date-picker whose VALUE defaults to NIL (no date).
 See DRAW for mutation, identity and callback rules."
   (disabled-p nil :type boolean))
@@ -187,15 +160,11 @@ See DRAW for mutation, identity and callback rules."
 (defstruct (searchable-combobox (:include value-node (current-value ""))
                        (:constructor make-searchable-combobox
                  (choices &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-change
-                  (value "" value-supplied-p) default-value
-                  (disabled-p nil)
-                  placeholder max-results (password-p nil)
-                  &aux (current-value value)
-                  (controlled-p value-supplied-p))) (:copier nil))
+                  (value "" value-supplied-p) default-value (disabled-p nil) placeholder max-results (password-p nil)
+                  &aux (current-value value) (controlled-p value-supplied-p))) (:copier nil))
   "A retained searchable-combobox whose VALUE defaults to the empty string.
 See DRAW for mutation, identity and callback rules."
   (choices nil :type (or null (vector string)))
@@ -206,11 +175,9 @@ See DRAW for mutation, identity and callback rules."
 
 (defstruct (gauge (:include styled-node) (:constructor make-gauge
                  (fraction &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
-                  terminal-label terminal-border accessible-name
-                  (disabled-p nil))) (:copier nil))
+                  terminal-label terminal-border accessible-name (disabled-p nil))) (:copier nil))
   "A retained gauge; see DRAW for mutation, identity and callback rules."
   (fraction nil :type (or null real))
   (disabled-p nil :type boolean))
@@ -232,8 +199,7 @@ See DRAW for mutation, identity and callback rules."
 
 (defstruct (cell (:include styled-node) (:constructor make-cell
                  (text &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-activate
                   (disabled-p nil) (selected-p nil))) (:copier nil))
@@ -245,8 +211,7 @@ See DRAW for mutation, identity and callback rules."
 
 (defstruct (list-item (:include styled-node) (:constructor make-list-item
                  (text &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-activate
                   (disabled-p nil) (selected-p nil))) (:copier nil))
@@ -258,8 +223,7 @@ See DRAW for mutation, identity and callback rules."
 
 (defstruct (tab (:include styled-node) (:constructor make-tab
                  (text &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
                   terminal-label terminal-border accessible-name on-activate
                   (disabled-p nil) (selected-p nil))) (:copier nil))
@@ -271,11 +235,9 @@ See DRAW for mutation, identity and callback rules."
 
 (defstruct (canvas (:include styled-node) (:constructor make-canvas
                  (commands &key id (visible-p t) (context-menu :default)
-                  width height padding position offset-x
-                  offset-y foreground background palette radius frost
+                  width height padding position offset-x offset-y foreground background palette radius frost
                   font-size font-family font-weight opacity accent painter
-                  terminal-label terminal-border accessible-name
-                  (disabled-p nil))) (:copier nil))
+                  terminal-label terminal-border accessible-name (disabled-p nil))) (:copier nil))
   "A retained canvas; see DRAW for mutation, identity and callback rules."
   (commands nil :type list)
   (disabled-p nil :type boolean))
@@ -345,8 +307,7 @@ new scoped state; this operation does not reset existing state."
   "Read the current value; SETF supplies an application value."
   (value-node-current-value node))
 
-(lui.protocols:fn ((setf checkbox-value) t)
-    ((value t) (node checkbox))
+(lui.protocols:fn ((setf checkbox-value) t) ((value t) (node checkbox))
   "Supply VALUE on later draws; USE-OWNED-VALUE restores automatic state."
   (set-current-value node value))
 
@@ -354,8 +315,7 @@ new scoped state; this operation does not reset existing state."
   "Read the current value; SETF supplies an application value."
   (value-node-current-value node))
 
-(lui.protocols:fn ((setf radio-value) t)
-    ((value t) (node radio))
+(lui.protocols:fn ((setf radio-value) t) ((value t) (node radio))
   "Supply VALUE on later draws; USE-OWNED-VALUE restores automatic state."
   (set-current-value node value))
 
@@ -363,8 +323,7 @@ new scoped state; this operation does not reset existing state."
   "Read the current value; SETF supplies an application value."
   (value-node-current-value node))
 
-(lui.protocols:fn ((setf slider-value) t)
-    ((value t) (node slider))
+(lui.protocols:fn ((setf slider-value) t) ((value t) (node slider))
   "Supply VALUE on later draws; USE-OWNED-VALUE restores automatic state."
   (set-current-value node value))
 
@@ -372,8 +331,7 @@ new scoped state; this operation does not reset existing state."
   "Read the current value; SETF supplies an application value."
   (value-node-current-value node))
 
-(lui.protocols:fn ((setf text-field-value) t)
-    ((value t) (node text-field))
+(lui.protocols:fn ((setf text-field-value) t) ((value t) (node text-field))
   "Supply VALUE on later draws; USE-OWNED-VALUE restores automatic state."
   (set-current-value node value))
 
@@ -381,8 +339,7 @@ new scoped state; this operation does not reset existing state."
   "Read the current value; SETF supplies an application value."
   (value-node-current-value node))
 
-(lui.protocols:fn ((setf date-picker-value) t)
-    ((value t) (node date-picker))
+(lui.protocols:fn ((setf date-picker-value) t) ((value t) (node date-picker))
   "Supply VALUE on later draws; USE-OWNED-VALUE restores automatic state."
   (set-current-value node value))
 
@@ -390,8 +347,7 @@ new scoped state; this operation does not reset existing state."
   "Read the current value; SETF supplies an application value."
   (value-node-current-value node))
 
-(lui.protocols:fn ((setf searchable-combobox-value) t)
-    ((value t) (node searchable-combobox))
+(lui.protocols:fn ((setf searchable-combobox-value) t) ((value t) (node searchable-combobox))
   "Supply VALUE on later draws; USE-OWNED-VALUE restores automatic state."
   (set-current-value node value))
 
@@ -404,18 +360,15 @@ new scoped state; this operation does not reset existing state."
 (lui.protocols:fn (invalid-tree (values)) ((value t) (message string))
   "Signal a configuration error for an invalid retained declaration."
   (error 'lui.protocols:configuration-error :operation :retained-draw
-         :setting :tree :value value :format-control "~A"
-         :format-arguments (list message)))
+         :setting :tree :value value :format-control "~A" :format-arguments (list message)))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defparameter *option-groups*
     '((placement id width height padding position offset-x offset-y)
       (appearance foreground background palette radius frost font-size
-                  font-family font-weight opacity accent painter terminal-label
-                  terminal-border accessible-name)
+                  font-family font-weight opacity accent painter terminal-label terminal-border accessible-name)
       (container align cross-align clip-p scroll-p scrollbar-p scrollbar-width
-                 clickable-p disabled-p accessible-name
-                 interactive-p keyboard-focus-p pointer-focus-p)
+                 clickable-p disabled-p accessible-name interactive-p keyboard-focus-p pointer-focus-p)
       (value default-value))
     "Shared slot sets used by retained renderer adapters."))
 
@@ -430,10 +383,8 @@ new scoped state; this operation does not reset existing state."
              :for key := (intern (symbol-name name) :keyword)
              :collect
              `(let ((value (,reader ,node)))
-                (when ,(if (member name '(clip-p scroll-p scrollbar-p
-                                          clickable-p disabled-p interactive-p
-                                          keyboard-focus-p pointer-focus-p
-                                          password-p selected-p))
+                (when ,(if (member name '(clip-p scroll-p scrollbar-p clickable-p disabled-p interactive-p
+                                          keyboard-focus-p pointer-focus-p password-p selected-p))
                            t
                            'value)
                   (setf options (list* ,key value options)))))
@@ -444,18 +395,14 @@ new scoped state; this operation does not reset existing state."
   (unless value (invalid-tree node "Missing required control data slot."))
   value)
 
-(lui.protocols:fn (invoke-callback (values))
-    ((callback (or function symbol)) (arguments list))
+(lui.protocols:fn (invoke-callback (values)) ((callback (or function symbol)) (arguments list))
   "Resolve a symbol at dispatch time so redefinitions affect existing nodes."
   (apply (if (symbolp callback) (symbol-function callback) callback) arguments)
   (values))
 
 (lui.protocols:fn (value-options list) ((node value-node) (options list))
   "Supply the mirrored value only when the application owns this node."
-  (if (value-node-controlled-p node)
-      (list* :value (value-node-current-value node) options)
-      ;; else
-      options))
+  (if (value-node-controlled-p node) (list* :value (value-node-current-value node) options) options))
 
 (lui.protocols:fn (sync-value (values)) ((node value-node) (value t))
   "Publish current control output before any queued callbacks are invoked."
@@ -496,8 +443,7 @@ new scoped state; this operation does not reset existing state."
            (let ((callback (container-node-on-activate node)))
              (when (,(intern (symbol-name name) :lui)
                     (:options (append
-                               (when callback (list :clickable-p t))
-                               (collect-options node ,name ,groups ,@options)))
+                               (when callback (list :clickable-p t)) (collect-options node ,name ,groups ,@options)))
                     (draw-children (children node)))
                (when callback (push (lambda () (invoke-callback callback nil)) *callbacks*)))))))
 
@@ -569,8 +515,7 @@ new scoped state; this operation does not reset existing state."
 (define-container table-row (placement container))
 (define-container table-cell (placement container) gap column-span)
 
-(lui.protocols:fn (draw (values))
-    ((tree (or node (vector node) list)) &key ((id lui.protocols:object-id) :retained))
+(lui.protocols:fn (draw (values)) ((tree (or node (vector node) list)) &key ((id lui.protocols:object-id) :retained))
   "Declare a retained node, typed node vector or list inside the current frame.
 Create data with MAKE-LABEL, MAKE-BUTTON, MAKE-COLUMN and other constructors.
 Required arguments match the immediate control order; other slots are keywords.
@@ -611,8 +556,7 @@ DRAW :ID values for multiple roots in the same parent scope. DRAW still solves
 layout each frame; it does not cache layouts or automatically bind model data."
   (let ((*callbacks* nil)
         (*sibling-scope* (make-sibling-scope)))
-    (lui:call-with-key
-     id (lambda ()
+    (lui:call-with-key id (lambda ()
           (if (node-p tree)
               (draw-node tree)
               ;; else

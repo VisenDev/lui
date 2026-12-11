@@ -17,10 +17,7 @@
 
 (fn (web-page-viewport-height real) (port)
   "Return the visible height of a scroll container in CSS pixels."
-  (if (eq port #j:window)
-      #j:window:innerHeight
-      ;; else
-      (ecl-oget port "clientHeight")))
+  (if (eq port #j:window) #j:window:innerHeight (ecl-oget port "clientHeight")))
 
 (fn (web-page-offset real) (stage port)
   "Return STAGE's vertical offset relative to its scroll container's viewport."
@@ -40,16 +37,13 @@
 (fn (web-rounded-path t) (g (box box) radius &optional (inset 0))
   "Begin a rounded rectangular Canvas path, optionally inset from BOX."
   ((ecl-oget g "beginPath"))
-  ((ecl-oget g "roundRect")
-   (+ inset (box-x box)) (+ inset (box-y box))
-   (max 0 (- (box-width box) (* 2 inset)))
-   (max 0 (- (box-height box) (* 2 inset))) (max 0 (- radius inset))))
+  ((ecl-oget g "roundRect") (+ inset (box-x box)) (+ inset (box-y box))
+   (max 0 (- (box-width box) (* 2 inset))) (max 0 (- (box-height box) (* 2 inset))) (max 0 (- radius inset))))
 
 (fn (web-canvas-surface t) (g box radius color alpha &optional stroke)
   "Paint one complete Canvas surface in a single browser transfer."
   (ecl-call-global "LuiECL:canvasSurface" g
-                   (box-x box) (box-y box) (box-width box) (box-height box)
-                   radius color alpha stroke))
+                   (box-x box) (box-y box) (box-width box) (box-height box) radius color alpha stroke))
 
 (fn (web-canvas-polygons t) (g paths color alpha)
   "Fill closed Canvas contours with a shared color and alpha."
@@ -85,8 +79,7 @@
   (web-rounded-path g box 0)
   (when (and border (> (box-width box) (* 2 border)) (> (box-height box) (* 2 border)))
     ((ecl-oget g "rect") (+ (box-x box) border)
-     (+ (box-y box) border) (- (box-width box) (* 2 border))
-     (- (box-height box) (* 2 border))))
+     (+ (box-y box) border) (- (box-width box) (* 2 border)) (- (box-height box) (* 2 border))))
   ((ecl-oget g "fill") #j"evenodd"))
 
 (fn (web-canvas-backdrop-effect t) (canvas g sample blur box radius frost)
@@ -126,8 +119,7 @@
 (defvar *web-previous-groups* #())
 
 (defstruct (web-canvas-renderer (:include renderer)
-             (:constructor web-make-canvas-renderer)
-             (:copier web-copy-canvas-renderer))
+             (:constructor web-make-canvas-renderer) (:copier web-copy-canvas-renderer))
   canvas graphics tile ink sample blur
   (clip nil :type (or null box))
   (groups #() :type (vector web-paint-group)))
@@ -152,8 +144,7 @@
          (g (web-canvas-renderer-graphics renderer)))
     (cond
       ((and old (not (eq (web-paint-group-commands old) #j:null))
-            (equal key (web-paint-group-key old))
-            (equalp clip (web-paint-group-input-clip old)))
+            (equal key (web-paint-group-key old)) (equalp clip (web-paint-group-input-clip old)))
        (ecl-call-global "LuiECL:canvasReplay" g (web-paint-group-commands old))
        (setf (web-canvas-renderer-clip renderer) (web-paint-group-clip old))
        (vector-push-extend old *web-paint-groups*))
@@ -165,10 +156,8 @@
               (let ((*web-paint-groups* nil)) (funcall draw))
            (setf commands (ecl-call-global "LuiECL:canvasEnd" g)))
          (vector-push-extend
-          (make-web-paint-group
-           :key (mapcar (lambda (item) (if (stringp item) (copy-seq item) item)) key)
-           :input-clip clip :clip (web-canvas-renderer-clip renderer)
-           :commands commands)
+          (make-web-paint-group :key (mapcar (lambda (item) (if (stringp item) (copy-seq item) item)) key)
+           :input-clip clip :clip (web-canvas-renderer-clip renderer) :commands commands)
           *web-paint-groups*)))))
   (values))
 
@@ -199,8 +188,7 @@
         (sample (#j:document:createElement #j"canvas")))
     (setf (ecl-oget tile "width") 2 (ecl-oget tile "height") 2)
     (web-make-canvas-renderer :font (font-open) :canvas canvas
-      :graphics (ecl-call-global "LuiECL:canvasRecorder" g)
-      :tile tile :ink ((ecl-oget tile "getContext") #j"2d")
+      :graphics (ecl-call-global "LuiECL:canvasRecorder" g) :tile tile :ink ((ecl-oget tile "getContext") #j"2d")
       :sample sample :blur ((ecl-oget sample "getContext") #j"2d"))))
 
 (fn (web-queue-event t) ((app web-app) (event event))
@@ -246,12 +234,10 @@
              (decay (exp (/ (- elapsed) 190))))
         (incf delta (* speed 190 (- 1 decay)))
         (setf (web-app-scroll-time app) now
-              (web-app-velocity app)
-              (if (< (* (abs speed) decay) 0.02f0) 0 (* speed decay)))))
+              (web-app-velocity app) (if (< (* (abs speed) decay) 0.02f0) 0 (* speed decay)))))
     delta))
 
-(fn (web-resize-canvas-bitmap (values))
-    (canvas (width real) (height real) (scale real))
+(fn (web-resize-canvas-bitmap (values)) (canvas (width real) (height real) (scale real))
   "Resize the physical canvas bitmap only when its scaled dimensions change."
   (let ((w (round (* width scale)))
         (h (round (* height scale))))
@@ -259,8 +245,7 @@
     (unless (= h (ecl-oget canvas "height")) (setf (ecl-oget canvas "height") h)))
   (values))
 
-(fn (web-update-page-viewport real)
-    ((app web-app) (height real) (origin real) (delta real))
+(fn (web-update-page-viewport real) ((app web-app) (height real) (origin real) (delta real))
   "Size the page and record the canvas offset, returning the requested scroll."
   (let* ((context (web-app-context app))
          (canvas (web-app-canvas app))
@@ -286,9 +271,7 @@
          (stage (web-app-stage app))
          (origin (if port (web-page-offset stage port) 0))
          (delta (if port (web-frame-scroll-delta app) 0))
-         (height (if port (web-page-viewport-height port)
-                     ;; else
-                     (ecl-oget canvas "clientHeight")))
+         (height (if port (web-page-viewport-height port) (ecl-oget canvas "clientHeight")))
          (scale #j:window:devicePixelRatio)
          (events (nreverse (shiftf (web-app-events app) nil))))
     ;; Solve the frame against the current viewport and pending scroll input.
@@ -338,10 +321,7 @@
                             (web-app-animation-frame app) nil)
                       (when (web-app-alive-p app) (web-draw-frame app)))))))
       (let* ((context (web-app-context app))
-             (wait (if (plusp (backend-width context))
-                       (backend-wait context t)
-                       ;; else
-                       0)))
+             (wait (if (plusp (backend-width context)) (backend-wait context t) 0)))
         (if (zerop wait)
             (enqueue)
             ;; else
@@ -349,27 +329,21 @@
 
 (fn (web-default-scroll-mode symbol) ()
   "Choose page scrolling for touch-first devices and a bounded viewport otherwise."
-  (if (ecl-clbool (ecl-oget (#j:window:matchMedia #j"(pointer: coarse)") "matches"))
-      :page
-      ;; else
-      :viewport))
+  (if (ecl-clbool (ecl-oget (#j:window:matchMedia #j"(pointer: coarse)") "matches")) :page :viewport))
 
-(fn (web-mount-app-elements (values))
-    ((app web-app) page-scroll-p)
+(fn (web-mount-app-elements (values)) ((app web-app) page-scroll-p)
   "Style and attach the application's stage, canvas, and native-label layer."
   (let ((host (web-app-host app))
         (stage (web-app-stage app))
         (canvas (web-app-canvas app))
         (labels (web-app-overlay app))
         (port (web-app-scrollport app)))
-    (setf (ecl-oget canvas "style" "cssText")
-          #j"display:block;width:100%;height:100%;touch-action:none"
+    (setf (ecl-oget canvas "style" "cssText") #j"display:block;width:100%;height:100%;touch-action:none"
           (ecl-oget canvas "luiApp") app
           (ecl-oget canvas "luiViewportOffset") 0)
     (setf (ecl-oget stage "style" "cssText")
           #j"position:relative;width:100%;height:100%;overflow:hidden;-webkit-tap-highlight-color:transparent"
-          (ecl-oget labels "style" "cssText")
-          #j"position:absolute;inset:0;pointer-events:none")
+          (ecl-oget labels "style" "cssText") #j"position:absolute;inset:0;pointer-events:none")
     (when page-scroll-p
       (setf (ecl-oget stage "style" "touchAction") #j"pinch-zoom"
             (ecl-oget stage "style" "overflow") #j"clip"
@@ -413,20 +387,15 @@
                        (g ((ecl-oget canvas "getContext") #j"2d"))
                        (renderer (web-canvas-renderer canvas g))
                        (context (backend-create kind renderer :min-fps min-fps :max-fps max-fps :on-close on-close))
-                       (app (web-make-web-app
-                             :ffi-owner
-                             *ecl-owner*
-                             :host host :stage stage :overlay labels
+                       (app (web-make-web-app :ffi-owner *ecl-owner* :host host :stage stage :overlay labels
                              :canvas canvas :graphics (ecl-call-global "LuiECL:canvasRecorder" g) :renderer renderer
-                             :context context :callback callback :scrollport
-                             port))
+                             :context context :callback callback :scrollport port))
                        (resize (lambda (&rest ignored)
                                  (declare (ignore ignored)) (web-refresh app))))
 
     ;; Attach canvas and overlay layers before installing shared input.
     (web-mount-app-elements app page-scroll-p)
-    (setf (web-app-cleanup app)
-          (or (backend-install-input context app page-scroll-p) (web-install-raw-input app))
+    (setf (web-app-cleanup app) (or (backend-install-input context app page-scroll-p) (web-install-raw-input app))
           (web-app-resize app) resize
           (web-app-observer app) (ecl-new #j:ResizeObserver resize))
 
@@ -483,10 +452,8 @@
   (let ((scroll-mode (if height :viewport (web-default-scroll-mode)))
         (host (#j:document:createElement #j"main")))
     ((ecl-oget host "setAttribute") #j"aria-label" (ecl-jsstring title))
-    (setf (ecl-oget host "style" "width")
-          (web-css-size width #j"100%")
-          (ecl-oget host "style" "height")
-          (web-css-size height (if (eq scroll-mode :page) #j"auto" #j"100vh")))
+    (setf (ecl-oget host "style" "width") (web-css-size width #j"100%")
+          (ecl-oget host "style" "height") (web-css-size height (if (eq scroll-mode :page) #j"auto" #j"100vh")))
     (#j:document:body:appendChild host)
     (web-mount host draw :scroll-mode scroll-mode)))
 
@@ -501,21 +468,15 @@
   (let ((canvas (web-app-canvas app))
         (listeners nil))
     (labels ((listen-to (name handler)
-               ((ecl-oget canvas "addEventListener") (ecl-jsstring name) handler)
-               (push (cons name handler) listeners))
+               ((ecl-oget canvas "addEventListener") (ecl-jsstring name) handler) (push (cons name handler) listeners))
              (pointer (event kind)
                (let ((bounds ((ecl-oget canvas "getBoundingClientRect"))))
-                 (web-queue-event
-                  app (event-make
-                       :kind kind
-                       :x (- (ecl-oget event "clientX") (ecl-oget bounds "left"))
+                 (web-queue-event app (event-make :kind kind :x (- (ecl-oget event "clientX") (ecl-oget bounds "left"))
                        :y (+ (- (ecl-oget event "clientY") (ecl-oget bounds "top")) (web-app-viewport-offset app))
                        :button (if (= 2 (ecl-oget event "button")) :secondary :primary)
-                       :buttons (ecl-oget event "buttons")
-                       :modifiers
+                       :buttons (ecl-oget event "buttons") :modifiers
                        (modifier-mask (ecl-clbool (ecl-oget event "shiftKey"))
-                                      (ecl-clbool (ecl-oget event "ctrlKey"))
-                                      (ecl-clbool (ecl-oget event "altKey"))
+                                      (ecl-clbool (ecl-oget event "ctrlKey")) (ecl-clbool (ecl-oget event "altKey"))
                                       (ecl-clbool (ecl-oget event "metaKey"))))))))
       (setf (ecl-oget canvas "tabIndex") 0)
       (listen-to "pointerdown"
@@ -534,22 +495,13 @@
 (fn (web-raw-key-event t) ((app web-app) (event t))
   "Translate a raw browser key without requiring editor state."
   (let* ((name (ecl-clstring (ecl-oget event "key")))
-         (modifiers (modifier-mask (ecl-clbool (ecl-oget event "shiftKey"))
-                                   (ecl-clbool (ecl-oget event "ctrlKey"))
-                                   (ecl-clbool (ecl-oget event "altKey"))
-                                   (ecl-clbool (ecl-oget event "metaKey"))))
+         (modifiers (modifier-mask (ecl-clbool (ecl-oget event "shiftKey")) (ecl-clbool (ecl-oget event "ctrlKey"))
+                                   (ecl-clbool (ecl-oget event "altKey")) (ecl-clbool (ecl-oget event "metaKey"))))
          (key (or (and (= 1 (length name)) (lui.key:char->key (char-downcase (char name 0))))
                   (cdr (assoc name
-                              '(("ArrowLeft" . lui.key:left)
-                                ("ArrowRight" . lui.key:right)
-                                ("ArrowUp" . lui.key:up)
-                                ("ArrowDown" . lui.key:down)
-                                ("Enter" . lui.key:enter)
-                                ("Escape" . lui.key:escape)
-                                ("Backspace" . lui.key:backspace)
-                                ("Delete" . lui.key:delete)
-                                ("Home" . lui.key:home)
-                                ("End" . lui.key:end)
-                                ("Tab" . lui.key:tab))
+                              '(("ArrowLeft" . lui.key:left) ("ArrowRight" . lui.key:right) ("ArrowUp" . lui.key:up)
+                                ("ArrowDown" . lui.key:down) ("Enter" . lui.key:enter) ("Escape" . lui.key:escape)
+                                ("Backspace" . lui.key:backspace) ("Delete" . lui.key:delete)
+                                ("Home" . lui.key:home) ("End" . lui.key:end) ("Tab" . lui.key:tab))
                               :test #'string=)))))
     (when key (web-queue-event app (event-make :kind :key :key key :modifiers modifiers)))))

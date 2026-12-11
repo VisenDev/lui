@@ -36,15 +36,11 @@
 
 (fn (terminal-cell-visible-p boolean) ((clip box) (x integer) (y integer) (width integer))
   "Test whether a cell span is contained in the solved clip rectangle."
-  (and (>= x (terminal-cell-edge (box-x clip)))
-       (<= (+ x width) (terminal-cell-edge (box-right clip)))
-       (>= y (terminal-cell-edge (box-y clip)))
-       (<= (1+ y) (terminal-cell-edge (box-bottom clip)))))
+  (and (>= x (terminal-cell-edge (box-x clip))) (<= (+ x width) (terminal-cell-edge (box-right clip)))
+       (>= y (terminal-cell-edge (box-y clip))) (<= (1+ y) (terminal-cell-edge (box-bottom clip)))))
 
 (fn (terminal-paint-character (or null integer)) ((cells array) style (row integer)
-                                         (column integer)
-                                         (left integer) (character character)
-                                         (width integer))
+                                         (column integer) (left integer) (character character) (width integer))
   "Write a character and style into a visible terminal cell span."
   (when (or (plusp width) (> column left))
     (when (zerop width)
@@ -128,34 +124,28 @@
   (push (event-make :kind :key :key key) (terminal-input-events terminal-input))
   (values))
 
-(fn (terminal-mouse-event (values))
-    ((terminal-input terminal-input) (data uncursed:mouse-data) &optional context)
+(fn (terminal-mouse-event (values)) ((terminal-input terminal-input) (data uncursed:mouse-data) &optional context)
   "Translate terminal mouse coordinates, button state, and wheel actions into input."
   (let* ((button (uncursed:mouse-data-button data))
          (state (uncursed:mouse-data-state data))
          (wheel (member button '(:wheel-up :wheel-down)))
          (release (eq state :release))
          (move (or (eq state :drag) (eq button :hover))))
-    (push (event-make
-           :kind (cond (wheel :scroll) (release :release) (move :move)
+    (push (event-make :kind (cond (wheel :scroll) (release :release) (move :move)
                        (t :press))
-           :x (- (uncursed:mouse-data-col data) 0.500001d0)
-           :y (- (uncursed:mouse-data-row data) 0.500001d0)
-           :button (if (eq button :right) :secondary :primary)
-           :buttons (unless wheel
+           :x (- (uncursed:mouse-data-col data) 0.500001d0) :y (- (uncursed:mouse-data-row data) 0.500001d0)
+           :button (if (eq button :right) :secondary :primary) :buttons (unless wheel
                       (if release 0
                           ;; else
                           (case button (:left 1) (:middle 4) (:right 2)
                                 (otherwise 0))))
-           :dragging-p (and move (eq button :left))
-           :scroll-mode :smooth :value (if (eq button :wheel-down) 3 -3))
+           :dragging-p (and move (eq button :left)) :scroll-mode :smooth :value (if (eq button :wheel-down) 3 -3))
           (terminal-input-events terminal-input))
     (when (and context (eq button :left) (not release))
       (backend-slider-input context terminal-input (first (terminal-input-events terminal-input)))))
   (values))
 
-(fn (terminal-character-input (values))
-    ((terminal-input terminal-input) (context backend) (kind character))
+(fn (terminal-character-input (values)) ((terminal-input terminal-input) (context backend) (kind character))
   "Queue text or activate a focused client action on Space."
   (push (if (and (eql kind #\Space)
                  (backend-activation-p (backend-pending-input context (terminal-input-events terminal-input))))
@@ -165,25 +155,19 @@
         (terminal-input-events terminal-input))
   (values))
 
-(fn (terminal-key-name (or null string))
-    (kind key)
+(fn (terminal-key-name (or null string)) (kind key)
   "Return the textual key name used by shared editor shortcut translation."
-  (if (characterp kind) (string kind)
-      ;; else
-      (and key (symbol-name key))))
+  (if (characterp kind) (string kind) (and key (symbol-name key))))
 
-(fn (terminal-tab-p boolean)
-    (kind control)
+(fn (terminal-tab-p boolean) (kind control)
   "Recognize a literal tab or the terminal Control-I equivalent."
   (or (and (eql kind #\i) control) (eql kind #\Tab)))
 
-(fn (terminal-quit-p boolean)
-    (kind control)
+(fn (terminal-quit-p boolean) (kind control)
   "Recognize Control-C and Control-Q as terminal backend exit requests."
   (and control (characterp kind) (not (null (find kind "cq" :test #'char-equal)))))
 
-(fn (terminal-navigation-key (or null lui.key:key))
-    (kind)
+(fn (terminal-navigation-key (or null lui.key:key)) (kind)
   "Translate uncursed key names, including function keys, to LUI constants."
   (case kind
     (:left-arrow lui.key:left) (:right-arrow lui.key:right)
@@ -192,14 +176,12 @@
      (let ((key (when (keywordp kind) (find-symbol (symbol-name kind) :lui.key))))
        (when (typep key 'lui.key:key) key)))))
 
-(fn (terminal-editor-key (or null lui.key:key))
-    ((name (or null string)) (editing boolean) (modifiers integer))
+(fn (terminal-editor-key (or null lui.key:key)) ((name (or null string)) (editing boolean) (modifiers integer))
   "Resolve editor commands without consuming chords on custom controls."
   (when (and name editing)
     (readline-key name :control (logtest modifiers 2) :alt (logtest modifiers 4) :shift (logtest modifiers 1))))
 
-(fn (terminal-selection-key lui.key:key)
-    ((key lui.key:key) (editing boolean) (shift boolean))
+(fn (terminal-selection-key lui.key:key) ((key lui.key:key) (editing boolean) (shift boolean))
   "Extend text selections while leaving custom-control navigation keys intact."
   (if (and editing shift)
       (case key
@@ -271,8 +253,7 @@
              :do (let ((*standard-input*
                         (make-string-input-stream (subseq (terminal-input-pending terminal-input) 0 size))))
                    (terminal-decode-event terminal-input (uncursed-sys:read-event) context)
-                   (setf (terminal-input-pending terminal-input)
-                         (subseq (terminal-input-pending terminal-input) size)
+                   (setf (terminal-input-pending terminal-input) (subseq (terminal-input-pending terminal-input) size)
                          (terminal-input-escape-time terminal-input) nil)))
 
        ;; A lone Escape becomes a key only after the short ambiguity timeout.
@@ -348,9 +329,7 @@
   "Run an interactive uncursed backend with terminal restoration on every exit."
 
   ;; Redirected streams and dumb terminals use the line-input fallback.
-  (if (or (not interactive)
-          (not (interactive-stream-p *standard-input*))
-          (not (interactive-stream-p *standard-output*))
+  (if (or (not interactive) (not (interactive-stream-p *standard-input*)) (not (interactive-stream-p *standard-output*))
           #+unix (let ((term (uiop:getenv "TERM")))
                    (or (null term) (zerop (length term)) (string-equal term "dumb"))))
       (run-line-terminal draw :title title :width width :height height :interactive interactive)

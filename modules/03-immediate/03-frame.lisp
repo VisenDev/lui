@@ -139,9 +139,7 @@ the current input event, or next frame when posted outside input routing."
   (let* ((key (getf options :id site))
          (id (make-scoped-widget-id site key)))
     (when (gethash id (context-ids *context*))
-      (error 'configuration-error
-             :operation :declare-widget :setting :id :value key
-             :format-control
+      (error 'configuration-error :operation :declare-widget :setting :id :value key :format-control
              (if (eq key site)
                  "This widget call site ran more than once in a frame. Supply a distinct :id key for each instance, or wrap repeated groups in (lui:with-key key ...)."
                  ;; else
@@ -152,10 +150,8 @@ the current input event, or next frame when posted outside input routing."
 (fn (container-options list) ((site symbol) (options list))
   "Resolve a layout widget's explicit container key or default call-site ID."
   (let ((key (getf options :id)))
-    (list* :scrollbar-p (getf options :scrollbar-p t)
-           :scrollbar-width
-           (resolve-units (getf options :scrollbar-width (if (context-text-mode-p *context*) 1 12)))
-           :interactive-p
+    (list* :scrollbar-p (getf options :scrollbar-p t) :scrollbar-width
+           (resolve-units (getf options :scrollbar-width (if (context-text-mode-p *context*) 1 12))) :interactive-p
            (and (not (getf options :disabled-p))
                 (not (null (or (getf options :clickable-p) (getf options :interactive-p)))))
            :id
@@ -193,14 +189,11 @@ the current input event, or next frame when posted outside input routing."
             (setf local-found id))))
       table)
     (when (if local-found local-ambiguous ambiguous)
-      (error 'configuration-error
-        :operation :widget-id :setting :id :value key
-        :format-control "Ambiguous widget key ~S; use a resolved ID."
-        :format-arguments (list key)))
+      (error 'configuration-error :operation :widget-id :setting :id :value key
+        :format-control "Ambiguous widget key ~S; use a resolved ID." :format-arguments (list key)))
     (or local-found found)))
 
-(fn (widget-id object-id)
-    ((key object-id) &optional ((context context) *context*))
+(fn (widget-id object-id) ((key object-id) &optional ((context context) *context*))
   "Resolve KEY in the current container and key scope, or return KEY if absent.
 A unique key elsewhere in the key scope can also be resolved.
 Opaque IDs pass through unchanged. A key shared by call sites is ambiguous;
@@ -243,16 +236,14 @@ use the third value returned by a widget instead. IDs are local to CONTEXT."
     (when missing (setf (context-floating-path context) (subseq path 0 missing))))
   (values))
 
-(fn (memoized-value t)
-    ((key list) (compute function) (previous (vector memo-entry)) (pending (vector memo-entry)))
+(fn (memoized-value t) ((key list) (compute function) (previous (vector memo-entry)) (pending (vector memo-entry)))
   "Reuse a call-slot value, snapshotting string keys when its inputs change."
   (let* ((index (length pending))
          (old (when (< index (length previous)) (aref previous index)))
          (entry (if (and old (equal key (memo-entry-key old))) old
                     ;; else
                     (make-memo-entry
-                     :key (mapcar (lambda (v) (if (stringp v) (copy-seq v) v)) key)
-                     :value (funcall compute)))))
+                     :key (mapcar (lambda (v) (if (stringp v) (copy-seq v) v)) key) :value (funcall compute)))))
     (vector-push-extend entry pending)
     (memo-entry-value entry)))
 
@@ -272,24 +263,21 @@ use the third value returned by a widget instead. IDs are local to CONTEXT."
 
   (* 1000 (/ (get-internal-real-time) internal-time-units-per-second)))
 
-(fn (record-frame-statistics (values))
-    ((stats frame-statistics) (ms real) (now real))
+(fn (record-frame-statistics (values)) ((stats frame-statistics) (ms real) (now real))
   "Average the last 30 layout solves; sample actual cadence every half second."
   (let ((samples (frame-statistics-samples stats))
         (index (frame-statistics-index stats)))
     (incf (frame-statistics-total-ms stats) (- ms (aref samples index)))
     (setf (aref samples index) ms
           (frame-statistics-index stats) (mod (1+ index) (length samples))
-          (frame-statistics-count stats)
-          (min (length samples) (1+ (frame-statistics-count stats)))))
+          (frame-statistics-count stats) (min (length samples) (1+ (frame-statistics-count stats)))))
   (if (null (frame-statistics-start stats))
       (setf (frame-statistics-start stats) now)
       ;; else
       (let ((elapsed (- now (frame-statistics-start stats))))
         (incf (frame-statistics-frames stats))
         (when (>= elapsed 0.5f0)
-          (setf (frame-statistics-fps stats)
-                (/ (frame-statistics-frames stats) elapsed)
+          (setf (frame-statistics-fps stats) (/ (frame-statistics-frames stats) elapsed)
                 (frame-statistics-frames stats) 0
                 (frame-statistics-start stats) now))))
   (values))
@@ -306,8 +294,7 @@ use the third value returned by a widget instead. IDs are local to CONTEXT."
               (frame-statistics-label-ms stats) ms
               (frame-statistics-label stats)
               (format nil "~D.~D FPS · ~D.~2,'0D ms/frame (layout)"
-                      (floor fps 10) (mod fps 10)
-                      (floor ms 100) (mod ms 100))))
+                      (floor fps 10) (mod fps 10) (floor ms 100) (mod ms 100))))
       (copy-seq (frame-statistics-label stats)))))
 
 (fn (frame-rate-limit (or null real)) ()
@@ -319,8 +306,7 @@ use the third value returned by a widget instead. IDs are local to CONTEXT."
 Wayland also disables EGL swap pacing; the display system may still throttle.
 Browsers remain subject to their animation-frame scheduling."
   (when (and maximum (< maximum (context-min-fps *context*)))
-    (error 'configuration-error
-           :setting :max-fps :value maximum :operation :set-frame-rate-limit
+    (error 'configuration-error :setting :max-fps :value maximum :operation :set-frame-rate-limit
            :format-control "The active FPS limit must be at least MIN-FPS."))
   (setf (context-max-fps *context*) maximum)
   (values))
@@ -357,12 +343,9 @@ Browsers remain subject to their animation-frame scheduling."
     (cond
       ((null modal) nil)
       ((and (eq (event-kind event) :key) (eq (event-key event) lui.key:escape))
-       (push event (gethash (element-id modal) (context-events context)))
-       t)
+       (push event (gethash (element-id modal) (context-events context))) t)
       ((eq (event-kind event) :tab)
-       (focus-next context (eq (event-key event) lui.key:backward))
-       (setf (context-focus-visible-p context) t)
-       t)
+       (focus-next context (eq (event-key event) lui.key:backward)) (setf (context-focus-visible-p context) t) t)
       (t
        (not (modal-member-p context
               (or (event-id event)
@@ -390,21 +373,17 @@ Browsers remain subject to their animation-frame scheduling."
                (context-hover context) nil)))))
   (values))
 
-(fn (focus-next object-id)
-    ((context context) &optional ((backward boolean) nil) ((skip (or null function)) nil))
+(fn (focus-next object-id) ((context context) &optional ((backward boolean) nil) ((skip (or null function)) nil))
   "Advance keyboard focus through eligible elements in declaration order."
   (let ((ids nil))
     (when (context-root context)
       (walk-elements (context-root context)
                      (lambda (node)
-                       (when (and (element-interactive-p node)
-                                  (element-keyboard-focus-p node)
-                                  (modal-member-p context (element-id node))
-                                  (not (and skip (funcall skip node))))
+                       (when (and (element-interactive-p node) (element-keyboard-focus-p node)
+                                  (modal-member-p context (element-id node)) (not (and skip (funcall skip node))))
                          (push (element-id node) ids)))))
     (setf ids (if backward ids (nreverse ids))
-          (context-focus context)
-          (or (second (member (context-focus context) ids :test #'equal)) (first ids)))))
+          (context-focus context) (or (second (member (context-focus context) ids :test #'equal)) (first ids)))))
 
 (fn (pending-input-context context)
     ((context context) (events sequence) &optional ((width (or null real)) nil) ((height (or null real)) nil))
@@ -413,8 +392,7 @@ Return CONTEXT unchanged when no prediction is needed or dimensions changed.
 Native key translators use this to interpret a key after a batched click or Tab."
   ;; Translate keys against earlier pointer/Tab events in the same input batch.
   ;; The completed frame remains untouched until BEGIN-FRAME consumes them.
-  (if (and (or (null width) (= width (context-width context)))
-           (or (null height) (= height (context-height context)))
+  (if (and (or (null width) (= width (context-width context))) (or (null height) (= height (context-height context)))
            (some (lambda (event) (member (event-kind event) '(:press :tab))) events))
       (let ((predicted (copy-context context)))
         (loop :for event-index :downfrom (1- (length events)) :to 0
@@ -438,17 +416,13 @@ IDs may mix symbols, numbers, strings, and compound or application-defined keys.
   (let ((scrollers nil))
     (labels ((visit (node parents)
                (when (contains-p (element-clip node) x y)
-                 (let ((path (if (element-scroll-p node)
-                                 (cons (element-id node) parents)
-                                 ;; else
-                                 parents)))
+                 (let ((path (if (element-scroll-p node) (cons (element-id node) parents) parents)))
                    (setf scrollers path)
                    (do-children (child node) (visit child path))))))
       (when (context-root context) (visit (context-root context) nil)))
     (make-array (length scrollers) :element-type 'object-id :initial-contents scrollers)))
 
-(fn (scroll-along real)
-    ((context context) (path (vector object-id)) (amount real))
+(fn (scroll-along real) ((context context) (path (vector object-id)) (amount real))
   "Apply a scroll delta along the heterogeneous ID PATH; return the amount consumed."
   ;; Bubble the unused portion outward, including during the animated tail.
   (let ((requested amount))
@@ -459,8 +433,7 @@ IDs may mix symbols, numbers, strings, and compound or application-defined keys.
                      (new (min (element-scroll-limit-y node) (max 0 (+ old amount)))))
                 (decf amount (- new old))
                 (setf (element-scroll-y node) new
-                      (gethash id (context-scroll context))
-                      (cons (element-scroll-x node) new))))))
+                      (gethash id (context-scroll context)) (cons (element-scroll-x node) new))))))
     (- requested amount)))
 
 (fn (advance-scroll (values)) ((context context) (now real))
@@ -471,9 +444,7 @@ IDs may mix symbols, numbers, strings, and compound or application-defined keys.
              (elapsed (max 0 (- now (scroll-motion-time motion))))
              ;; Exponential decay is independent of redraw frequency.
              (tail (* remaining (exp (/ (- elapsed) 0.07d0))))
-             (step (if (< (abs tail) 0.05d0) remaining
-                       ;; else
-                       (- remaining tail)))
+             (step (if (< (abs tail) 0.05d0) remaining (- remaining tail)))
              (used (scroll-along context (scroll-motion-path motion) step)))
         (decf (scroll-motion-remaining motion) used)
         (setf (scroll-motion-time motion) now)
@@ -489,33 +460,26 @@ IDs may mix symbols, numbers, strings, and compound or application-defined keys.
         (mode (event-scroll-mode event)))
     (cond
       ((or (eq mode :immediate) (and (eq mode :auto) (context-text-mode-p context)))
-       (setf (context-scroll-motion context) nil)
-       (scroll-along context path amount))
+       (setf (context-scroll-motion context) nil) (scroll-along context path amount))
       ((and (plusp (length path)) (not (zerop amount)))
        (let* ((old (context-scroll-motion context))
               (continuing
                (and old (= (length path) (length (scroll-motion-path old)))
-                    (every #'equal path (scroll-motion-path old))
-                    (plusp (* amount (scroll-motion-remaining old)))
+                    (every #'equal path (scroll-motion-path old)) (plusp (* amount (scroll-motion-remaining old)))
                     (<= (- now (scroll-motion-last-input old)) 0.15d0)))
-              (level (if continuing
-                         (min 4 (1+ (scroll-motion-level old)))
-                         ;; else
-                         1))
+              (level (if continuing (min 4 (1+ (scroll-motion-level old))) 1))
               ;; Repeated wheel notches travel faster, with a bounded gain.
               ;; OS-provided inertia bypasses this path via :IMMEDIATE.
               (delta (* amount (+ 1 (* 0.35d0 (1- level))))))
          (if continuing
-             (setf (scroll-motion-remaining old)
-                   (+ (scroll-motion-remaining old) delta)
+             (setf (scroll-motion-remaining old) (+ (scroll-motion-remaining old) delta)
                    (scroll-motion-last-input old) now
                    (scroll-motion-level old) level)
 
              ;; else
              (setf (context-scroll-motion context)
                    (make-scroll-motion :path path :remaining delta
-                                       :time (- now (/ 1d0 60))
-                                       :last-input now :level level)))))
+                                       :time (- now (/ 1d0 60)) :last-input now :level level)))))
       (t (setf (context-scroll-motion context) nil)))))
 
 (fn (record-activation (eql t)) ((context context) (id object-id))
@@ -523,8 +487,7 @@ IDs may mix symbols, numbers, strings, and compound or application-defined keys.
   (push id (context-activation-order context))
   (setf (gethash id (context-activated context)) t))
 
-(fn (activated-ids (vector object-id))
-    (&optional ((context context) *context*))
+(fn (activated-ids (vector object-id)) (&optional ((context context) *context*))
   "Return active widget IDs in input order, including repeated activations.
 ID types are unrestricted and may differ between vector elements."
   (let ((ids (remove-if-not (lambda (id) (gethash id (context-activated context))) (context-activation-order context))))
@@ -535,16 +498,13 @@ ID types are unrestricted and may differ between vector elements."
   (or (eq (event-kind event) :cancel)
       (and (eq (event-kind event) :move) (event-buttons event) (not (logbitp 0 (event-buttons event))))))
 
-(fn (route-pointer-press (values))
-    ((context context) (event event) (target object-id))
+(fn (route-pointer-press (values)) ((context context) (event event) (target object-id))
   "Record pointer presses, detect double clicks, and update capture and focus."
   (setf (context-pointer-press context) event)
   (let ((previous (context-last-click context)))
     (when (and previous (equal target (second previous))
-               (eq (event-button event) (third previous))
-               (<= (- (context-time context) (first previous)) 0.4f0)
-               (< (abs (- (event-x event) (fourth previous))) 4)
-               (< (abs (- (event-y event) (fifth previous))) 4))
+               (eq (event-button event) (third previous)) (<= (- (context-time context) (first previous)) 0.4f0)
+               (< (abs (- (event-x event) (fourth previous))) 4) (< (abs (- (event-y event) (fifth previous))) 4))
       (setf (event-clicks event) 2))
     (setf (context-last-click context)
           (unless (= (event-clicks event) 2)
@@ -566,8 +526,7 @@ ID types are unrestricted and may differ between vector elements."
           (context-scroll-motion context) nil))
   (values))
 
-(fn (update-pointer-capture object-id)
-    ((context context) (event event) (captured object-id))
+(fn (update-pointer-capture object-id) ((context context) (event event) (captured object-id))
   "Cancel stale capture and mark whether EVENT belongs to an active drag."
   (when (and captured
              (or (and (eq (event-kind event) :press) (eq (event-button event) :primary))
@@ -581,12 +540,10 @@ ID types are unrestricted and may differ between vector elements."
           (context-scroll-motion context) nil))
   (setf (event-dragging-p event)
         (and (not (null captured))
-             (not (eq (event-kind event) :cancel))
-             (or (null (event-buttons event)) (logbitp 0 (event-buttons event)))))
+             (not (eq (event-kind event) :cancel)) (or (null (event-buttons event)) (logbitp 0 (event-buttons event)))))
   captured)
 
-(fn (dispatch-frame-event (values))
-    ((context context) (event event) (target object-id) (resized boolean))
+(fn (dispatch-frame-event (values)) ((context context) (event event) (target object-id) (resized boolean))
   "Apply one event to scrolling, activation, focus, and pointer state."
   (case (event-kind event)
     (:scroll (unless resized (wheel-scroll context event)))
@@ -633,16 +590,14 @@ ID types are unrestricted and may differ between vector elements."
   "Preserve completed hit regions and initialize declarations for the next frame."
   (clrhash (context-regions context))
   (when (context-root context)
-    (walk-elements
-     (context-root context)
+    (walk-elements (context-root context)
      (lambda (node)
        (when (element-id node) (setf (gethash (element-id node) (context-regions context)) (element-box node))))))
   (clrhash (context-ids context))
   (clrhash (context-container-scopes context))
   (setf (context-modal-declared-p context) nil
         (context-after-layout context) nil
-        (context-pending-memo context)
-        (make-array 0 :element-type 'memo-entry :adjustable t :fill-pointer 0)
+        (context-pending-memo context) (make-array 0 :element-type 'memo-entry :adjustable t :fill-pointer 0)
         (context-tabs-handled-p context) nil
         (context-previous-root context) (context-root context)
         (context-width context) width
@@ -654,8 +609,7 @@ ID types are unrestricted and may differ between vector elements."
         (context-root context) (make-element :width (grow) :height (grow))
         (context-building-p context) t))
 
-(fn (prepare-frame-input sequence)
-    ((context context) (width real) (height real) (events sequence))
+(fn (prepare-frame-input sequence) ((context context) (width real) (height real) (events sequence))
   "Merge deferred input and invalidate pointer state when geometry changes."
   (when (context-posted-events context)
     (setf events (concatenate '(vector event) (nreverse (context-posted-events context)) events)
@@ -665,8 +619,7 @@ ID types are unrestricted and may differ between vector elements."
     (when (context-popup-draw context) (funcall (context-popup-draw context) nil)))
   events)
 
-(fn (route-frame-input (values))
-    ((context context) (event event) (resized boolean))
+(fn (route-frame-input (values)) ((context context) (event event) (resized boolean))
   "Route one input and any synchronous clipboard delivery before the next."
   (when (and (not resized) *context-menu-input* (funcall *context-menu-input* context event))
     (return-from route-frame-input (values)))
@@ -700,8 +653,7 @@ clock, redraw deadline, declarations, and per-frame activation state."
   (setf (context-pressed-keys context)
         (map '(vector lui.key:key) #'event-key
              (remove-if-not
-              (lambda (event) (and (member (event-kind event) '(:key :activate)) (event-key event)))
-              events)))
+              (lambda (event) (and (member (event-kind event) '(:key :activate)) (event-key event))) events)))
   ;; Old hit regions are invalid after resizing. Establish new geometry first.
   (let ((resized (or (/= width (context-width context)) (/= height (context-viewport-height context)))))
     (when resized
@@ -731,10 +683,8 @@ Return NODE. Interactive and scrolling nodes require unique, non-NIL IDs."
   (when (element-interactive-p node) (assert (element-id node)))
   (when (element-id node)
     (when (gethash (element-id node) (context-ids *context*))
-      (error 'configuration-error
-        :operation :declare-widget :setting :id
-        :value (widget-key (element-id node))
-        :format-control "Duplicate widget ID in the same container: ~S."
+      (error 'configuration-error :operation :declare-widget :setting :id
+        :value (widget-key (element-id node)) :format-control "Duplicate widget ID in the same container: ~S."
         :format-arguments (list (widget-key (element-id node)))))
     (setf (gethash (element-id node) (context-ids *context*)) node))
   (when (element-scroll-p node)
@@ -845,8 +795,7 @@ Clear focus/hover for removed controls and return the completed root element."
   (prune-widget-values context)
   (prune-floating-path context)
   (clrhash (context-scroll context))
-  (walk-elements
-   (context-root context)
+  (walk-elements (context-root context)
    (lambda (node)
      (when (and (element-id node) (element-scroll-p node))
        (setf (gethash (element-id node) (context-scroll context))

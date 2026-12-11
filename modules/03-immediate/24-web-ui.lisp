@@ -43,17 +43,12 @@
          (right (+ x (box-width clip)))
          (bottom (+ y (box-height clip)))
          (old (pop (overlay-scan-previous scan))))
-    (cond ((and old (= x (overlay-region-x old))
-                (= y (overlay-region-y old))
-                (= right (overlay-region-right old))
-                (= bottom (overlay-region-bottom old))
-                (eq candidate (overlay-region-candidate old)))
-           (push old (overlay-scan-seen scan))
-           (overlay-region-visible old))
+    (cond ((and old (= x (overlay-region-x old)) (= y (overlay-region-y old)) (= right (overlay-region-right old))
+                (= bottom (overlay-region-bottom old)) (eq candidate (overlay-region-candidate old)))
+           (push old (overlay-scan-seen scan)) (overlay-region-visible old))
           (t
            (unless (overlay-scan-bands scan)
-             (setf (overlay-scan-previous scan) nil (overlay-scan-bands scan)
-                   (make-hash-table))
+             (setf (overlay-scan-previous scan) nil (overlay-scan-bands scan) (make-hash-table))
              (dolist (region (overlay-scan-seen scan)) (index-overlay-region scan region)))
            (let* ((visible (and candidate (overlay-uncovered-p scan x y right bottom)))
                   (region
@@ -62,26 +57,20 @@
              (index-overlay-region scan region)
              visible)))))
 
-(fn (container-overlay-visible-p boolean)
-    ((scan overlay-scan) (node element))
+(fn (container-overlay-visible-p boolean) ((scan overlay-scan) (node element))
   "Expose container actions unless clipped or covered by a later sibling.
 Check before visiting children so descendants never hide their own action."
   (let ((clip (element-clip node)))
-    (and (element-clickable-p node)
-         (plusp (box-width clip)) (plusp (box-height clip))
+    (and (element-clickable-p node) (plusp (box-width clip)) (plusp (box-height clip))
          (notany (lambda (region)
                    (and (< (box-x clip) (overlay-region-right region))
-                        (< (overlay-region-x region) (box-right clip))
-                        (< (box-y clip) (overlay-region-bottom region))
+                        (< (overlay-region-x region) (box-right clip)) (< (box-y clip) (overlay-region-bottom region))
                         (< (overlay-region-y region) (box-bottom clip))))
                  (overlay-scan-seen scan)))))
 
 (fn (visit-overlay-node t) ((scan overlay-scan) node path interactive)
   "Walk children front to back and collect unoccluded native-label candidates."
-  (let ((key (if (element-id node)
-                 (list :id (element-id node))
-                 ;; else
-                 path))
+  (let ((key (if (element-id node) (list :id (element-id node)) path))
         (children (element-children node))
         (clip (element-clip node))
         (widget (element-content node))
@@ -92,12 +81,9 @@ Check before visiting children so descendants never hide their own action."
           (visit-overlay-node scan (aref children i) (cons i key) (or interactive (element-interactive-p node))))))
     (when (and (plusp (box-width clip)) (plusp (box-height clip)) (or (widget-p widget) (element-interactive-p node)))
       (let ((kind (and (widget-p widget) (widget-kind widget))))
-        (when (overlay-region-visible-p scan
-                                        clip
+        (when (overlay-region-visible-p scan clip
                                         (and (member kind '(:cell :label
-                                                            :button :tab
-                                                            :list-item :spinner
-                                                            :checkbox :radio))
+                                                            :button :tab :list-item :spinner :checkbox :radio))
                                              (or (not (eq kind :label)) (toolkit-native-labels-p (widget-style widget)))
                                              (not (widget-painter widget))))
           (vector-push-extend (list node (cons kind key) interactive) (overlay-scan-entries scan)))))
@@ -124,8 +110,7 @@ Check before visiting children so descendants never hide their own action."
          (old (web-dom-widget-geometry record)))
     (destructuring-bind (&optional ox oy ow oh otop oright obottom oleft) old
       (unless (and (eql x ox) (eql y oy) (eql w ow) (eql h oh)
-                   (eql top otop) (eql right oright) (eql bottom obottom)
-                   (eql left oleft))
+                   (eql top otop) (eql right oright) (eql bottom obottom) (eql left oleft))
         (let ((style (lui.backend:ecl-oget (web-dom-widget-element record) "style")))
           (unless (eql x ox) (setf (lui.backend:ecl-oget style "left") (lui.backend:web-css-pixels x)))
           (unless (eql y oy) (setf (lui.backend:ecl-oget style "top") (lui.backend:web-css-pixels y)))
@@ -136,8 +121,7 @@ Check before visiting children so descendants never hide their own action."
                   (if (= 0 top right bottom left) #j"none"
                       ;; else
                       ((lui.backend:ecl-oget #j"inset(" "concat")
-                       top #j"px " right #j"px " bottom #j"px " left
-                       #j"px)"))))
+                       top #j"px " right #j"px " bottom #j"px " left #j"px)"))))
           (setf (web-dom-widget-geometry record) (list x y w h top right bottom left))))))
   (values))
 
@@ -169,8 +153,7 @@ Check before visiting children so descendants never hide their own action."
        (loop :for record :across records :for entry :across entries
              :always (equal (web-dom-widget-key record) (second entry)))))
 
-(fn (order-overlay-elements (values))
-    (layer (order (vector web-dom-widget)))
+(fn (order-overlay-elements (values)) (layer (order (vector web-dom-widget)))
   "Move visible native elements into layout order while leaving cached hidden nodes in place."
   (let ((cursor (lui.backend:ecl-oget layer "firstChild")))
     (loop :for record :across order :do
@@ -219,8 +202,7 @@ Check before visiting children so descendants never hide their own action."
       (loop :for record :across order :do
             (when (gethash (web-dom-widget-key record) old)
               (setf (web-dom-widget-hidden-p record) t
-                    (lui.backend:ecl-oget (web-dom-widget-element record) "style" "visibility")
-                    #j"hidden")
+                    (lui.backend:ecl-oget (web-dom-widget-element record) "style" "visibility") #j"hidden")
               (push record hidden)))
       (setf hidden
             (nconc hidden
@@ -237,27 +219,20 @@ Check before visiting children so descendants never hide their own action."
       (order-overlay-elements layer order)
       (setf (web-context-label-order (lui.backend:web-app-context app)) order))))
 
-(fn (sync-semantic-state (values))
-    ((record web-dom-widget) (node element) element (kind symbol))
+(fn (sync-semantic-state (values)) ((record web-dom-widget) (node element) element (kind symbol))
   "Update native disabled and checked/pressed attributes only when widget state changes."
   (let* ((widget (element-content node))
          (state (if (eq kind :container)
                     (list nil (element-disabled-p node) nil nil)
                     ;; else
-                    (list
-                     (and (not (eq kind :spinner)) (not (null (widget-value widget))))
-                     (widget-disabled-p widget)
-                     (widget-popup-kind widget)
-                     (widget-expanded-p widget)))))
+                    (list (and (not (eq kind :spinner)) (not (null (widget-value widget))))
+                     (widget-disabled-p widget) (widget-popup-kind widget) (widget-expanded-p widget)))))
     (unless (equal state (web-dom-widget-state record))
       (setf (web-dom-widget-state record) state
-            (lui.backend:ecl-oget element "disabled") (if (second state) #j:true
-                                          ;; else
-                                          #j:false))
+            (lui.backend:ecl-oget element "disabled") (if (second state) #j:true #j:false))
       (when (member kind '(:checkbox :radio :tab))
         ((lui.backend:ecl-oget element "setAttribute")
-         (if (eq kind :tab) #j"aria-pressed" #j"aria-checked")
-         (if (first state) #j"true" #j"false")))
+         (if (eq kind :tab) #j"aria-pressed" #j"aria-checked") (if (first state) #j"true" #j"false")))
 
       ;; Trigger semantics follow the final open state, including body actions.
       (cond
@@ -266,8 +241,7 @@ Check before visiting children so descendants never hide their own action."
              (lui.backend:ecl-jsstring (string-downcase (symbol-name (third state)))))
             ((lui.backend:ecl-oget element "setAttribute") #j"aria-expanded" (if (fourth state) #j"true" #j"false")))
 
-        (t
-            ((lui.backend:ecl-oget element "removeAttribute") #j"aria-haspopup")
+        (t ((lui.backend:ecl-oget element "removeAttribute") #j"aria-haspopup")
             ((lui.backend:ecl-oget element "removeAttribute") #j"aria-expanded")))))
   (values))
 
@@ -277,17 +251,12 @@ Check before visiting children so descendants never hide their own action."
   (unless (equal appearance (web-dom-widget-style record))
     (let ((font (widget-font (lui.backend:web-app-renderer app) widget))
           (style (lui.backend:ecl-oget element "style")))
-      (setf (lui.backend:ecl-oget style "pointerEvents") (if interactive
-                                             #j"none"
-                                             ;; else
-                                             #j"auto")
+      (setf (lui.backend:ecl-oget style "pointerEvents") (if interactive #j"none" #j"auto")
             (lui.backend:ecl-oget style "font") (lui.backend:ecl-jsstring (font-css font))
             (lui.backend:ecl-oget style "lineHeight") (lui.backend:web-css-pixels (font-line-height font))
             (lui.backend:ecl-oget style "color") (lui.backend:ecl-jsstring (widget-foreground widget))
             (lui.backend:ecl-oget style "textAlign")
-            (if (and label (geometry-center-x (widget-geometry widget))) #j"center"
-                ;; else
-                #j"left")
+            (if (and label (geometry-center-x (widget-geometry widget))) #j"center" #j"left")
             (web-dom-widget-style record) appearance)))
   (values))
 
@@ -313,11 +282,8 @@ Check before visiting children so descendants never hide their own action."
                  (widget (element-content node))
                  (element (web-dom-widget-element record))
                  (text (overlay-name node kind))
-                 (appearance (and label (list interactive
-                                              (widget-font-size widget)
-                                              (widget-font-family widget)
-                                              (widget-font-weight widget)
-                                              (widget-foreground widget)
+                 (appearance (and label (list interactive (widget-font-size widget) (widget-font-family widget)
+                                              (widget-font-weight widget) (widget-foreground widget)
                                               (geometry-center-x (widget-geometry widget))))))
 
             ;; Initialize styling once, then update geometry and appearance separately.
@@ -333,9 +299,7 @@ Check before visiting children so descendants never hide their own action."
                                      ;; else
                                      (element-box node)) (element-clip node))
             (when label (sync-label-style app record widget element appearance interactive label))
-            (if label (setf (gethash node external) t)
-                ;; else
-                (sync-semantic-state record node element kind))
+            (if label (setf (gethash node external) t) (sync-semantic-state record node element kind))
 
             ;; Only changed text touches the DOM, preserving native selections.
             (unless (equal text (web-dom-widget-text record))
@@ -348,14 +312,11 @@ Check before visiting children so descendants never hide their own action."
 
 (defmethod backend-install-input ((context web-context) app page-p)
   (let ((cleanup
-          (install-input
-           (lui.backend:web-app-stage app) (lui.backend:web-app-canvas app)
-           context (lambda (event) (lui.backend:web-queue-event app event))
-           :page-scroll-p page-p
+          (install-input (lui.backend:web-app-stage app) (lui.backend:web-app-canvas app)
+           context (lambda (event) (lui.backend:web-queue-event app event)) :page-scroll-p page-p
            :scroll-page (lambda (delta &optional (speed 0)) (lui.backend:web-queue-page-scroll app delta speed)))))
     (lambda ()
       (funcall cleanup)
-      (setf (web-context-label-order context)
-            (make-array 0 :element-type 'web-dom-widget)
+      (setf (web-context-label-order context) (make-array 0 :element-type 'web-dom-widget)
             (web-context-label-cache context) nil
             (web-context-label-geometry context) nil))))

@@ -1,7 +1,6 @@
 (in-package #:lui)
 
-(fn (key-pressed-p boolean)
-    ((key lui.key:key) &optional ((context context) *context*))
+(fn (key-pressed-p boolean) ((key lui.key:key) &optional ((context context) *context*))
   "Whether KEY was pressed this frame, regardless of focus or consumption.
 Activation keys retain their key identity alongside their control action."
   (not (null (find key (context-pressed-keys context)))))
@@ -27,8 +26,7 @@ ID is a resolved widget ID or a unique declared key."
   (let ((length (length text)))
     (setf (gethash id (context-state *context*)) (make-edit-state :cursor length :anchor length))))
 
-(fn (edit-value string)
-    ((id object-id) (text string) &optional ((events sequence) (take-events id)))
+(fn (edit-value string) ((id object-id) (text string) &optional ((events sequence) (take-events id)))
   "Apply editor events without declaring a widget; preserve caret and kill state."
   (setf id (widget-id id))
   (let* ((state (or (gethash id (context-state *context*)) (reset-editor id text)))
@@ -45,9 +43,7 @@ outside editing. Return an event or NIL; printable input remains text."
         (cond
           ((and code (or (< code 32) (= code 127)))
            (when editing-p
-             (let ((key (if (= code 127) lui.key:backspace
-                            ;; else
-                            (readline-key (string (code-char (+ code 64))) :control t))))
+             (let ((key (if (= code 127) lui.key:backspace (readline-key (string (code-char (+ code 64))) :control t))))
                (when key (event-make :kind :key :key key :modifiers (event-modifiers event))))))
           (t
            (let ((clean (remove-if (lambda (char) (or (< (char-code char) 32) (= (char-code char) 127))) text)))
@@ -62,8 +58,7 @@ outside editing. Return an event or NIL; printable input remains text."
   (values (max 0 (min (1- count) (floor (- offset header) size)))
           (min count (1+ (ceiling (- (+ offset viewport) header) size)))))
 
-(fn (list-index (or null integer))
-    ((key lui.key:key) (index integer) (count (integer 0 *)))
+(fn (list-index (or null integer)) ((key lui.key:key) (index integer) (count (integer 0 *)))
   "Move a bounded list selection; return NIL for an unrelated key/empty list."
   (when (plusp count)
     (case key
@@ -72,15 +67,13 @@ outside editing. Return an event or NIL; printable input remains text."
       (lui.key:home 0)
       (lui.key:end (1- count)) (otherwise nil))))
 
-(fn (reveal-offset real)
-    ((start real) (size real) (offset real) (viewport real) (leading real))
+(fn (reveal-offset real) ((start real) (size real) (offset real) (viewport real) (leading real))
   "Choose the nearest nonnegative offset that exposes a span and its header."
   (let ((near (- start leading))
         (far (- (+ start size) viewport)))
     (max 0 (min near (max offset far)))))
 
-(fn (reveal-page-rect (values))
-    ((viewport box) (top real) (height real) (next-y real) (leading-y real))
+(fn (reveal-page-rect (values)) ((viewport box) (top real) (height real) (next-y real) (leading-y real))
   "Expose a rectangle in the outer browser page after its local scroll."
   (let* ((origin (+ (box-y viewport) top (- next-y)))
          (current (context-page-top *context*))

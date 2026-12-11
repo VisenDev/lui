@@ -131,37 +131,16 @@
 
 (defconstant paste 'paste "Paste text from the system clipboard.")
 
-(deftype key ()
-  "A keyboard key or semantic editor command, independent of the backend."
-  '(member
-    quote comma minus period slash
-    zero one two three four
-    five six seven eight nine
-    semicolon equal a b c d
-    e f g h i j k
-    l m n o p q r
-    s t u v w x y
-    z left-bracket backslash right-bracket
-    backtick space escape enter tab
-    backspace insert delete right
-    left down up page-up page-down
-    home end caps-lock scroll-lock
-    num-lock print-screen pause f1 f2
-    f3 f4 f5 f6 f7 f8
-    f9 f10 f11 f12 left-shift
-    right-shift left-control right-control
-    left-alt right-alt left-super right-super
-    left-meta right-meta left-hyper
-    right-hyper kb-menu keypad-0 keypad-1
-    keypad-2 keypad-3 keypad-4 keypad-5
-    keypad-6 keypad-7 keypad-8 keypad-9
-    keypad-decimal keypad-divide keypad-multiply
-    keypad-subtract keypad-add keypad-enter
-    keypad-equal shift-left shift-right
-    shift-home shift-end word-left word-right
-    shift-word-left shift-word-right select-all
-    copy paste kill-end kill-start
-    kill-word kill-word-forward yank transpose backward))
+(deftype key () "A keyboard key or semantic editor command, independent of the backend."
+  '(member quote comma minus period slash zero one two three four five six seven eight nine semicolon equal a b c d
+    e f g h i j k l m n o p q r s t u v w x y z left-bracket backslash right-bracket backtick space escape enter tab
+    backspace insert delete right left down up page-up page-down home end caps-lock scroll-lock
+    num-lock print-screen pause f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 f11 f12 left-shift right-shift left-control right-control
+    left-alt right-alt left-super right-super left-meta right-meta left-hyper right-hyper kb-menu keypad-0 keypad-1
+    keypad-2 keypad-3 keypad-4 keypad-5 keypad-6 keypad-7 keypad-8 keypad-9 keypad-decimal keypad-divide keypad-multiply
+    keypad-subtract keypad-add keypad-enter keypad-equal shift-left shift-right
+    shift-home shift-end word-left word-right shift-word-left shift-word-right select-all
+    copy paste kill-end kill-start kill-word kill-word-forward yank transpose backward))
 
 ;; US-layout character tables; text input itself remains Unicode.
 (declaim (type simple-string *characters* *shifted-characters*) (type (vector key) *character-keys*))
@@ -169,26 +148,16 @@
 (defparameter *shifted-characters* "ABCDEFGHIJKLMNOPQRSTUVWXYZ)!@#$%^&*(\"<_>?:+{|}~ ")
 (defparameter *character-keys*
   (make-array 48 :element-type 'key :initial-contents
-    '(a b c d e f g
-      h i j k l m
-      n o p q r s
-      t u v w x y
-      z zero one two three
-      four five six seven eight
-      nine quote comma minus
-      period slash semicolon equal
-      left-bracket backslash right-bracket
-      backtick space)))
+    '(a b c d e f g h i j k l m n o p q r s t u v w x y z zero one two three four five six seven eight
+      nine quote comma minus period slash semicolon equal left-bracket backslash right-bracket backtick space)))
 
-(fn (key->char (or null character))
-    ((key key))
+(fn (key->char (or null character)) ((key key))
   "Return the unshifted US-layout character for KEY, or NIL."
   (let ((index (position key *character-keys*)))
     (cond (index (char *characters* index))
           ((eq key escape) (code-char 27)))))
 
-(fn (char->key (values (or null key) &optional key key key))
-    ((char character))
+(fn (char->key (values (or null key) &optional key key key)) ((char character))
   "Return a US-layout key and modifier, or NIL for an unmapped character.
 Ambiguous control characters also return an alternate key/modifier pair."
   (let ((plain (position char *characters*))
