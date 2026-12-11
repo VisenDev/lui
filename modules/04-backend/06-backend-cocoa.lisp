@@ -66,7 +66,15 @@
       ,receiver (cocoa-selector ,cocoa-selector) ,@values)))
 
 (fn (cocoa-call-with-rect (values &rest t)) ((x real) (y real) (width real) (height real) (draw function))
-  "Call DRAW with a temporary native rectangle valid only during the call."
+  "Call DRAW with a finite, nonnegative-sized native rectangle valid only during the call."
+  (assert (and (<= (- most-positive-double-float) x most-positive-double-float)
+               (<= (- most-positive-double-float) y most-positive-double-float))
+          () 'backend-error :backend :cocoa :operation :rectangle
+          :format-control "Cocoa rectangle coordinates must fit native doubles.")
+  (assert (and (<= 0 width most-positive-double-float)
+               (<= 0 height most-positive-double-float))
+          () 'backend-error :backend :cocoa :operation :rectangle
+          :format-control "Cocoa rectangle dimensions must be nonnegative native doubles.")
   (sb-alien:with-alien ((rectangle cocoa-rect))
     (setf (sb-alien:slot (sb-alien:slot rectangle 'origin) 'x)
           (float x 1.0d0)

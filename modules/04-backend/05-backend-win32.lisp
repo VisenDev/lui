@@ -191,6 +191,13 @@
 
 (fn (win32-character-input (values)) ((window win32-win-window) (code integer))
   "Assemble UTF-16 character messages into Unicode text events."
+  (assert (<= 0 code #x10ffff) () 'backend-error
+          :backend :win32 :operation :character-input
+          :format-control "Character input is outside the Unicode range.")
+  (assert (or (null (win32-win-window-surrogate window))
+              (typep (win32-win-window-surrogate window) '(integer #xd800 #xdbff)))
+          () 'backend-error :backend :win32 :operation :character-input
+          :format-control "Pending UTF-16 state is not a high surrogate.")
   (cond
     ((<= #xd800 code #xdbff) (setf (win32-win-window-surrogate window) code))
     ((<= #xdc00 code #xdfff)
@@ -334,6 +341,10 @@
 
 (fn (win32-cancel-window-capture (values)) ((window win32-win-window) (message integer))
   "Release native capture and queue cancellation except for an already-released capture notification."
+  (when (= message #x8)
+    (setf (win32-win-window-surrogate window) nil
+          (win32-win-window-suppressed-spaces window) 0
+          (win32-win-window-suppress-system-char window) nil))
   (let ((owned (win32-win-window-capture-p window)))
     (when (or (/= message #x215) owned)
       (setf (win32-win-window-capture-p window) nil)

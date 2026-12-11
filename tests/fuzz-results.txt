@@ -202,3 +202,60 @@ Limits:
   ECL/backend exception to the nominal 10,200-line cap.
 
   make docs-pages test-docs: PASS, including six offline browser tests.
+
+Wayland, Cocoa, and Win32 invariant audit (2026-12-11)
+----------------------------------------------------
+Fuzz generators remain unchanged; this is a targeted native-boundary audit.
+
+Confirmed bug and fix:
+  Win32 WM_KILLFOCUS previously preserved a pending UTF-16 high surrogate,
+  suppressed-space count, and system-character suppression flag. Loading the
+  pre-change production cancellation function reproduced a text event assembled
+  from surrogate halves on opposite sides of focus loss, with suppression flags
+  still set. Focus loss now clears all three fields. Capture-change notifications
+  preserve keyboard state. Tests cover both paths and normal emoji assembly.
+
+Assertions and failure tests:
+  Win32 character input checks the Unicode range and verifies that any pending
+  surrogate is a high surrogate before changing state or calling CODE-CHAR.
+  Negative/out-of-range codes and corrupted pending state signal the documented
+  BACKEND-ERROR operation :CHARACTER-INPUT.
+  Wayland framebuffer sizing requires positive scale and positive logical sizes
+  within signed native integer bounds. Scaled dimensions must also fit the native
+  integer ABI. Synchronization validates these before issuing protocol requests
+  or publishing GPU size changes. Tests cover zero/negative scales and extents,
+  oversized logical extents, scaled overflow, fractional scaling, exact maximum,
+  and rejection before state mutation. Invalid dimensions were previously clamped
+  to one pixel or allowed to reach foreign integer conversion.
+  Cocoa native rectangle construction requires coordinates representable as
+  doubles and nonnegative representable extents. Negative and oversized values
+  are rejected before invoking the native-rectangle callback. Tests also preserve
+  valid negative origins, zero extents, and callback multiple values.
+  The Cocoa empty-stacktrace safeguard and floating-point guards are unchanged.
+
+Validation:
+  make test-os-invariants: PASS (Linux/SBCL, production Win32 functions extracted
+  without Windows DLLs; Wayland/Cocoa structures and foreign rectangle ABI).
+  make test-platform PLATFORM=cocoa: PASS for core/native and Linux Cocoa tests,
+  including Objective-C ABI doubles, callback FP handling, and stacktrace cleanup.
+  Actual AppKit and saved Cocoa executable checks explicitly skipped on Linux.
+  make test-native-clipboard: PASS (protocol mocks and real Wayland pipe reads).
+  make lint and git diff --check: PASS.
+  LUI_TEST=wayland sbcl --load scripts/test.lisp: PASS against this machine's real
+  compositor. Logical size 720x520, framebuffer 1080x780, scale 3/2; server-side
+  decorations negotiated. Includes injected pointer/keyboard callbacks, repeat,
+  clipboard transfer, and native resource cleanup. This is one compositor/scale,
+  not a compositor matrix or a human IME interaction test.
+
+Still needs actual-OS testing:
+  Windows: real WM_KILLFOCUS/WM_CHAR delivery (including IME and supplementary
+  Unicode), capture interactions, keyboard activation, and GDI resource lifetime.
+  macOS: real AppKit startup/render/input/teardown, Intel and Apple Silicon ABI,
+  auto-hidden menu bar safeguard, Retina scaling, and saved executables.
+  Wayland: other compositors and scale changes across monitors, real user/IME
+  input, and unsupported protocol/failure paths beyond the exercised fixtures.
+  This does not complete a whole-provider audit or establish 100% coverage.
+  No new coverage percentage is claimed. Modules total 17,241 physical lines,
+  under the previously approved ECL/backend exception to the nominal line cap.
+
+  make docs-pages test-docs: PASS, including six offline browser tests.

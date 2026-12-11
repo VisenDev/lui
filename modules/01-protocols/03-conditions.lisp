@@ -31,7 +31,10 @@ and setting :ID. Supply distinct :id keys or WITH-KEY scopes for instances."))
    "A platform operation failed during initialization, input, rendering, or cleanup.
 ERROR-BACKEND identifies the platform and ERROR-OPERATION names the failing
 operation. X11 rejects invalid input-method counts/statuses and clipboard buffer
-metadata before reading foreign memory. The inherited diagnostic includes any
+metadata before reading foreign memory. Wayland rejects invalid logical/scaled
+dimensions with operation :FRAMEBUFFER-SIZE; Cocoa rejects unrepresentable rectangle
+coordinates or invalid extents with :RECTANGLE. Win32 rejects invalid Unicode or
+pending surrogate state with :CHARACTER-INPUT. The inherited diagnostic includes any
 available platform status."))
 
 (define-condition font-error (backend-error)

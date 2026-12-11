@@ -1085,12 +1085,21 @@ Free all interface allocations on return or error; proxies must not outlive it."
 
 (fn (wayland-framebuffer-size (values integer integer)) ((window wayland-wl-window))
   "Return WINDOW's scaled framebuffer width and height in pixels."
-  (let ((scale (wayland-surface-scale window)))
-    (values (max 1 (ceiling (* (wayland-wl-window-width window) scale)))
-            (max 1 (ceiling (* (wayland-wl-window-height window) scale))))))
+  (let* ((scale (wayland-surface-scale window))
+         (width (ceiling (* (wayland-wl-window-width window) scale)))
+         (height (ceiling (* (wayland-wl-window-height window) scale))))
+    (assert (and (plusp scale) (<= 1 (wayland-wl-window-width window) #x7fffffff)
+                 (<= 1 (wayland-wl-window-height window) #x7fffffff)) () 'backend-error
+            :backend :wayland :operation :framebuffer-size
+            :format-control "Wayland surface dimensions and scale must be positive.")
+    (assert (and (<= 1 width #x7fffffff) (<= 1 height #x7fffffff)) () 'backend-error
+            :backend :wayland :operation :framebuffer-size
+            :format-control "Wayland framebuffer dimensions exceed the native signed integer range.")
+    (values width height)))
 
 (fn (wayland-sync-window-size (values)) ((window wayland-wl-window))
   "Apply configured logical size and scaling to the surface and EGL window."
+  (wayland-framebuffer-size window)
   (let ((gl-gpu (wayland-wl-window-gpu window))
         (width (wayland-wl-window-width window))
         (height (wayland-wl-window-height window))

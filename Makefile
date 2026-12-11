@@ -389,3 +389,7 @@ test-coverage:
 .PHONY: test-bridge-invariants
 test-bridge-invariants:
 	node tests/bridge-invariants.js
+
+.PHONY: test-os-invariants
+test-os-invariants:
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --load tests/os-invariants.lisp
