@@ -1,0 +1,69 @@
+LUI comprehensive fuzz campaign — 2026-12-11
+
+Host: Linux; SBCL 2.6.10. Branch: codex/fuzz-testing.
+Fuzz source SHA-256: 8f330936e1039255202cd6877a8a5a4a0af79b93da05f388c8889028d326d225
+
+Completed campaigns (all PASS):
+  make test-fuzz FUZZ_SEED=0 FUZZ_CASES=100000
+  make test-fuzz FUZZ_SEED=4294917296 FUZZ_CASES=100000
+  200,000 total randomized cases across eight suites.
+  150,000 distinct case seeds: the second campaign crosses 2^32 and
+  intentionally repeats 50,000 seeds after wrapping.
+  40,000,000 generated editor events; 6,000,000 randomized widget frames.
+  Batch-editor events are additionally replayed individually and as a batch.
+  Every invocation exhausts 4,734 short editor states, 184,800 date inputs
+  over 2000–2399 (including invalid month/day values), and 256 modifier masks.
+  A deliberately broken editor was rejected by the independent state oracle.
+
+Coverage campaign (PASS):
+  CCACHE_DIR=/tmp/lui-coverage-ccache make test-coverage COVERAGE_HOST=1 FUZZ_CASES=10000
+  Default FUZZ_SEED=20261211. CCACHE_DIR redirects the host compiler cache
+  into writable storage in the restricted environment.
+  expressions: 17841/25610 (69.66%)
+  branches: 1982/3390 (58.47%)
+  48 instrumented module files; 6 uninstrumented.
+  These are SB-COVER expression and branch-outcome counts, not physical
+  line coverage, and not proof that covered behavior is correct.
+  Load-time execution is reset; compile-time macro code may appear uncovered.
+
+Selected expression coverage:
+  modules/03-immediate/02-layout.lisp: 1244/1300 (95.69%)
+  modules/03-immediate/03-frame.lisp: 1680/1841 (91.25%)
+  modules/03-immediate/04-widgets.lisp: 1415/1491 (94.90%)
+  modules/03-immediate/08-lui.lisp: 2911/3318 (87.73%)
+  modules/04-backend/02-backend-common-gl.lisp: 1688/1855 (91.00%)
+  modules/06-retained/02-retained.lisp: 242/507 (47.73%)
+
+Uninstrumented in SB-COVER:
+  modules/03-immediate/23-web-input.lisp
+  modules/03-immediate/24-web-ui.lisp
+  modules/04-backend/05-backend-win32.lisp
+  modules/04-backend/10-backend-ecl-emscripten.lisp
+  modules/04-backend/11-backend-web-font.lisp
+  modules/04-backend/12-backend-common-web.lisp
+
+Additional validation (PASS):
+  Portable source runner on SBCL, CLISP, and ECL.
+  Core, retained, native, terminal-rendering and PDF suites.
+  Offscreen EGL/OpenGL: cached/fresh pixels, clipping, DPI, backdrops,
+  buffer-age repairs and mutations.
+  X11/Wayland clipboard queues and XIM mocks; host dispatch.
+  Cocoa ABI/callback/FP/empty-stacktrace mocks; Win32 key translation.
+  Font discovery, saved font executable, and modular Tetris/GLFW demos.
+  Browser ECL build; tests/web-ecl.py (4 tests) and
+  tests/web-ecl-startup.py (3 tests). Browser test servers required
+  execution outside the socket-restricted sandbox.
+  make lint; make docs-pages; git diff --check.
+
+Limits:
+  No library defect was detected by these campaigns. This is not exhaustive
+  testing of arbitrary inputs, event sequences, or all code paths.
+  Real AppKit smoke was skipped because macOS is unavailable. Native
+  Windows windows, real IME/clipboard interaction, hardware input and
+  display/compositor variations were not validated by the mocks.
+  Browser tests are not included in the SB-COVER denominator.
+  Foreign parsers, arbitrary custom painters and full Unicode grapheme
+  correctness are not fuzzed by this core generator.
+  Detailed annotated gaps: build/coverage/cover-index.html.
+  Per-file counters and uninstrumented inventory: build/coverage/summary.json.
+  Reproduce against this source hash; generator changes alter seed inputs.

@@ -16,6 +16,7 @@ BENCH_FRAMES ?= 240
 WARMUP ?= 30
 FUZZ_SEED ?= 20261211
 FUZZ_CASES ?= 1000
+COVERAGE_HOST ?= 0
 export BENCH_FRAMES WARMUP
 PLATFORM ?= $(shell if [ "$(OS)" = Windows_NT ]; then echo win32; \
 	elif [ "$$(uname -s)" = Darwin ]; then echo cocoa; \
@@ -55,6 +56,7 @@ help:
 	@echo 'make pdf                  Build and open build/pdf-demo.pdf'
 	@echo 'make test                 Test platform; progress/results in build/logs/'
 	@echo 'make test-fuzz            Seeded core fuzzing (FUZZ_SEED, FUZZ_CASES)'
+	@echo 'make test-coverage        SBCL expression/branch report (COVERAGE_HOST=1 adds Linux host tests)'
 	@echo 'make test-terminal-parity Compare terminal rendering against the pre-merge backend (SBCL)'
 	@echo 'make test-macos           Run Cocoa checks and saved executable smoke'
 	@echo 'make benchmark            Measure throughput and frame times'
@@ -375,3 +377,11 @@ test-fuzz:
 	FUZZ_SEED="$(FUZZ_SEED)" FUZZ_CASES="$(FUZZ_CASES)" $(SBCL) $(SBCL_FLAGS) \
 		--load scripts/setup.lisp --eval '(asdf:load-system "lui/core")' \
 		--load tests/fuzz.lisp --load scripts/fuzz.lisp
+
+.PHONY: test-coverage
+test-coverage:
+	@mkdir -p build/coverage
+	ASDF_OUTPUT_TRANSLATIONS='(:output-translations (t ("$(CURDIR)/build/coverage-cache/" :implementation)) :ignore-inherited-configuration)' \
+		FUZZ_SEED="$(FUZZ_SEED)" FUZZ_CASES="$(FUZZ_CASES)" COVERAGE_HOST="$(COVERAGE_HOST)" \
+		$(SBCL) $(SBCL_FLAGS) --load scripts/coverage.lisp
+	$(PYTHON) scripts/coverage-summary.py

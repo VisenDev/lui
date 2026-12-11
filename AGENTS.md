@@ -279,6 +279,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | --- | --- |
 | Core and native drawing | `make test-core test-native` |
 | Seeded property fuzzing | `make test-fuzz FUZZ_SEED=20261211 FUZZ_CASES=1000` |
+| Instrumented coverage | `make test-coverage`; `COVERAGE_HOST=1` adds Linux host tests |
 | Linux clipboard queues | `make test-native-clipboard` (X11 protocol mocks and Wayland pipes; no display server) |
 | Native input methods | `make test-native-ime` (XIM UTF-8/status/overflow mocks; real IME interaction still needs desktop validation) |
 | Font lookup | `make test-fonts` (fresh process, Linux saved executable and simulated Darwin exclusion) |
@@ -314,14 +315,35 @@ under their application-facing package. `build/docs.html` uses ECL/Emscripten
 and embeds the WebAssembly runtime and app for offline use; `docs/index.html` is its committed Pages copy.
 
 Core tests and the portable source runner include 100 deterministic fuzz cases.
-`make test-fuzz` runs 1,000 cases by default, with `FUZZ_SEED` (unsigned 32-bit)
-and `FUZZ_CASES` (positive integer) selecting longer campaigns. Each case tests
-nested layout/resize stability, fixed row/column geometry against a position
-model, and 100 text editing events against a two-stack caret model. Failures
-print the suite and an independent single-case replay command; keep the same
-checkout when replaying. The generator is implementation-independent and adds
-no dependencies. These bounded property tests do not measure coverage or test
-native rendering, browser integration, IME, or complex grapheme editing.
+`make test-fuzz` runs 1,000 cases by default; `FUZZ_SEED` (unsigned 32-bit) and
+`FUZZ_CASES` (positive integer) select larger campaigns. Eight suites cover
+nested measured/scrolling layout and resize stability, fixed flow geometry,
+model-based editing, batched editing with selection/kill/yank and Unicode,
+text wrapping, intersections, Gregorian dates, and changing widget frames.
+Each randomized case includes 200 generated editor events and 30 widget frames.
+Every invocation also exhausts 4,734 short editor states, all 256 exact shortcut
+modifier combinations, and 184,800 date inputs over the 2000–2399 Gregorian
+cycle (including invalid months/days). These are bounded exhaustive domains,
+not exhaustive testing of arbitrary strings, trees, or event sequences.
+Random failures print the suite and an independent single-case replay command;
+keep the same checkout when replaying. Bounded exhaustive failures report their
+input rather than a seed. The portable generator adds no dependencies.
+
+`make test-coverage` uses SBCL's bundled SB-COVER with an isolated ASDF cache
+under `build/coverage-cache/`. It runs core, retained, native, and fuzz tests,
+then writes annotated expression/branch coverage to
+`build/coverage/cover-index.html` and machine-readable counts plus the explicit
+uninstrumented module list to `build/coverage/summary.json`. Counts exclude
+load-time execution and describe instrumented expressions, not physical lines;
+macro-expansion-only code can therefore appear uncovered. `COVERAGE_HOST=1`
+adds Linux X11/Wayland clipboard and XIM mocks, host selection, terminal, PDF,
+real offscreen EGL/OpenGL tests, Cocoa ABI mocks, and Win32 key translation,
+requiring their usual dependencies.
+It does not establish native macOS/Windows behavior, live display/IME behavior,
+or browser coverage. The random core suite does not fuzz foreign parsers or
+claim full Unicode grapheme correctness. More cases cannot establish that
+all possible inputs have been tested. See `tests/fuzz-results.txt` for measured
+campaign results and remaining coverage gaps.
 
 ### Dependencies and platform limits
 
