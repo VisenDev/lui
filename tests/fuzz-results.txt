@@ -259,3 +259,109 @@ Still needs actual-OS testing:
   under the previously approved ECL/backend exception to the nominal line cap.
 
   make docs-pages test-docs: PASS, including six offline browser tests.
+
+Combined retained-tree/input and boundary campaigns (2026-12-11)
+---------------------------------------------------------------
+The existing eight-suite core generator is unchanged. Added separate replayable
+UI, native-boundary, and JavaScript bridge generators; host coverage runs the
+new Lisp generators as well as the existing native/rendering suites.
+
+Source SHA-256:
+  tests/fuzz.lisp:
+    8f330936e1039255202cd6877a8a5a4a0af79b93da05f388c8889028d326d225
+  tests/stress-invariants.lisp:
+    eff0da4c0af085fcd3ec102f494510c8c08939528389d4cab80437d192886482
+  tests/bridge-fuzz.js:
+    33f3f592cd544af78ffcd8eb2e0ad19d8660a5ef884de761ffbc262eb5b6fefe
+  tests/ui-fuzz.lisp:
+    f2750efb07c1ecd29b888665c70e70ccc80c8e2d58317f4c37177bc9de357125
+
+Completed broad campaigns:
+  make test-fuzz FUZZ_SEED=1000000000 FUZZ_CASES=100000: PASS.
+  make test-fuzz FUZZ_SEED=3000000000 FUZZ_CASES=100000: PASS.
+  200,000 distinct core case seeds, 40 million generated editor events and
+  six million widget frames, plus the bounded exhaustive checks per invocation.
+  make test-stress-invariants FUZZ_SEED=400000000 FUZZ_CASES=100000: PASS.
+  6.4 million Win32 input-state steps, 6.4 million external-editor-replacement
+  steps, 1.6 million retained mutation steps (plus rejection/recovery frames),
+  and 100,000 each of Wayland size and Cocoa native rectangle cases.
+  The Win32 oracle rejects an injected handler that silently drops characters.
+  An earlier run of this seed range was invalidated by editing the harness while
+  it loaded; it was discarded and rerun with frozen source. Not a library failure.
+  make test-bridge-fuzz FUZZ_SEED=2500000000 FUZZ_CASES=100000: PASS.
+  6.4 million reference-lifetime operations, nested frame error cleanup, and
+  100,000 random Unicode strings transferred through the shipped EM_JS body.
+
+Combined UI generator:
+  Retained nodes express the generated UI as data. Builds nested rows, columns,
+  panels and legal tables/rows/spanning cells, with labels, buttons, checkboxes,
+  radios, sliders, text fields, comboboxes, date pickers and gauges.
+  Varies fixed/fit/grow/percent sizing, padding, gaps, both alignments, clipping,
+  scrolling, disabled state, visibility, manual positioning and offsets. Mutates
+  sizes, visibility and sibling order between frames and resizes the viewport,
+  including zero dimensions. Half the seeds use only automatic flow and zero
+  offsets; half permit intentionally overlapping absolute/fixed/offset placement.
+  Each case executes initial layout, targeted checkbox/slider result assertions,
+  then 40 frames of mixed input and mutation. Inputs include targeted/untargeted
+  activation, pointer motion/press/release, paired clicks, scrolling, Tab/reverse
+  Tab, the exported key set and modifiers, Unicode text, numeric changes, cancel,
+  and synchronous in-memory clipboard copy/paste. Input routes through the real
+  completed-layout frame pipeline, not direct editor-only helper calls.
+  Seeds, failed tree and input/frame history are printed on failure.
+
+Layout/state assertions run after every completed generated frame:
+  - Nonnegative geometry; clips equal an independently computed intersection.
+    Both escaped clips and incorrectly empty clips are rejected. Scrollbars use
+    the owner's clip, since their gutter is outside the content clip.
+  - Automatic flow slots preserve ordering and gaps. Cross-axis containment is
+    required when the child fits; main-axis containment when all flow fits.
+    Explicit offsets are removed when comparing slots. Fixed/minimum overflow
+    and manual/overlay overlap remain valid according to the layout contract.
+  - Fixed elements retain surface coordinates, scroll offsets remain bounded,
+    and focus/hover/capture identities refer to current interactive elements.
+  - Checkbox values remain boolean, sliders stay in range, text remains strings;
+    targeted activation/change has an explicit result oracle, including disabled
+    widgets (selected from all declared widgets, not only interactive targets).
+  Deliberate geometry mutations prove rejection of overlap, negative sizes,
+  escaped/empty clips, invalid scrolling and misplaced fixed elements.
+
+Oracle corrections during development:
+  Scrollbars intentionally occupy the gutter, so the initial content-clip-only
+  assertion was incorrect. Native seed 106784 exposed a one-single-float-step
+  edge discrepancy near coordinate 1261.532; seeds 566 and 100230 exposed small
+  cancellation residuals after scrolling. Comparisons now use max(1e-4, eight
+  single-float epsilons times coordinate magnitude). The rounding regression is
+  accepted while deliberate one-coordinate-unit misplacement is still rejected.
+  These were test-oracle failures, not identified library defects.
+
+Additional completed validation:
+  ECL and CLISP portable source suites: PASS.
+  Fresh browser build; four browser and three startup tests: PASS.
+  Font discovery/saved font executable and modular Tetris/GLFW suites: PASS.
+  Real Wayland compositor/input/scaling/clipboard/cleanup suite: PASS at 1.5x.
+  make lint; make docs-pages; make test-docs (six offline browser tests): PASS.
+  No library source changes or new library defect fixes were needed in this pass.
+
+Limits:
+  Generated geometry is checked; native mode runs real font measurement and
+  graphical painters through a test renderer, not a screenshot/pixel oracle.
+  Existing offscreen GL regression tests separately compare cached/fresh pixels.
+  This does not exhaust every widget option, arbitrary application callbacks,
+  custom toolkit, OS event stream, foreign font parser, or possible tree/input.
+  Actual AppKit and Windows runtime testing remain unavailable on this Linux host.
+  JS bridge fuzz uses Node and the embedded transfer body; compiled-browser
+  integration is separately covered by browser regression tests.
+  SB-COVER counts expressions/branch outcomes, not physical source lines; six
+  platform/browser files remain uninstrumented. Detailed gaps are in
+  build/coverage/summary.json and build/coverage/cover-index.html.
+
+Final combined UI campaigns with the recorded source hash:
+  make test-ui-fuzz FUZZ_SEED=0 FUZZ_CASES=10000: PASS.
+  UI_FUZZ_NATIVE=1 make test-ui-fuzz FUZZ_SEED=100000 FUZZ_CASES=10000: PASS.
+  Total: 20,000 random retained trees; 800,000 randomized frames, plus initial
+  layouts and targeted semantic probes. All five built-in toolkits are sampled.
+  UI_FUZZ_NATIVE=1 CCACHE_DIR=/tmp/lui-coverage-ccache make test-coverage
+    COVERAGE_HOST=1 FUZZ_SEED=2000000000 FUZZ_CASES=1000: PASS.
+  Final expressions: 18569/26107 (71.13%).
+  Final branch outcomes: 2137/3470 (61.59%).
+  48 instrumented module files; six uninstrumented.

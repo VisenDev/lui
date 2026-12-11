@@ -56,6 +56,7 @@ help:
 	@echo 'make pdf                  Build and open build/pdf-demo.pdf'
 	@echo 'make test                 Test platform; progress/results in build/logs/'
 	@echo 'make test-fuzz            Seeded core fuzzing (FUZZ_SEED, FUZZ_CASES)'
+	@echo 'make test-ui-fuzz         Random retained trees/input (UI_FUZZ_NATIVE=1 for native fonts/painters)'
 	@echo 'make test-coverage        SBCL expression/branch report (COVERAGE_HOST=1 adds Linux host tests)'
 	@echo 'make test-terminal-parity Compare terminal rendering against the pre-merge backend (SBCL)'
 	@echo 'make test-macos           Run Cocoa checks and saved executable smoke'
@@ -393,3 +394,17 @@ test-bridge-invariants:
 .PHONY: test-os-invariants
 test-os-invariants:
 	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --load tests/os-invariants.lisp
+
+.PHONY: test-stress-invariants
+test-stress-invariants:
+	FUZZ_SEED="$(FUZZ_SEED)" FUZZ_CASES="$(FUZZ_CASES)" $(SBCL) $(SBCL_FLAGS) \
+		--load scripts/setup.lisp --load tests/stress-invariants.lisp
+
+.PHONY: test-bridge-fuzz
+test-bridge-fuzz:
+	FUZZ_SEED="$(FUZZ_SEED)" FUZZ_CASES="$(FUZZ_CASES)" node tests/bridge-fuzz.js
+
+.PHONY: test-ui-fuzz
+test-ui-fuzz:
+	FUZZ_SEED="$(FUZZ_SEED)" FUZZ_CASES="$(FUZZ_CASES)" $(SBCL) $(SBCL_FLAGS) \
+		--load scripts/setup.lisp --load tests/ui-fuzz.lisp

@@ -33,6 +33,8 @@
          (load "tests/native-ime.lisp")
          (load "tests/gl.lisp")
          (load "tests/cocoa.lisp")
-         (load "tests/win32-keys.lisp")))
+         (load "tests/win32-keys.lisp")
+         (load "tests/stress-invariants.lisp")
+         (load "tests/ui-fuzz.lisp")))
   (sb-cover:report "build/coverage/"
                    :if-matches (lambda (path) (search "/modules/" path))))

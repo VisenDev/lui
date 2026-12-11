@@ -283,6 +283,9 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | Linux clipboard queues | `make test-native-clipboard` (X11 protocol mocks and Wayland pipes; no display server) |
 | Native input methods | `make test-native-ime` (XIM UTF-8/status/overflow mocks; real IME interaction still needs desktop validation) |
 | OS boundary invariants | `make test-os-invariants` (Linux/SBCL; Wayland/Cocoa structures and extracted Win32 input functions, no window server) |
+| Boundary stress | `make test-stress-invariants FUZZ_SEED=500000000 FUZZ_CASES=100000` (Linux/SBCL; Unicode/focus, editor, retained mutation, Wayland sizes, Cocoa rectangles) |
+| Combined UI-tree/input fuzz | `make test-ui-fuzz FUZZ_SEED=0 FUZZ_CASES=10000`; `UI_FUZZ_NATIVE=1` adds real font measurement and graphical painters. Retained trees, geometry assertions, resize, mutation and mixed input; failures print replay seed/tree/events. |
+| Bridge stress | `make test-bridge-fuzz FUZZ_SEED=2500000000 FUZZ_CASES=100000` (Node.js; JS reference/frame lifetimes and embedded C/JS Unicode transfers) |
 | Browser bridge invariants | `make test-bridge-invariants` (Node.js; runs the shipped JS and embedded C/JS string transfer body) |
 | Font lookup | `make test-fonts` (fresh process, Linux saved executable and simulated Darwin exclusion) |
 | Portable source runner | `sbcl --script tests/run.lisp`, `clisp -q -q tests/run.lisp`, `ecl -shell tests/run.lisp` |
