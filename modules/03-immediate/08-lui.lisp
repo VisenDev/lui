@@ -125,12 +125,12 @@ Use a distinct :ID or WITH-KEY scope for each repeated instance."
             (*parent*
               (declare-panel
                %*toolkit*
-               (append (container-options
-                        ',(gensym "PANEL")
-                        (%without-option :palette ,settings))
-                       (toolkit-defaults
-                        %*toolkit*
-                        (unless (context-text-mode-p *context*) :panel))))))
+               (container-options
+                ',(gensym "PANEL")
+                (append (%without-option :palette ,settings)
+                        (toolkit-defaults
+                         %*toolkit*
+                         (unless (context-text-mode-p *context*) :panel)))))))
        ,@body
        (container-result *parent*))))
 

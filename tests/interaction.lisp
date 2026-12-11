@@ -1044,7 +1044,31 @@
         (frame)
         (assert (not (gethash (bar-id) (context-ids context))))))))
 
+(defun test-panel-scrollbar-defaults ()
+  (dolist (default '(nil t))
+    (register-toolkit :panel-scrollbars :parent lui.toolkit:qt
+      :defaults (list :panel-options
+                      (list :scrollbar-p default :scrollbar-width 7)))
+    (let ((context (make-test-context)))
+      (setf (context-text-mode-p context) nil)
+      (dolist (options '(nil (:scrollbar-p t :scrollbar-width 3)
+                            (:scrollbar-p nil :scrollbar-width 3)))
+        (with-frame (context 100 100)
+          (with-toolkit (:panel-scrollbars)
+            (panel (:id :viewport :width (fixed 40) :height (fixed 20)
+                    :scroll-p t :options options)
+              (label "Tall" :height (fixed 60)))))
+        (let* ((id (widget-id :viewport context))
+               (node (gethash id (context-ids context)))
+               (visible (getf options :scrollbar-p default)))
+          (assert (eq visible (lui::element-scrollbar-p node)))
+          (assert (= (if options 3 7) (lui::element-scrollbar-width node)))
+          (assert (eq visible
+                      (not (null (gethash (list :lui.scrollbar id)
+                                         (context-ids context)))))))))))
+
 (defun run-tests ()
+  (test-panel-scrollbar-defaults)
   (test-explicit-toolkit-aliases)
   (test-unified-palettes)
   (test-date-picker-options)
