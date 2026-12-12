@@ -498,3 +498,70 @@ An initial 1,000-case coverage invocation completed its 44,486 pixel comparisons
 then failed its source loader after the test file was edited while still open.
 That invocation is not counted as a successful validation run; the frozen-source
 rerun recorded above is the coverage evidence.
+
+Retained UI mutation audit (2026-12-11)
+-------------------------------------
+Command: make test-ui-mutations
+Result: PASS, 12/12 reached faults detected by strengthened oracles.
+
+These are hand-selected, scoped runtime replacements at real library function
+boundaries, not edits to production sources or an automated whole-library
+mutation score. Baseline means the same small, visible retained scenes with the
+previous layout/state/checkbox/pixel assertions; it does NOT mean each mutant
+was run against every pre-existing regression or the earlier huge fuzz campaigns.
+
+Fault                              Baseline       Strengthened
+layout/omit-gap                    killed         killed
+layout/omit-padding                killed         killed
+layout/wrong-alignment             killed         killed
+input/drop-activation              killed         killed
+input/drop-text                    survived       killed
+input/drop-backspace               survived       killed
+input/drop-release                 survived       killed
+render/drop-canvas                 killed         killed
+render/drop-text                   survived       killed
+render/stale-text                  survived       killed
+render/drop-cached-commands        killed         killed
+render/ignore-clips                killed         killed
+
+The five survivors exposed test blind spots, not defects in the unmodified
+library. The ordinary UI harness now checks exact retained text after insertion
+and Backspace, and zero button activations on press followed by exactly one on
+release. Pixel mode independently requires dark glyph pixels for a black-on-white
+label, and no residual ink after its text is removed. Those checks catch shared
+text-painter bugs even when fresh and cached rendering agree on incorrect pixels.
+
+Each mutant must execute its faulty branch. Only failures at named test-oracle
+boundaries count as kills; unrelated runtime errors abort the audit. A reached
+no-op must survive, and an injected unrelated error must propagate. Clean probes
+run before and after each mutant, and original function bindings are restored
+with UNWIND-PROTECT and checked for identity. Rendering contexts/fonts are cleaned
+up on oracle failures. Expected pixel-mismatch images are isolated under
+build/ui-mutations/<fault-name>/ rather than mixed with genuine fuzz artifacts.
+
+Final source SHA-256:
+  tests/ui-mutations.lisp:
+    f2b84153b84f720356e3fb8477682aae866ba5f15cc20ea7b3da4d2d4d5454da
+  tests/ui-fuzz.lisp:
+    aca3d160ccb41683441dc5ce700c98ec64cdfc06a5f6b2f939c1ea8d552529ed
+  tests/ui-pixels.lisp:
+    16c52bb7b7558208f599b5e1744fecba64b93ce2ef864c02cbd466fe4918563c
+
+Validation:
+  make test-ui-mutations: PASS, including no-op/error/restoration controls.
+  UI_FUZZ_FRAMES=40 make test-ui-fuzz FUZZ_SEED=6000000 FUZZ_CASES=100: PASS.
+  UI_FUZZ_PIXELS=1 UI_FUZZ_DEPTH=8 UI_FUZZ_FRAMES=20 make test-ui-fuzz
+    FUZZ_SEED=5000000 FUZZ_CASES=10: PASS (1,795 pixel comparisons).
+  The latter two runs preceded formatting and mutation-artifact-directory cleanup.
+  Final-source smoke: UI_FUZZ_PIXELS=1 UI_FUZZ_FRAMES=3 make test-ui-fuzz
+    FUZZ_SEED=17 FUZZ_CASES=1: PASS (1,573 pixel comparisons).
+  make test-core test-native lint docs-pages: PASS.
+  make test-docs: PASS, six offline browser tests. Generated docs unchanged.
+  No production source changes or production defects were required/found.
+
+Limits: selected fault detection is evidence for these specific properties, not
+proof that arbitrary visual or interaction bugs will be caught. Glyph presence
+and removal do not prove correct glyph shapes or all text replacement behavior.
+Browser Canvas, actual OS input/presentation and cross-platform font rendering
+remain outside this offscreen Linux/native-font audit. No new huge fuzz campaign
+or broad coverage run was performed as part of this audit.

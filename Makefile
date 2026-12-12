@@ -56,6 +56,7 @@ help:
 	@echo 'make pdf                  Build and open build/pdf-demo.pdf'
 	@echo 'make test                 Test platform; progress/results in build/logs/'
 	@echo 'make test-fuzz            Seeded core fuzzing (FUZZ_SEED, FUZZ_CASES)'
+	@echo 'make test-ui-mutations    Audit retained layout/input/render oracles with injected faults (EGL)'
 	@echo 'make test-ui-fuzz         Retained trees/input (UI_FUZZ_DEPTH, UI_FUZZ_FRAMES, UI_FUZZ_NODES)'
 	@echo '                         UI_FUZZ_NATIVE=1 adds native fonts and graphical painters'
 	@echo '                         UI_FUZZ_PIXELS=1 adds offscreen GL pixel comparisons (requires EGL)'
@@ -410,3 +411,8 @@ test-bridge-fuzz:
 test-ui-fuzz:
 	FUZZ_SEED="$(FUZZ_SEED)" FUZZ_CASES="$(FUZZ_CASES)" $(SBCL) $(SBCL_FLAGS) \
 		--load scripts/setup.lisp --load tests/ui-fuzz.lisp
+
+.PHONY: test-ui-mutations
+test-ui-mutations:
+	UI_FUZZ_LIBRARY_ONLY=1 UI_FUZZ_PIXELS=1 $(SBCL) $(SBCL_FLAGS) \
+		--load scripts/setup.lisp --load tests/ui-mutations.lisp

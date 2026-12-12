@@ -3,6 +3,8 @@
 (load "tests/gl-support.lisp")
 (in-package #:%lui.tests.ui-fuzz)
 
+(defvar *pixel-failure-directory* #p"build/ui-pixels/")
+
 (defun write-pixels (path pixels)
   "Save bottom-up OpenGL RGBA data as a portable, top-down RGB image."
   (ensure-directories-exist path)
@@ -18,8 +20,8 @@
   (let ((offset (mismatch expected actual)))
     (when offset
       (when save
-        (write-pixels "build/ui-pixels/expected.ppm" expected)
-        (write-pixels "build/ui-pixels/actual.ppm" actual))
+        (write-pixels (merge-pathnames "expected.ppm" *pixel-failure-directory*) expected)
+        (write-pixels (merge-pathnames "actual.ppm" *pixel-failure-directory*) actual))
       (error "Pixel mismatch: frame ~D age ~D at (~D,~D) channel ~D: ~D versus ~D"
              serial age (mod (floor offset 4) 720) (- 519 (floor offset (* 720 4)))
              (mod offset 4) (aref expected offset) (aref actual offset)))))
@@ -32,6 +34,11 @@
     (setf (aref actual 7) 1)
     (assert (handler-case (progn (assert-pixels expected actual 0 0 nil) nil)
               (simple-error () t)))))
+
+(defun assert-solid-pixel (pixels scale x y expected)
+  "Check a known interior color without using the reference renderer as the oracle."
+  (let ((offset (* 4 (+ (* (- 519 (floor (* y scale))) 720) (floor (* x scale))))))
+    (assert (equal expected (loop :for c :below 4 :collect (aref pixels (+ offset c)))))))
 
 (defun check-solid-pixels ()
   "Check known circle colors, ancestor clipping and removal independently of redraw parity."
@@ -49,11 +56,30 @@
                               (lambda () (lui.retained:draw tree)))))
                (multiple-value-bind (pixels scale) (funcall *paint-check* context)
                  (dolist (x '(25 35 50))
-                   (let* ((offset (* 4 (+ (* (- 519 (floor (* 20 scale))) 720) (floor (* x scale)))))
-                          (red (and visible (< x 40))))
-                     (assert (equal (loop :for c :below 4 :collect (aref pixels (+ offset c)))
-                                    (if red '(255 0 0 255) '(255 255 255 255)))))))))
+                   (assert-solid-pixel pixels scale x 20
+                                       (if (and visible (< x 40)) '(255 0 0 255)
+                                           '(255 255 255 255)))))))
       (dotimes (i 24) (check (evenp i))))))
+
+(defun assert-text-ink (pixels scale present)
+  "Require dark glyph pixels for text and no residual ink after removing it."
+  (let ((ink (loop :for y :below (floor (* 40 scale)) :sum
+               (loop :for x :below (floor (* 100 scale)) :count
+                 (< (aref pixels (* 4 (+ (* (- 519 y) 720) x))) 128)))))
+    (assert (if present (> ink 10) (zerop ink)))))
+
+(defun check-text-pixels (&optional (strict t))
+  "Check glyph presence and removal even when both rendering paths share a text bug."
+  (let* ((context (make-context :measure (lambda (widget width) (%measure-widget *renderer* widget width))))
+         (label (lui.retained:make-label "Ag" :font-size 24 :foreground "#000000" :background "#ffffff"
+                                             :width (fixed 100) :height (fixed 40)))
+         (palette (make-palette :window-background "#ffffff")))
+    (dolist (text '("Ag" "" "WWW"))
+      (setf (lui.retained::label-text label) text)
+      (call-with-frame context 120 60
+        (lambda () (call-with-palette palette (lambda () (lui.retained:draw label)))))
+      (multiple-value-bind (pixels scale) (funcall *paint-check* context)
+        (when strict (assert-text-ink pixels scale (plusp (length text))))))))
 
 (defun check-stipple-eviction ()
   "Exercise the fallback pattern cache at capacity and verify it rebuilds the same contours."
@@ -108,7 +134,7 @@
             (funcall (fdefinition (list 'setf (find-symbol (format nil "~A-DISABLED-P" kind) :lui.retained)))
                      nil node)))))))
 
-(defun call-with-pixel-checks (font run)
+(defun call-with-pixel-checks (font run &key (checks t))
   "Compare fresh direct painting to cached painting with rotating buffer ages and DPI."
   (let* ((gpu (lui.backend:gl-open-gpu nil nil font 720 520))
          (*renderer* (lui.backend:gl-gpu-renderer gpu))
@@ -148,10 +174,12 @@
                             (incf serial)
                             (incf frame)
                             (values actual scale)))))))
-              (check-pixel-oracle)
-              (check-stipple-eviction)
-              (check-solid-pixels)
-              (check-painter-states)
+              (when checks
+                (check-pixel-oracle)
+                (check-stipple-eviction)
+                (check-solid-pixels)
+                (check-text-pixels)
+                (check-painter-states))
               (funcall run))))
       (lui.backend:gl-close-gpu gpu))
     (format t "Pixel fuzz PASS: ~D full RGBA comparisons, rotating buffers, scales 1/1.25/1.5.~%" serial)))

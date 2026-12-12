@@ -317,6 +317,10 @@
         (:checkbox (assert (typep (lui.retained:checkbox-value node) 'boolean)))
         (:text-field (assert (stringp (lui.retained:text-field-value node))))))))
 
+(defun check-value-equal (expected actual)
+  "Check a specified observable result independently of the implementation's state transitions."
+  (assert (equal expected actual)))
+
 (defun check-semantic-input (context frame)
   "Probe explicit activation/change results before random routing and mutation begin."
   (let ((nodes (targets context nil)))
@@ -333,7 +337,34 @@
                             (event-make :kind :activate :id id)
                             (event-make :kind :change :id id :value 50))))
             (funcall frame (vector event))
-            (assert (equal expected (widget-value (element-content (gethash id (context-ids context))))))))))))
+            (check-value-equal expected (widget-value (element-content (gethash id (context-ids context)))))))))))
+
+(defun check-input-sequence (&optional (strict t))
+  "Use the existing state oracle and semantic checkbox probe on a visible retained form."
+  (let* ((context (%lui.tests.support:make-test-context))
+         (clicks 0)
+         (field (lui.retained:make-text-field :default-value "" :width (fixed 100) :height (fixed 30)))
+         (button (lui.retained:make-button "Click" :width (fixed 100) :height (fixed 30)
+                                           :on-activate (lambda () (incf clicks))))
+         (checkbox (lui.retained:make-checkbox "Check" :width (fixed 100) :height (fixed 30)))
+         (tree (lui.retained:make-column :children (vector field button checkbox)))
+         (*nodes* (list (cons :text-field field) (cons :checkbox checkbox))))
+    (labels ((frame (&rest events)
+               (call-with-frame context 200 150 (lambda () (lui.retained:draw tree)) :events events)
+               (check-layout (context-root context) 200 150)
+               (check-state context))
+             (id (kind)
+               (element-id (find kind (targets context) :key (lambda (node) (widget-kind (element-content node)))))))
+      (frame)
+      (check-semantic-input context (lambda (events) (apply #'frame (coerce events 'list))))
+      (frame (event-make :kind :text :id (id :text-field) :value "λA"))
+      (when strict (check-value-equal "λA" (lui.retained:text-field-value field)))
+      (frame (event-make :kind :key :id (id :text-field) :key lui.key:backspace))
+      (when strict (check-value-equal "λ" (lui.retained:text-field-value field)))
+      (frame (event-make :kind :press :id (id :button) :x 10 :y 40 :button :primary))
+      (when strict (check-value-equal 0 clicks))
+      (frame (event-make :kind :release :id (id :button) :x 10 :y 40 :button :primary))
+      (when strict (check-value-equal 1 clicks)))))
 
 (defun run-case (seed)
   (let* ((*generator* (%lui.tests.fuzz::make-generator :state seed))
@@ -491,26 +522,28 @@
 
 (when *pixel-p* (load "tests/ui-pixels.lisp"))
 
-(check-retained-rejections)
-(check-calendar-branches)
-(check-oracles)
-(let* ((seed (parse-integer (uiop:getenv "FUZZ_SEED")))
-       (cases (parse-integer (uiop:getenv "FUZZ_CASES")))
-       (today (symbol-function 'lui::local-today))
-       (font (when *native-p* (font-open)))
-       (*renderer* (when font
-                     (funcall (find-symbol "MAKE-TEST-RENDERER" :%lui.tests.render-support) :font font))))
-  (assert (and (typep seed '(unsigned-byte 32)) (plusp cases)))
-  (unwind-protect
-       (progn
-         (setf (symbol-function 'lui::local-today) (lambda () (vector 2024 2 29)))
-         (flet ((run () (dotimes (index cases) (run-case (mod (+ seed index) (expt 2 32))))))
-           (if *pixel-p*
-               (funcall (find-symbol "CALL-WITH-PIXEL-CHECKS" :%lui.tests.ui-fuzz) font #'run)
-               (run))))
-    (setf (symbol-function 'lui::local-today) today)
-    (when font (font-close font)))
-  (format t "UI-tree/input fuzz PASS: seed=~D cases=~D native=~S depth=~D frames=~D control-budget=~D.~%"
-          seed cases *native-p* *depth* *frames* *node-budget*)
-  (format t "Observed max retained depth=~D nodes=~D; dispatched callbacks=~D.~%"
-          *maximum-depth* *maximum-nodes* *callback-count*))
+(unless (equal "1" (uiop:getenv "UI_FUZZ_LIBRARY_ONLY"))
+  (check-retained-rejections)
+  (check-calendar-branches)
+  (check-input-sequence)
+  (check-oracles)
+  (let* ((seed (parse-integer (uiop:getenv "FUZZ_SEED")))
+         (cases (parse-integer (uiop:getenv "FUZZ_CASES")))
+         (today (symbol-function 'lui::local-today))
+         (font (when *native-p* (font-open)))
+         (*renderer* (when font
+                       (funcall (find-symbol "MAKE-TEST-RENDERER" :%lui.tests.render-support) :font font))))
+    (assert (and (typep seed '(unsigned-byte 32)) (plusp cases)))
+    (unwind-protect
+         (progn
+           (setf (symbol-function 'lui::local-today) (lambda () (vector 2024 2 29)))
+           (flet ((run () (dotimes (index cases) (run-case (mod (+ seed index) (expt 2 32))))))
+             (if *pixel-p*
+                 (funcall (find-symbol "CALL-WITH-PIXEL-CHECKS" :%lui.tests.ui-fuzz) font #'run)
+                 (run))))
+      (setf (symbol-function 'lui::local-today) today)
+      (when font (font-close font)))
+    (format t "UI-tree/input fuzz PASS: seed=~D cases=~D native=~S depth=~D frames=~D control-budget=~D.~%"
+            seed cases *native-p* *depth* *frames* *node-budget*)
+    (format t "Observed max retained depth=~D nodes=~D; dispatched callbacks=~D.~%"
+            *maximum-depth* *maximum-nodes* *callback-count*)))
