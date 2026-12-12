@@ -520,12 +520,14 @@
           (lui.retained:draw good)))
       (check-layout (context-root context) 100 100))))
 
+(load "tests/ui-state-probes.lisp")
 (when *pixel-p* (load "tests/ui-pixels.lisp"))
 
 (unless (equal "1" (uiop:getenv "UI_FUZZ_LIBRARY_ONLY"))
   (check-retained-rejections)
   (check-calendar-branches)
   (check-input-sequence)
+  (check-state-sequences)
   (check-oracles)
   (let* ((seed (parse-integer (uiop:getenv "FUZZ_SEED")))
          (cases (parse-integer (uiop:getenv "FUZZ_CASES")))

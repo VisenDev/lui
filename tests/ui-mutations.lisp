@@ -6,6 +6,7 @@
   ((cause :initarg :cause :reader oracle-cause)))
 (defvar *mutation-hits* 0)
 (defvar *strict-probes* nil)
+(defvar *audited-mutations* 0)
 
 (defmacro expect (&body forms)
   "Only explicit oracle assertions count as mutation kills; other errors are invalid runs."
@@ -129,12 +130,16 @@
             name (if baseline "KILLED" "SURVIVED") (if final "KILLED" "SURVIVED"))
     (when final (format t "  Oracle: ~A~%" final))
     (let ((*strict-probes* t)) (funcall probe))
-    (assert final () "Surviving mutation ~A" name)))
+    (assert final () "Surviving mutation ~A" name)
+    (incf *audited-mutations*)))
+
+(load "tests/ui-state-mutations.lisp")
 
 (call-with-oracles
  '(check-layout check-state check-value-equal assert-pixels assert-solid-pixel assert-text-ink)
  (lambda ()
    (check-mutation-runner)
+   (audit-state-mutations)
    (audit-one "layout/omit-gap" 'lui::position-elements (corrupt-position :gap) #'mutation-layout-probe)
    (audit-one "layout/omit-padding" 'lui::position-elements (corrupt-position :padding) #'mutation-layout-probe)
    (audit-one "layout/wrong-alignment" 'lui::alignment-offset
@@ -171,4 +176,5 @@
                   (funcall original gpu (box-make :width (lui.backend:gl-gpu-logical-width gpu)
                                                   :height (lui.backend:gl-gpu-logical-height gpu)))))
               #'mutation-render-probe)))
-(format t "Mutation audit PASS: 12 reached mutants killed; clean controls pass before and after each.~%")
+(format t "Mutation audit PASS: ~D reached mutants killed; clean controls pass before and after each.~%"
+        *audited-mutations*)

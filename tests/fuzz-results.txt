@@ -565,3 +565,60 @@ and removal do not prove correct glyph shapes or all text replacement behavior.
 Browser Canvas, actual OS input/presentation and cross-platform font rendering
 remain outside this offscreen Linux/native-font audit. No new huge fuzz campaign
 or broad coverage run was performed as part of this audit.
+
+Retained state mutation expansion (2026-12-11)
+--------------------------------------------
+make test-ui-mutations: PASS, 25/25 selected, reached mutations detected.
+All clean controls, no-op/error classification controls, and function-restoration
+checks passed. Thirteen new faults cover:
+  Focus: reversed traversal; missing keyboard-focus-visible state.
+  Capture: lost press capture; capture retained after release; ignored cancel.
+  Disabled controls: checkbox activation and text editing bypass their guards
+    only when targeted input arrives (not merely during initial declaration).
+  Scrolling: dropped wheel input; reversed delta; lost parent scroll remainder.
+  Ownership: reset owned values every frame; ignore explicit application values;
+    incorrectly switch to application ownership during automatic write-back.
+
+All thirteen survived the old generic geometry/reference-validity assertions on
+these same small scenes. Exact outcome assertions now reject them. This baseline
+comparison does not imply that the entire older test suite or every random seed
+would miss those faults. No unmodified-library defect was found.
+
+The ordinary UI fuzz entry point now runs these deterministic retained sequences:
+  - Forward/backward Tab focus order, keyboard versus pointer focus visibility,
+    and focus cleanup after removal.
+  - Capture through a drag outside a button, outside release without activation,
+    cancellation without activation on subsequent release, and capture cleanup.
+  - Disabled controls reject targeted activation/text, invoke no callbacks, and
+    are skipped by keyboard traversal.
+  - Nested scroll regions consume 80 units in the inner region and bubble the
+    remaining 20 to the parent; offsets persist and a reverse delta resets both.
+  - Owned values persist between frames; explicit NIL assignments take effect;
+    returning to owned state preserves subsequent edits; removal discards owned
+    state so reappearance uses the default rather than stale mirrored values.
+These are exact scenario oracles, not a full semantic model for every random UI.
+
+Final source SHA-256:
+  tests/ui-state-probes.lisp:
+    5fffcb9d141e8391c751b577f39cfbeccb75f660e5add27fe6e0946f6fed93fb
+  tests/ui-state-mutations.lisp:
+    84369abd369e5eddf570a4139e2f794fd3cc7adaf65b092e175dc9da79014b88
+  tests/ui-mutations.lisp:
+    7e1e791397e22e2379254f601268a76ed3b5cf0d8a75e150d351ae8a070ef136
+  tests/ui-fuzz.lisp:
+    f7c6622bac4e8b649e6ff8cea18f743a21da173cb1e657a85d48e955c7a5f52e
+
+Fuzz reruns after strengthening the tests:
+  UI_FUZZ_DEPTH=12 UI_FUZZ_NODES=128 UI_FUZZ_FRAMES=100
+    make test-ui-fuzz FUZZ_SEED=7000000 FUZZ_CASES=1000: PASS.
+    100,000 randomized frames; depth up to 31, nodes up to 210; 22,240 callbacks.
+  UI_FUZZ_PIXELS=1 UI_FUZZ_DEPTH=8 UI_FUZZ_FRAMES=40
+    make test-ui-fuzz FUZZ_SEED=8000000 FUZZ_CASES=100: PASS.
+    4,000 randomized frames; 5,846 full RGBA comparisons including directed and
+    initial frames; depth up to 21, nodes up to 155; 945 callbacks.
+  make test-core test-native lint docs-pages: PASS.
+  asdf:test-system "lui/retained": PASS, including demo callbacks/keyed rows.
+  make test-docs: PASS (six offline browser tests); generated docs unchanged.
+No production module sources changed. Coverage percentages were not remeasured.
+The mutation score remains limited to this hand-selected set; actual OS input,
+browser Canvas and compositor presentation are not established by these tests.
