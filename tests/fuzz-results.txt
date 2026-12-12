@@ -622,3 +622,67 @@ Fuzz reruns after strengthening the tests:
 No production module sources changed. Coverage percentages were not remeasured.
 The mutation score remains limited to this hand-selected set; actual OS input,
 browser Canvas and compositor presentation are not established by these tests.
+
+Live retained-tree mutation and state preservation (2026-12-11)
+-------------------------------------------------------------
+The UI fuzzer now edits live trees throughout each input sequence. Every frame
+changes one to three randomly chosen valid options on current nested nodes;
+roughly one third also attempts a child-list edit. Child edits insert newly
+generated subtrees, remove, replace, reorder or clear children. Ordinary
+containers and table-cell contents are editable; table row/cell grammar remains
+valid. Children use vectors, lists or single nodes. Added controls receive fresh
+monotonic identities; a refreshed live-node index prevents mutation of detached
+nodes and checks for aliasing, cycles, control-budget overflow and excess depth.
+Creation is bounded by the remaining budget and available nesting depth.
+
+Options include sizing, padding, positions/offsets, visibility, disabled state,
+fonts, colors, palettes, opacity, alignment, scrolling/clipping/focus policies,
+label text, selection/password flags, panel direction and value ownership.
+Input still mixes pointer/drag/click, keyboard, text, wheel, activation/change,
+cancel and clipboard operations, routed against the previous completed layout.
+Resizes continue throughout the sequence. Each applied edit is counted and added
+to the failure trace with stable fuzzer node tags. Seed replay includes the
+existing depth/frame/control-budget/native/pixel settings.
+
+The new preservation probe enters text, checks a checkbox, and changes a slider,
+then performs 40 randomized unrelated edits for each of object and explicit-key
+identities. It mutates a separate subtree, reorders that subtree and the stable
+subtree, switches child representation, changes parent direction/gap/padding,
+changes text font size and resizes the viewport. With no further input or value
+assignments to the protected widgets, values, resolved IDs, focus, caret/anchor
+positions and text callback count must remain unchanged. Removal and reparenting
+are deliberately excluded for the protected widgets: those have different state
+lifetime contracts already covered by the ownership probes.
+Two new injected faults clear owned values or editor state on resize. Both
+survive generic baseline checks and are rejected by the preservation oracle.
+make test-ui-mutations: PASS, 27/27 selected reached faults detected, with clean
+controls and restoration checks. No production-library defect was found.
+
+Final source SHA-256:
+  tests/ui-tree-mutations.lisp:
+    19daa06a97081e41a1a0bdc543d711d9c6a0bdbc7182eb178131f61d8af33a3c
+  tests/ui-fuzz.lisp:
+    571b33b6a51c42a1ea9fd37cbc5c59e0a22be68194de0fd3478b39c3672c038f
+  tests/ui-state-mutations.lisp:
+    164cdbe6b83ac87f168dd465ab161af6f1700d8aaad2586289ec7f49fb13edfd
+  tests/ui-mutations.lisp:
+    9768136007ddc68b2f7050c030d50e2b28d152f4af3fd300f2ffc18c77a0bdcc
+
+Completed campaigns (edit counts include the deterministic driver/preservation
+probes as well as generated cases; counts exclude ineffective structural edits):
+  UI_FUZZ_DEPTH=10 UI_FUZZ_NODES=128 UI_FUZZ_FRAMES=100
+    make test-ui-fuzz FUZZ_SEED=12000000 FUZZ_CASES=1000: PASS.
+    100,000 random frames; maximum actual depth 27, nodes 217; 22,043 callbacks.
+    Clear 3806, insert 6785, remove 3878, reorder 2554, replace 8343;
+    option edits 199236, value/ownership edits 1286.
+  UI_FUZZ_PIXELS=1 UI_FUZZ_DEPTH=8 UI_FUZZ_FRAMES=40
+    make test-ui-fuzz FUZZ_SEED=11000000 FUZZ_CASES=100: PASS.
+    4,000 random frames; 5,941 complete RGBA comparisons including probes;
+    maximum actual depth 21, nodes 154; 968 callbacks.
+    Clear 172, insert 276, remove 150, reorder 133, replace 368;
+    option edits 7947, value/ownership edits 54.
+  make test-core test-native lint docs-pages: PASS.
+  make test-docs: PASS, six offline browser tests; generated docs unchanged.
+No module sources changed and no new whole-library coverage claim is made.
+The prior limits on mutation-score scope and offscreen versus actual OS/browser
+rendering remain. These tests do not exhaust all options, layouts or input.

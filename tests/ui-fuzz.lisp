@@ -12,6 +12,10 @@
 (defparameter *node-budget* (setting "UI_FUZZ_NODES" "96" 2 2048))
 (assert (>= *node-budget* (1+ *depth*)))
 (defvar *remaining-nodes*)
+(defvar *next-node-id*)
+(defvar *node-tags*)
+(defvar *node-depths*)
+(defvar *mutation-counts* (make-hash-table :test 'eq))
 (defvar *maximum-depth* 0)
 (defvar *maximum-nodes* 0)
 (defvar *callback-count* 0)
@@ -55,7 +59,7 @@
 (defun generate-node (depth &optional force-depth)
   "Bound total controls while ensuring at least one deep branch per case."
   (decf *remaining-nodes*)
-  (let* ((id (length *nodes*))
+  (let* ((id (incf *next-node-id*))
          (position (if *ordinary-flow-p* :automatic
                        (choose #(:automatic :automatic :automatic :absolute :fixed))))
          (options (list :id (if (zerop (pick 3)) nil id)
@@ -120,6 +124,7 @@
                              (loop :repeat (pick 5) :collect
                                (list :circle (- (pick 120) 20) (- (pick 120) 20) (pick 30)
                                      (choose #(nil "#112233")) (choose #(nil "#eecc44")))) options)))))
+    (setf (gethash node *node-tags*) id)
     (push (cons kind node) *nodes*)
     (when container
       (let ((children (coerce
@@ -366,9 +371,14 @@
       (frame (event-make :kind :release :id (id :button) :x 10 :y 40 :button :primary))
       (when strict (check-value-equal 1 clicks)))))
 
+(load "tests/ui-tree-mutations.lisp")
+
 (defun run-case (seed)
   (let* ((*generator* (%lui.tests.fuzz::make-generator :state seed))
          (*nodes* nil)
+         (*next-node-id* 0)
+         (*node-tags* (make-hash-table :test 'eq))
+         (*node-depths* (make-hash-table :test 'eq))
          (*unit* (choose #(1/2 1 2 3)))
          (*ordinary-flow-p* (evenp seed))
          (*trace* nil)
@@ -383,6 +393,7 @@
                                   lui.toolkit:motif lui.toolkit:glass)))
          (width (+ 1 (pick 300)))
          (height (+ 1 (pick 200))))
+    (refresh-tree tree)
     (note-tree tree)
     (let ((clipboard "clipboard λ 😀"))
       (setf (lui::context-copy context) (lambda (text) (setf clipboard (copy-seq text)))
@@ -411,20 +422,9 @@
                     (setf events (vector (event-make :kind :press :x x :y y :buttons 1)
                                          (event-make :kind :release :x x :y y :buttons 0)))))
                 (when (zerop (pick 4)) (setf width (pick 301) height (pick 201)))
-                (when (zerop (pick 4))
-                  (let ((node (cdr (choose *nodes*))))
-                    (setf (lui.retained:visible-p node) (not (lui.retained:visible-p node)))))
-                (when (zerop (pick 5))
-                  (let* ((entry (choose *nodes*))
-                         (node (cdr entry)))
-                    (mutate-value entry)
-                    (setf (lui.retained::node-width node) (dimension)
-                          (lui.retained::node-height node) (dimension))
-                    (when (member (car entry) '(:row :column :panel))
-                      (let ((children (lui.retained:children node)))
-                        (when (and (vectorp children) (> (length children) 1))
-                          (rotatef (aref children 0) (aref children (pick (length children)))))))))
-                (push (list width height events) *trace*)
+                (push (list :width width :height height :events events :changes nil) *trace*)
+                (dotimes (change (1+ (pick 3))) (mutate-options))
+                (when (zerop (pick 3)) (mutate-children tree))
                 (frame events))))
         (error (condition)
           (error (concatenate 'string "UI fuzz seed ~D: ~A~%Tree: ~S~%Frames: ~S~%"
@@ -528,6 +528,7 @@
   (check-calendar-branches)
   (check-input-sequence)
   (check-state-sequences)
+  (check-tree-edits)
   (check-oracles)
   (let* ((seed (parse-integer (uiop:getenv "FUZZ_SEED")))
          (cases (parse-integer (uiop:getenv "FUZZ_CASES")))
@@ -539,7 +540,9 @@
     (unwind-protect
          (progn
            (setf (symbol-function 'lui::local-today) (lambda () (vector 2024 2 29)))
-           (flet ((run () (dotimes (index cases) (run-case (mod (+ seed index) (expt 2 32))))))
+           (flet ((run ()
+                    (check-unrelated-state)
+                    (dotimes (index cases) (run-case (mod (+ seed index) (expt 2 32))))))
              (if *pixel-p*
                  (funcall (find-symbol "CALL-WITH-PIXEL-CHECKS" :%lui.tests.ui-fuzz) font #'run)
                  (run))))
@@ -548,4 +551,7 @@
     (format t "UI-tree/input fuzz PASS: seed=~D cases=~D native=~S depth=~D frames=~D control-budget=~D.~%"
             seed cases *native-p* *depth* *frames* *node-budget*)
     (format t "Observed max retained depth=~D nodes=~D; dispatched callbacks=~D.~%"
-            *maximum-depth* *maximum-nodes* *callback-count*)))
+            *maximum-depth* *maximum-nodes* *callback-count*)
+    (format t "Applied tree edits: ~S~%"
+            (sort (loop :for key :being :the :hash-keys :of *mutation-counts* :using (hash-value count)
+                        :collect (list key count)) #'string< :key (lambda (entry) (symbol-name (first entry)))))))

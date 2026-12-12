@@ -81,3 +81,17 @@
                      (incf *mutation-hits*)
                      (setf (lui.retained::value-node-controlled-p node) t))
                    (values))) #'ownership)))
+
+(defun audit-unrelated-layout-mutations ()
+  "Verify that resize cannot silently reset owned values or editor state."
+  (dolist (slot '(:values :editor))
+    (audit-one
+     (format nil "layout/reset-~A-on-resize" slot) 'lui::begin-frame
+     (lambda (original)
+       (lambda (context width height events)
+         (when (and (context-root context)
+                    (or (/= width (context-width context)) (/= height (context-height context))))
+           (incf *mutation-hits*)
+           (clrhash (ecase slot (:values (context-values context)) (:editor (context-state context)))))
+         (funcall original context width height events)))
+     (lambda () (check-unrelated-state *strict-probes*)))))

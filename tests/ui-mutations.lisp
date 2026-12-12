@@ -140,6 +140,7 @@
  (lambda ()
    (check-mutation-runner)
    (audit-state-mutations)
+   (audit-unrelated-layout-mutations)
    (audit-one "layout/omit-gap" 'lui::position-elements (corrupt-position :gap) #'mutation-layout-probe)
    (audit-one "layout/omit-padding" 'lui::position-elements (corrupt-position :padding) #'mutation-layout-probe)
    (audit-one "layout/wrong-alignment" 'lui::alignment-offset
