@@ -87,7 +87,7 @@ cl-pdf has no public marked-content API; keep its stream access here only."
                            (background "#1f2430"))
   "Render DRAW once to PATHNAME and return the pathname. Sizes are PDF points.
 Text keeps its visible outlines and a searchable Unicode replacement layer."
-  (assert (and (plusp width) (plusp height)))
+  #+lui-debug (assert (and (plusp width) (plusp height)))
   ;; Span marked-content ActualText requires PDF 1.5. cl-pdf exposes no
   ;; document-version option; bind its header without changing global state.
   (let ((*unit* 8)

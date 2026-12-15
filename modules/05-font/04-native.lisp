@@ -13,7 +13,7 @@
 
 (defmethod font-open (&optional path (size 16))
   "Open a TrueType file at SIZE; a missing PATH uses the configured base face."
-  (assert (and (realp size) (>= size 0)) ()
+  #+lui-debug (assert (and (realp size) (>= size 0)) ()
           'configuration-error :operation :font-open :setting :font-size :value size
           :format-control "Font size must be a nonnegative real.")
   (let ((loader (zpb-ttf:open-font-loader (or path (native-default-font)))))
@@ -39,22 +39,22 @@
 
 (fn (native-check-font (values)) ((font native-font))
   "Reject closed loaders and invalid mutable metrics before native font access."
-  (assert (native-font-loader font) ()
+  #+lui-debug (assert (native-font-loader font) ()
           'font-error :backend :native :operation :font-access
           :request (list (font-family font) (font-weight font))
           :format-control "The native font has already been closed.")
-  (assert (plusp (zpb-ttf:units/em (native-font-loader font))) ()
+  #+lui-debug (assert (plusp (zpb-ttf:units/em (native-font-loader font))) ()
           'font-error :backend :native :operation :font-access
           :request (list (font-family font) (font-weight font))
           :format-control "Native font units per em must be positive.")
-  (assert (>= (font-size font) 0) ()
+  #+lui-debug (assert (>= (font-size font) 0) ()
           'configuration-error :operation :font-access :setting :font-size :value (font-size font)
           :format-control "Font size must be nonnegative.")
   (values))
 
 (fn (native-scale-font real) ((font native-font))
   "Return the scale from font units to the current coordinate size."
-  (native-check-font font)
+  #+lui-debug (native-check-font font)
   (/ (font-size font) (zpb-ttf:units/em (native-font-loader font))))
 
 (defmethod font-baseline ((font native-font))
@@ -77,7 +77,7 @@
 
 (defmethod font-glyph-metrics ((font native-font) char previous)
   "Return cached font-unit advance and predecessor kerning."
-  (native-check-font font)
+  #+lui-debug (native-check-font font)
   (let* ((key (+ (char-code char)
                  (* char-code-limit (if previous
                                         (1+ (char-code previous)) 0))))
@@ -113,7 +113,7 @@
 (defmethod font-glyph-polygons ((font native-font) char)
   "Flatten TrueType curves into shared, cached font-unit contours.
 Copy the returned contours before modifying them."
-  (native-check-font font)
+  #+lui-debug (native-check-font font)
   (let ((cached (gethash char (native-font-cache font)))
         (polygons nil))
     (when cached (return-from font-glyph-polygons cached))
@@ -147,7 +147,7 @@ Copy the returned contours before modifying them."
 (defmethod font-face ((font native-font) family weight)
   "Resolve a sans-serif or monospace face at normal or bold weight.
 Reuse the cached face until its owner is closed."
-  (native-check-font font)
+  #+lui-debug (native-check-font font)
   (let ((owner (or (native-font-owner font) font))
         (index (+ (ecase family (:sans-serif 0) (:monospace 2))
                   (ecase weight (:normal 0) (:bold 1)))))

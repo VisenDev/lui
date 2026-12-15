@@ -565,7 +565,7 @@ new scoped state; this operation does not reset existing state."
 
 (lui.protocols:fn (check-child-list (values)) ((children (or node (vector node) list)))
   "Reject dotted or circular child lists before traversing or declaring nodes."
-  (assert (or (not (listp children))
+  #+lui-debug (assert (or (not (listp children))
               (handler-case (list-length children) (type-error () nil))) ()
           'lui.protocols:configuration-error :operation :retained-draw :setting :children :value children
           :format-control "Retained children must be a finite proper list, a node, or a node vector.")
@@ -573,7 +573,7 @@ new scoped state; this operation does not reset existing state."
 
 (lui.protocols:fn (draw-children (values)) ((children (or node (vector node) list)))
   "Reuse a sibling identity table at each depth within the current DRAW."
-  (check-child-list children)
+  #+lui-debug (check-child-list children)
   (when (or (node-p children) (plusp (length children)))
     (let ((*sibling-scope*
            (or (sibling-scope-children *sibling-scope*)
@@ -658,7 +658,7 @@ children; changes appear next frame. Traversal failures discard callbacks.
 Callback errors stop dispatch without rolling back earlier edits. Use distinct
 DRAW :ID values for multiple roots in the same parent scope. DRAW still solves
 layout each frame; it does not cache layouts or automatically bind model data."
-  (check-child-list tree)
+  #+lui-debug (check-child-list tree)
   (let ((*callbacks* nil)
         (*sibling-scope* (make-sibling-scope)))
     (lui:call-with-key

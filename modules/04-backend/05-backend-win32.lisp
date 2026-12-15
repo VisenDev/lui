@@ -191,10 +191,10 @@
 
 (fn (win32-character-input (values)) ((window win32-win-window) (code integer))
   "Assemble UTF-16 character messages into Unicode text events."
-  (assert (<= 0 code #x10ffff) () 'backend-error
+  #+lui-debug (assert (<= 0 code #x10ffff) () 'backend-error
           :backend :win32 :operation :character-input
           :format-control "Character input is outside the Unicode range.")
-  (assert (or (null (win32-win-window-surrogate window))
+  #+lui-debug (assert (or (null (win32-win-window-surrogate window))
               (typep (win32-win-window-surrogate window) '(integer #xd800 #xdbff)))
           () 'backend-error :backend :win32 :operation :character-input
           :format-control "Pending UTF-16 state is not a high surrogate.")

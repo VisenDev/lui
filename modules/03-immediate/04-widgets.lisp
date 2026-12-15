@@ -333,9 +333,9 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
 
 (fn (word-position integer) ((text string) (cursor integer) (direction integer) &optional ((whitespace boolean) nil))
   "Find the next word boundary for a directional editor motion."
-  (assert (member direction '(-1 1)) () 'frame-state-error :operation :word-position
+  #+lui-debug (assert (member direction '(-1 1)) () 'frame-state-error :operation :word-position
           :format-control "Word motion must advance one character in either direction.")
-  (assert (<= 0 cursor (length text)) () 'frame-state-error :operation :word-position
+  #+lui-debug (assert (<= 0 cursor (length text)) () 'frame-state-error :operation :word-position
           :format-control "Word motion starts outside the text.")
   (let ((index (if (minusp direction) (1- cursor) cursor)))
     (flet ((word-p (character)
@@ -361,9 +361,9 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
 (fn (replace-editor-selection string)
     ((text string) (state edit-state) (start integer) (end integer) (replacement string))
   "Replace START..END and collapse STATE's selection after the inserted text."
-  (assert (<= 0 start end) () 'frame-state-error :operation :replace-editor-selection
+  #+lui-debug (assert (<= 0 start end) () 'frame-state-error :operation :replace-editor-selection
           :format-control "Editor replacement range is negative or reversed.")
-  (assert (<= end (length text)) () 'frame-state-error :operation :replace-editor-selection
+  #+lui-debug (assert (<= end (length text)) () 'frame-state-error :operation :replace-editor-selection
           :format-control "Editor replacement range extends beyond the text.")
   (setf (edit-state-cursor state) (+ start (length replacement))
         (edit-state-anchor state) (edit-state-cursor state))
@@ -465,9 +465,9 @@ Kinds include :DEFAULT, :POINTER, :TEXT, both resize directions, and :NOT-ALLOWE
 
 (fn (check-editor-state (values)) ((text string) (state edit-state))
   "Check caret and selection bounds after normalization or an editing operation."
-  (assert (<= 0 (edit-state-cursor state) (length text)) ()
+  #+lui-debug (assert (<= 0 (edit-state-cursor state) (length text)) ()
           'frame-state-error :operation :edit-text :format-control "Editor caret is outside the text.")
-  (assert (<= 0 (edit-state-anchor state) (length text)) ()
+  #+lui-debug (assert (<= 0 (edit-state-anchor state) (length text)) ()
           'frame-state-error :operation :edit-text :format-control "Editor selection anchor is outside the text.")
   (values))
 
@@ -479,7 +479,7 @@ Clamp stale caret/selection positions even when EVENTS is empty; application
 values may have changed without input. Invalid results signal FRAME-STATE-ERROR."
   (move-editor-cursor text state (edit-state-cursor state) t)
   (setf (edit-state-anchor state) (max 0 (min (length text) (edit-state-anchor state))))
-  (check-editor-state text state)
+  #+lui-debug (check-editor-state text state)
   (loop :for event-index :below (length events)
         :for event := (elt events event-index) :do
         (let ((start (min (edit-state-cursor state) (edit-state-anchor state)))
@@ -494,7 +494,7 @@ values may have changed without input. Invalid results signal FRAME-STATE-ERROR.
             (:key
              (setf text (edit-text-key text state (event-key event) start end)))
             (otherwise nil)))
-        (check-editor-state text state)
+        #+lui-debug (check-editor-state text state)
         (setf (edit-state-last-command state)
               (and (eq (event-kind event) :key) (event-key event))))
   text)
@@ -506,7 +506,7 @@ values may have changed without input. Invalid results signal FRAME-STATE-ERROR.
         (step (getf options :step 0.01f0))
         (box (previous-box id))
         (edited nil))
-    (assert (and (< minimum maximum) (> step 0)))
+    #+lui-debug (assert (and (< minimum maximum) (> step 0)))
     (loop :for event :across events :do
           (case (event-kind event)
             (:change

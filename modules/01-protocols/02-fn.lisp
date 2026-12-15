@@ -20,7 +20,7 @@
            (type (if typed (second head) t))
            argument-type)
       ;; A typed head contains exactly a name and its local type.
-      (when typed (assert (= 2 (length head))))
+      (when typed #+lui-debug (assert (= 2 (length head))))
 
       ;; FTYPE describes supplied arguments, not the collected rest list.
       (setf argument-type

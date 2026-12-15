@@ -1088,11 +1088,11 @@ Free all interface allocations on return or error; proxies must not outlive it."
   (let* ((scale (wayland-surface-scale window))
          (width (ceiling (* (wayland-wl-window-width window) scale)))
          (height (ceiling (* (wayland-wl-window-height window) scale))))
-    (assert (and (plusp scale) (<= 1 (wayland-wl-window-width window) #x7fffffff)
+    #+lui-debug (assert (and (plusp scale) (<= 1 (wayland-wl-window-width window) #x7fffffff)
                  (<= 1 (wayland-wl-window-height window) #x7fffffff)) () 'backend-error
             :backend :wayland :operation :framebuffer-size
             :format-control "Wayland surface dimensions and scale must be positive.")
-    (assert (and (<= 1 width #x7fffffff) (<= 1 height #x7fffffff)) () 'backend-error
+    #+lui-debug (assert (and (<= 1 width #x7fffffff) (<= 1 height #x7fffffff)) () 'backend-error
             :backend :wayland :operation :framebuffer-size
             :format-control "Wayland framebuffer dimensions exceed the native signed integer range.")
     (values width height)))

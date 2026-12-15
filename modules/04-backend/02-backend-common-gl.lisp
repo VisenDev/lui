@@ -837,7 +837,7 @@ void main() {
                   :pointer attributes :pointer config
                   :int 1 :pointer count :uint)
      "eglChooseConfig without multisampling"))
-  (assert (plusp (cffi:mem-ref count :int)))
+  #+lui-debug (assert (plusp (cffi:mem-ref count :int)))
   (values))
 
 (fn (gl-create-egl-surface (values)) ((gl-gpu gl-gpu) display native-window (width integer) (height integer))

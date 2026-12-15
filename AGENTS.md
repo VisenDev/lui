@@ -269,6 +269,25 @@ search. The dependency is conditional in `lui/font`; `lui/core` stays isolated.
 
 ## Build and validation workflow
 
+### Optional assertion builds
+
+Library Common Lisp ASSERT forms are compiled only with `:lui-debug` in
+`*features*`. Normal builds omit these assertions and repeated invariant-only
+helper calls; explicit error handling and compiler type checks remain enabled.
+Test assertions themselves are always enabled. The core/native invariant and
+fuzz Make targets enable this feature and use `build/debug-cache/`; coverage
+keeps its separate instrumented cache. `tests/run.lisp` enables the feature
+before source loading. `make test-debug-feature` checks both build modes.
+
+For direct ASDF use, add `(pushnew :lui-debug *features*)` before loading LUI.
+Use a separate ASDF output cache for debug builds, or recompile **all loaded LUI
+systems and their LUI dependencies** when switching modes. A cached FASL retains
+its original assertion mode; changing `*features*` after loading is not a runtime
+switch. Restarting with a fresh cache is the simplest way to switch reliably.
+Applications should supply valid input in either mode; assertion-specific error
+conditions and recovery tests require the debug build.
+
+
 Run commands from the repository root. GNU Make, Bash, and SBCL drive the
 launchers; Python 3 drives integration tests. `PYTHON`, `SBCL`, and `SBCL_FLAGS`
 are configurable. `cloc` is needed for source reports and aggregate test and

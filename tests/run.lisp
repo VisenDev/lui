@@ -3,6 +3,8 @@
 
 (in-package #:%lui.tests.run)
 
+(pushnew :lui-debug *features*)
+
 ;; Source-loading runner for implementations without a configured ASDF registry.
 
 (dolist (file '("modules/01-protocols/01-package.lisp"

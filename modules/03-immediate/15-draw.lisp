@@ -830,7 +830,7 @@
     (renderer-shape renderer box 0 (widget-background widget) 1)
     (dolist (command (widget-value widget))
       (destructuring-bind (kind cx cy radius stroke fill) command
-        (assert (eq kind :circle))
+        #+lui-debug (assert (eq kind :circle))
         (let ((circle (box-make :x (+ (box-x box) cx (- radius))
                                 :y (+ (box-y box) cy (- radius))
                                 :width (* 2 radius) :height (* 2 radius))))

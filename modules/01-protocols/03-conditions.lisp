@@ -6,7 +6,10 @@
   (:documentation
    "Base class for LUI failures. The inherited SIMPLE-CONDITION format control
 and arguments retain the diagnostic message; ERROR-OPERATION identifies the
-operation. Catch a more specific subtype when recovery depends on the cause."))
+operation. Catch a more specific subtype when recovery depends on the cause.
+Assertion-based diagnostics require :LUI-DEBUG in *FEATURES* before compiling
+or source-loading LUI. Normal builds omit assertions; explicit errors and type
+checks remain. Use separate compiled caches and rebuild LUI when changing modes."))
 
 (define-condition configuration-error (lui-error)
   ((setting :initarg :setting :reader error-setting

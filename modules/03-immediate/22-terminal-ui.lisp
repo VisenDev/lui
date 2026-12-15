@@ -81,7 +81,7 @@
     ;; Translate each canvas circle into terminal coordinates and cell styles.
     (dolist (command (widget-value widget))
       (destructuring-bind (kind cx cy radius stroke fill) command
-        (assert (eq kind :circle))
+        #+lui-debug (assert (eq kind :circle))
         (let ((center-x (+ (box-x box) cx))
               (center-y (+ (box-y box) cy))
               (extent (+ radius (if stroke 0.6f0 0)))

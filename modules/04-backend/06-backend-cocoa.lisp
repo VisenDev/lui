@@ -49,7 +49,7 @@
 
 (defmacro cocoa-message (result receiver cocoa-selector &rest arguments)
   "Send an Objective-C message using the declared return and argument ABI types."
-  (assert (evenp (length arguments)) ()
+  #+lui-debug (assert (evenp (length arguments)) ()
           "MESSAGE requires alternating foreign types and values.")
   (let ((function
          (if (and (eq result 'cocoa-rect) (member :x86-64 *features*))
@@ -67,11 +67,11 @@
 
 (fn (cocoa-call-with-rect (values &rest t)) ((x real) (y real) (width real) (height real) (draw function))
   "Call DRAW with a finite, nonnegative-sized native rectangle valid only during the call."
-  (assert (and (<= (- most-positive-double-float) x most-positive-double-float)
+  #+lui-debug (assert (and (<= (- most-positive-double-float) x most-positive-double-float)
                (<= (- most-positive-double-float) y most-positive-double-float))
           () 'backend-error :backend :cocoa :operation :rectangle
           :format-control "Cocoa rectangle coordinates must fit native doubles.")
-  (assert (and (<= 0 width most-positive-double-float)
+  #+lui-debug (assert (and (<= 0 width most-positive-double-float)
                (<= 0 height most-positive-double-float))
           () 'backend-error :backend :cocoa :operation :rectangle
           :format-control "Cocoa rectangle dimensions must be nonnegative native doubles.")
@@ -585,7 +585,7 @@
   "Temporarily guard empty native stack traces during FUNCTION, restoring the method on exit."
   ;; Prevent the AppKit startup crash with menu-bar autohide and empty traces.
   ;; Ported from cc/tools/macos/cocoa-stacktrace.lisp. Keep real traces intact.
-  (assert (null *cocoa-stacktrace-method*))
+  #+lui-debug (assert (null *cocoa-stacktrace-method*))
   (let ((method
          (sb-alien:alien-funcall
           (sb-alien:extern-alien "class_getClassMethod"

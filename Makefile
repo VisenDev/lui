@@ -233,11 +233,11 @@ test benchmark: check-platform
 	    exit "$$status"; fi; } 2>&1 | tee "$$log"
 
 test-backend-modules:
-	$(SBCL) --script tests/backend-modules.lisp
+	$(SBCL) $(SBCL_FLAGS) --load tests/backend-modules.lisp
 
 test-modules:
 	$(PYTHON) tests/demo-api.py
-	$(SBCL) --script tests/modules.lisp
+	$(SBCL) $(SBCL_FLAGS) --load tests/modules.lisp
 
 test-core: test-modules
 	@echo '[core] RUN'
@@ -416,3 +416,14 @@ test-ui-fuzz:
 test-ui-mutations:
 	UI_FUZZ_LIBRARY_ONLY=1 UI_FUZZ_PIXELS=1 $(SBCL) $(SBCL_FLAGS) \
 		--load scripts/setup.lisp --load tests/ui-mutations.lisp
+
+# Invariant/fuzz suites compile checked libraries without contaminating release FASLs.
+DEBUG_TEST_TARGETS = test-modules test-backend-modules test-core test-native test-native-clipboard test-native-ime \
+                     test-fuzz test-coverage test-os-invariants test-stress-invariants \
+                     test-ui-fuzz test-ui-mutations
+$(DEBUG_TEST_TARGETS): SBCL_FLAGS += --eval '(pushnew :lui-debug *features*)'
+$(DEBUG_TEST_TARGETS): ASDF_OUTPUT_TRANSLATIONS = (:output-translations (t ("$(CURDIR)/build/debug-cache/" :implementation)) :ignore-inherited-configuration)
+
+.PHONY: test-debug-feature
+test-debug-feature:
+	SBCL="$(SBCL)" $(PYTHON) tests/debug-feature.py

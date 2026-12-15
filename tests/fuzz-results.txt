@@ -686,3 +686,33 @@ probes as well as generated cases; counts exclude ineffective structural edits):
 No module sources changed and no new whole-library coverage claim is made.
 The prior limits on mutation-score scope and offscreen versus actual OS/browser
 rendering remain. These tests do not exhaust all options, layouts or input.
+
+Optional assertion builds — 2026-12-15
+
+Library Common Lisp ASSERT forms now require :LUI-DEBUG in *FEATURES* at
+read/compile time. Release callers also omit the four repeated sizing, editor,
+retained-list, and native-font validation helpers. Explicit errors and compiler
+type checks remain. Core/native invariant and fuzz Make targets select debug
+builds with an isolated build/debug-cache; the portable source runner opts in.
+Changing *FEATURES* does not retrofit compiled FASLs: rebuild with separate caches.
+
+Verification:
+  make test-debug-feature: enabled/disabled builds and cached reloads PASS.
+    Checks assertion-only rejection, explicit errors in both modes, valid retained
+    frames, and helper-entry probes proving release call sites skip validation.
+  make test-core test-native lint docs-pages: PASS.
+  make test-docs: six offline browser tests PASS.
+  Release-mode core fuzzing: 100 cases across eight suites plus exhaustive checks PASS.
+  SBCL, CLISP (-norc), and ECL portable source suites: PASS.
+  make test-fuzz test-os-invariants test-stress-invariants FUZZ_CASES=100: PASS.
+  UI_FUZZ_PIXELS=1 UI_FUZZ_FRAMES=20 make test-ui-fuzz FUZZ_CASES=20: PASS;
+    400 generated frames, 2,109 full RGBA comparisons including directed probes.
+  make test-ui-mutations: all 27 reached mutants killed; clean controls pass.
+
+A three-sample follow-up using the earlier native-text benchmark, alternating
+feature modes on one CPU core with separate caches, measured median changing-text
+frames of 1.845 ms without the feature versus 2.471 ms with it. Cached native
+text-width calls measured 1.753 us versus 2.494 us. This confirms the release
+build removes the measured validation overhead; these are local SBCL timings,
+not whole-application FPS or browser/other-OS performance claims. Reproduction
+scripts and raw samples are in build/assertion-benchmark/feature-* locally.

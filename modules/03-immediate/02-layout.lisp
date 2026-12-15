@@ -31,11 +31,11 @@ Use UNITS in dimensional options; RESOLVE-UNITS converts for arithmetic."
     ((kind symbol) (value (or real units)) (minimum (or real units)) (maximum (or null real units)))
   "Create a sizing policy after checking its minimum and maximum bounds."
   (let ((*unit* 1))
-    (assert (and (>= (resolve-units minimum) 0)
+    #+lui-debug (assert (and (>= (resolve-units minimum) 0)
                  (or (null maximum) (>= (resolve-units maximum) 0))))
     ;; Mixed coordinate/unit bounds can only be compared at declaration time.
     (when (and maximum (eq (units-p minimum) (units-p maximum)))
-      (assert (>= (resolve-units maximum) (resolve-units minimum)))))
+      #+lui-debug (assert (>= (resolve-units maximum) (resolve-units minimum)))))
   (make-sizing :kind kind :value value
                :minimum minimum :maximum maximum))
 
@@ -53,7 +53,7 @@ Use UNITS in dimensional options; RESOLVE-UNITS converts for arithmetic."
 
 (fn (percent sizing) ((fraction real))
   "Use FRACTION of the available parent space after padding and gaps."
-  (assert (<= 0 fraction 1))
+  #+lui-debug (assert (<= 0 fraction 1))
   (make-checked-sizing :percent fraction 0 nil))
 
 (fn (check-resolved-sizing (values)) ((rule sizing))
@@ -61,11 +61,11 @@ Use UNITS in dimensional options; RESOLVE-UNITS converts for arithmetic."
   (let ((minimum (sizing-minimum rule))
         (maximum (sizing-maximum rule))
         (value (sizing-value rule)))
-    (assert (and (realp minimum) (>= minimum 0)
+    #+lui-debug (assert (and (realp minimum) (>= minimum 0)
                  (or (null maximum) (and (realp maximum) (>= maximum minimum)))) ()
             'configuration-error :operation :resolve-sizing :setting :bounds :value rule
             :format-control "Resolved sizing bounds must satisfy 0 <= minimum <= maximum.")
-    (assert (case (sizing-kind rule)
+    #+lui-debug (assert (case (sizing-kind rule)
               (:fixed (and (realp value) maximum (= minimum value maximum)))
               (:percent (and (realp value) (<= 0 value 1)))
               (otherwise t)) ()
@@ -88,7 +88,7 @@ Validate mutable rules at use time; invalid rules signal CONFIGURATION-ERROR."
               (when (sizing-maximum value)
                 (resolve-units (sizing-maximum value)))))
             (t value))))
-    (check-resolved-sizing resolved)
+    #+lui-debug (check-resolved-sizing resolved)
     resolved))
 
 (fn (resolve-layout-options list) ((options list))
@@ -241,11 +241,11 @@ Measure single-column cells first, then spread spanning cells' deficits equally.
   ;; any missing width equally to the columns they cover.
   (let ((count 0)
         (gap (element-column-gap table)))
-    (assert (>= gap 0))
+    #+lui-debug (assert (>= gap 0))
 
     ;; Count logical columns, including spans, and share the row gap.
     (do-children (row table)
-      (assert (eq (element-direction row) :row))
+      #+lui-debug (assert (eq (element-direction row) :row))
       (setf (element-gap row) gap)
       (setf count (max count (loop :for cell :across (element-children row)
                                    :sum (element-column-span cell)))))
@@ -283,10 +283,10 @@ Measure single-column cells first, then spread spanning cells' deficits equally.
       (funcall (element-measure node) (element-content node)
                (when (eq axis :y)
                  (max 0 (- (element-size-on-axis node :x) (* 2 (element-padding node))))))
-    (assert (and (realp width) (>= width 0)) ()
+    #+lui-debug (assert (and (realp width) (>= width 0)) ()
             'configuration-error :operation :measure :setting :width :value width
             :format-control "Measurement must return a nonnegative real width.")
-    (assert (and (realp height) (>= height 0)) ()
+    #+lui-debug (assert (and (realp height) (>= height 0)) ()
             'configuration-error :operation :measure :setting :height :value height
             :format-control "Measurement must return a nonnegative real height.")
     (if (eq axis :x) width height)))
@@ -296,8 +296,8 @@ Measure single-column cells first, then spread spanning cells' deficits equally.
 Use content for fit/grow policies, fixed values for fixed policies, and zero
 for percentages until the parent size is known. Height measurement uses the
 already resolved content width."
-  (assert (and (>= (element-gap node) 0) (>= (element-padding node) 0)))
-  (assert (or (not (element-measure node))
+  #+lui-debug (assert (and (>= (element-gap node) 0) (>= (element-padding node) 0)))
+  #+lui-debug (assert (or (not (element-measure node))
               (notany #'flow-element-p (element-children node))))
 
   ;; Measure children first so container content can use their sizes.
@@ -566,7 +566,7 @@ Horizontal table layout uses the shared column widths measured earlier."
   "Measure and position ROOT and its descendants within WIDTH and HEIGHT.
 Update boxes, padded clipping rectangles, and bounded scroll offsets in place.
 With PAGE-TOP, HEIGHT is the minimum page height and popups stay in the viewport."
-  (assert (and (>= width 0) (>= height 0)))
+  #+lui-debug (assert (and (>= width 0) (>= height 0)))
 
   ;; Resolve widths first: wrapped text needs its final width to measure height.
   (measure-intrinsic-size root :x)

@@ -48,16 +48,16 @@ stored callbacks or input. Mutable pacing limits are rechecked by BACKEND-WAIT."
   (values))
 
 (defmethod backend-update :before ((backend backend) width height draw &key events)
-  (assert (and (realp width) (>= width 0)) ()
+  #+lui-debug (assert (and (realp width) (>= width 0)) ()
           'configuration-error :operation :backend-update :setting :width :value width
           :format-control "Backend width must be a nonnegative real.")
-  (assert (and (realp height) (>= height 0)) ()
+  #+lui-debug (assert (and (realp height) (>= height 0)) ()
           'configuration-error :operation :backend-update :setting :height :value height
           :format-control "Backend height must be a nonnegative real.")
   ;; Stage the input copy before publishing either part of this update.
   (let ((input (map '(vector event)
                     (lambda (event)
-                      (assert (event-p event) ()
+                      #+lui-debug (assert (event-p event) ()
                               'configuration-error :operation :backend-update :setting :events :value event
                               :format-control "Backend input must contain only events.")
                       event)
@@ -102,7 +102,7 @@ stored callbacks or input. Mutable pacing limits are rechecked by BACKEND-WAIT."
 (defgeneric backend-request-frame (backend &optional delay)
   (:documentation "Request another frame after DELAY seconds; earliest request wins."))
 (defmethod backend-request-frame ((backend backend) &optional (delay 0))
-  (assert (and (realp delay) (>= delay 0)) ()
+  #+lui-debug (assert (and (realp delay) (>= delay 0)) ()
           'configuration-error :operation :backend-request-frame :setting :delay :value delay
           :format-control "Frame delay must be a nonnegative real.")
   (let ((deadline (+ (coerce (backend-time backend) 'double-float) (coerce delay 'double-float))))

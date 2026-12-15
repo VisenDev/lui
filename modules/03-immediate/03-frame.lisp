@@ -739,9 +739,9 @@ ID types are unrestricted and may differ between vector elements."
   "Begin rebuilding CONTEXT at WIDTH and HEIGHT after routing EVENTS.
 Input is resolved against the previous completed tree; this resets the frame
 clock, redraw deadline, declarations, and per-frame activation state."
-  (assert (not (context-building-p context)))
+  #+lui-debug (assert (not (context-building-p context)))
   (resolve-frame-identities context)
-  (assert (and (>= width 0) (>= height 0)))
+  #+lui-debug (assert (and (>= width 0) (>= height 0)))
 
   ;; Start a fresh clock and route selection against completed geometry.
   (backend-begin-frame context)
@@ -787,8 +787,8 @@ clock, redraw deadline, declarations, and per-frame activation state."
 (fn (emit element) ((node element))
   "Append NODE to the current parent, registering its ID and saved scroll state.
 Return NODE. Interactive and scrolling nodes require unique, non-NIL IDs."
-  (assert (context-building-p *context*))
-  (when (element-interactive-p node) (assert (element-id node)))
+  #+lui-debug (assert (context-building-p *context*))
+  (when (element-interactive-p node) #+lui-debug (assert (element-id node)))
   (when (element-id node)
     (when (gethash (element-id node) (context-ids *context*))
       (error 'configuration-error
@@ -797,7 +797,7 @@ Return NODE. Interactive and scrolling nodes require unique, non-NIL IDs."
              :format-arguments (list (widget-key (element-id node)))))
     (setf (gethash (element-id node) (context-ids *context*)) node))
   (when (element-scroll-p node)
-    (assert (element-id node))
+    #+lui-debug (assert (element-id node))
     (let ((offset (gethash (element-id node) (context-scroll *context*))))
       (when offset
         (setf (element-scroll-x node) (car offset)
@@ -878,7 +878,7 @@ Subtract these from an absolute POSITION to opt into parent scrolling."
 (fn (end-frame element) ((context context))
   "Complete CONTEXT: draw its overlay, solve layout, and retain input regions.
 Clear focus/hover for removed controls and return the completed root element."
-  (assert (context-building-p context))
+  #+lui-debug (assert (context-building-p context))
   (resolve-frame-identities context)
 
   (append-overlays context)
@@ -940,7 +940,7 @@ Same-context reentry signals FRAME-STATE-ERROR, including from input callbacks."
   (let ((*context* context)
         (*key-scope* nil))
     ;; Reject reentry before cleanup can invalidate the enclosing frame.
-    (assert (not (or (context-frame-active-p context) (context-building-p context))) ()
+    #+lui-debug (assert (not (or (context-frame-active-p context) (context-building-p context))) ()
             'frame-state-error :operation :call-with-frame
             :format-control "A frame transaction is already active for this context.")
     (let ((complete nil))
@@ -951,7 +951,7 @@ Same-context reentry signals FRAME-STATE-ERROR, including from input callbacks."
              (let ((*parent* (context-root context)))
                (funcall draw)
                (end-frame context))
-             (assert (and (context-root context) (backend-ready-p context)
+             #+lui-debug (assert (and (context-root context) (backend-ready-p context)
                           (not (context-building-p context))) ()
                      'frame-state-error :operation :call-with-frame
                      :format-control "Frame completion did not publish solved geometry.")
