@@ -1,7 +1,7 @@
 (defpackage #:lui.retained
   (:use #:cl)
   (:nicknames #:luir)
-  (:export #:button #:button-accent #:button-accessible-name #:button-background
+  (:export #:build #:defaults #:button #:button-accent #:button-accessible-name #:button-background
            #:button-disabled-p #:button-font-family #:button-font-size
            #:button-font-weight #:button-foreground #:button-frost #:button-height
            #:button-id #:button-offset-x #:button-offset-y #:button-on-activate

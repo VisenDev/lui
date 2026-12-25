@@ -54,7 +54,7 @@
     ("lui.toolkit" "BUILTIN-TOOLKIT" "GLASS" "MOTIF" "GARNET" "MACOS" "QT")
     ("lui.font"
      "*FONT-PATH*" "*FONT-PATHS*" "*FONT-DIRECTORIES*" "*FONT-NAMES*" "*FONT-DISCOVERY-P*")
-    ("lui"
+    ("lui" "DEFAULTS" "MAKE-DEFAULTS" "WITH-DEFAULTS"
      "LUI-ERROR" "CONFIGURATION-ERROR" "BACKEND-ERROR" "FONT-ERROR"
      "FRAME-STATE-ERROR" "ERROR-OPERATION" "ERROR-SETTING" "ERROR-VALUE"
      "ERROR-BACKEND" "ERROR-FONT-REQUEST" "FRAME-RATE-LIMIT" "SET-FRAME-RATE-LIMIT"
@@ -108,7 +108,7 @@
      "FOCUSED-P" "WIDGET-FONT" "SET-DEBUGGER-ENABLED"
      "DEBUGGER-ENABLED-P" "DEBUGGER-STATE" "MAKE-DEBUGGER-STATE" "DEBUGGER-STATE-OPEN-P"
      "DEBUGGER-STATE-SELECTED" "DEBUGGER-STATE-WIDTH" "MAKE-TERMINAL-CONTEXT" "RENDER-TERMINAL")
-    ("lui.retained" "USE-OWNED-VALUE"
+    ("lui.retained" "BUILD" "DEFAULTS" "USE-OWNED-VALUE"
      "NODE-CONTEXT-MENU" "DRAW" "VISIBLE-P" "CHILDREN"
      "NODE" "NODE-P" "NODE-ID" "NODE-WIDTH"
      "NODE-HEIGHT" "NODE-PADDING" "NODE-POSITION" "NODE-OFFSET-X"
@@ -499,7 +499,12 @@ are read for resolution; only explicitly selected exports enter the reference."
                  (when (second constructor)
                    (record
                     (second constructor) :function
-                    (if (cddr constructor) (third constructor)
+                    (if (cddr constructor)
+                        (loop :for arg :in (third constructor)
+                              :collect (if (and (consp arg) (consp (first arg))
+                                                (eq (second arg) :inherit))
+                                           (intern (string (caar arg)))
+                                           arg))
                         (cons '&key
                               (mapcar (lambda (slot)
                                         (if (consp slot)
@@ -520,6 +525,12 @@ are read for resolution; only explicitly selected exports enter the reference."
                (when option (setf prefix (or (second option) ""))))
              (dolist (slot slots)
                (let ((slot-name (if (consp slot) (car slot) slot)))
+                 ;; Retained LOCAL-* slots expose boolean predicates without the inheritance marker.
+                 (when (and (consp slot) (eq (second slot) :inherit)
+                            (eql 0 (search "LOCAL-" (string slot-name))))
+                   (record (intern (concatenate 'string prefix (subseq (string slot-name) 6)))
+                           :function '(instance)
+                           "Read the local boolean or its fallback. SETF overrides inherited defaults."))
                  (record (intern (concatenate 'string (string prefix) (string slot-name)))
                          :function '(instance)
                          (format nil "Read~A the ~A slot of ~A."

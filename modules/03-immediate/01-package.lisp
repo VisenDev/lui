@@ -1,6 +1,7 @@
 (defpackage #:lui
   (:use #:cl #:lui.protocols)
-  (:export #:%*default-backend-function* #:%*toolkit* #:%*toolkit-definition*
+  (:export #:defaults #:make-defaults #:with-defaults
+           #:%*default-backend-function* #:%*toolkit* #:%*toolkit-definition*
            #:%copy-selection #:%make-text-selection
            #:%measure-widget #:%paint-frame #:%paint-text-field #:%selectable-nodes
            #:%selection-area #:%trapezoids #:%typed-vector #:*backend* #:*context*

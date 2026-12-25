@@ -44,6 +44,93 @@ INTERACTIVE NIL renders one frame (useful for tests and terminal snapshots)."
       (value value default-value))
     "Shared keyword sets for the public widget signatures."))
 
+(defstruct (defaults (:copier nil))
+  "Typed subtree options for WITH-DEFAULTS and retained containers.
+Dimensions accept deferred units. NIL leaves non-boolean options inherited.
+Flags inherit when omitted and accept explicit T or NIL."
+  (width nil :type (or null real units sizing) :read-only t)
+  (height nil :type (or null real units sizing) :read-only t)
+  (padding nil :type (or null real units) :read-only t)
+  (offset-x nil :type (or null real units) :read-only t)
+  (offset-y nil :type (or null real units) :read-only t)
+  (scrollbar-width nil :type (or null real units) :read-only t)
+  (gap nil :type (or null real units) :read-only t)
+  (column-gap nil :type (or null real units) :read-only t)
+  (radius nil :type (or null real units) :read-only t)
+  (frost nil :type (or null real units) :read-only t)
+  (font-size nil :type (or null real units) :read-only t)
+  (position nil :type (or null keyword) :read-only t)
+  (align nil :type (or null keyword) :read-only t)
+  (cross-align nil :type (or null keyword) :read-only t)
+  (direction nil :type (or null keyword) :read-only t)
+  (font-family nil :type (or null keyword) :read-only t)
+  (font-weight nil :type (or null keyword) :read-only t)
+  (foreground nil :type (or null string) :read-only t)
+  (background nil :type (or null string) :read-only t)
+  (accent nil :type (or null string) :read-only t)
+  (terminal-border nil :type (or null string) :read-only t)
+  (placeholder nil :type (or null string) :read-only t)
+  (palette nil :type (or null palette symbol) :read-only t)
+  (painter nil :type (or null function) :read-only t)
+  (terminal-label nil :type (or null function) :read-only t)
+  (opacity nil :type (or null real) :read-only t)
+  (minimum nil :type (or null real) :read-only t)
+  (maximum nil :type (or null real) :read-only t)
+  (step nil :type (or null real) :read-only t)
+  (column-span nil :type (or null integer) :read-only t)
+  (max-results nil :type (or null integer) :read-only t)
+  (clip-p :inherit :type (or boolean (member :inherit)) :read-only t)
+  (scroll-p :inherit :type (or boolean (member :inherit)) :read-only t)
+  (scrollbar-p :inherit :type (or boolean (member :inherit)) :read-only t)
+  (clickable-p :inherit :type (or boolean (member :inherit)) :read-only t)
+  (disabled-p :inherit :type (or boolean (member :inherit)) :read-only t)
+  (interactive-p :inherit :type (or boolean (member :inherit)) :read-only t)
+  (keyboard-focus-p :inherit :type (or boolean (member :inherit)) :read-only t)
+  (pointer-focus-p :inherit :type (or boolean (member :inherit)) :read-only t)
+  (password-p :inherit :type (or boolean (member :inherit)) :read-only t)
+  (selected-p :inherit :type (or boolean (member :inherit)) :read-only t))
+
+(defvar *subtree-options* nil)
+
+(fn (defaults-options list) ((settings (or null defaults)))
+  "Extend the current scope once, preserving explicitly false flags."
+  (let ((result *subtree-options*))
+    (macrolet ((include-options (absent &rest names)
+                 `(progn
+                    ,@(loop :for name :in names
+                            :for key := (intern (symbol-name name) :keyword)
+                            :for reader := (intern (format nil "DEFAULTS-~A" name) :lui)
+                            :collect
+                            `(let ((value (,reader settings)))
+                               (unless (eq value ,absent)
+                                 (setf result (list* ,key value result))))))))
+      (when settings
+        (include-options nil width height padding offset-x offset-y scrollbar-width gap column-gap
+                         radius frost font-size position align cross-align direction font-family font-weight
+                         foreground background accent terminal-border placeholder palette painter terminal-label
+                         opacity minimum maximum step column-span max-results)
+        (include-options :inherit clip-p scroll-p scrollbar-p clickable-p disabled-p interactive-p
+                         keyboard-focus-p pointer-focus-p password-p selected-p)))
+    result))
+
+(defmacro with-defaults (settings &body body)
+  "Apply a DEFAULTS object to widgets declared in BODY, including retained draws.
+Explicit options win, then the closest scope supplying each supported option.
+NIL settings preserve the enclosing scope. No layout or identity scope is added."
+  `(let ((*subtree-options* (defaults-options ,settings)))
+     ,@body))
+
+(fn (widget-option-p boolean) ((key symbol) (options list))
+  "Distinguish an explicitly supplied option, including NIL, from an omitted one."
+  (loop :for option :in options :by #'cddr :thereis (eq option key)))
+
+(fn (inherit-options list) ((options list) (accepted list))
+  "Fill missing options accepted by this widget, nearest scope first."
+  (loop :for (key value) :on *subtree-options* :by #'cddr
+        :when (and (member key accepted) (not (widget-option-p key options)))
+          :do (setf options (list* key value options)))
+  options)
+
 (fn (merge-widget-options list) ((options list))
   "Apply explicit widget keywords before a supplied options plist."
   (append (%without-option :options options) (getf options :options)))
@@ -74,6 +161,9 @@ Return activation and resolved ID as two values, ignoring BODY values.
                           (list 'merge-widget-options (cons 'list forms))
                           ;; else
                           (cons 'list forms))))
+         (setf options (list 'inherit-options options
+                             (list 'quote ',(mapcar (lambda (key) (intern (symbol-name key) :keyword))
+                                                    keywords))))
          ,@body))))
 
 (fn (container-result (values boolean object-id)) ((node element))
@@ -137,10 +227,6 @@ Use a distinct :ID or WITH-KEY scope for each repeated instance."
   (loop :for (key value) :on options :by #'cddr
         :unless (member key '(:id :value :default-value :palette))
         :append (list key value)))
-
-(fn (widget-option-p boolean) ((key symbol) (options list))
-  "Distinguish an explicitly supplied option, including NIL, from an omitted one."
-  (loop :for option :in options :by #'cddr :thereis (eq option key)))
 
 (fn (owned-widget-value t) ((id object-id) (options list) (default t))
   "Resolve a controlled value or initialize retained state exactly once."
