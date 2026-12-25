@@ -42,6 +42,21 @@
     (call-with-frame context 120 80 (lambda () (lui.retained:draw tree)))
     (check-layout (context-root context) 120 80)))
 
+(defun omit-row-insets (original)
+  "Suppress row padding only during the selected phase of table layout."
+  (lambda (table)
+    (call-with-replacement
+     'lui::table-row-insets
+     (lambda (insets)
+       (lambda (node)
+         (when (plusp (funcall insets node)) (incf *mutation-hits*))
+         0))
+     (lambda () (funcall original table)))))
+
+(defun mutation-table-probe ()
+  "Compare generic bounds checks with the seeded table geometry oracle."
+  (probe-table-widths 0 *strict-probes*))
+
 (defun mutation-input-probe ()
   (check-input-sequence *strict-probes*))
 
@@ -136,9 +151,13 @@
 (load "tests/ui-state-mutations.lisp")
 
 (call-with-oracles
- '(check-layout check-state check-value-equal assert-pixels assert-solid-pixel assert-text-ink)
+ '(check-layout check-table-geometry check-state check-value-equal assert-pixels assert-solid-pixel assert-text-ink)
  (lambda ()
    (check-mutation-runner)
+   (audit-one "table/omit-measured-row-padding" 'lui::measure-table-columns
+              #'omit-row-insets #'mutation-table-probe)
+   (audit-one "table/omit-resolved-row-padding" 'lui::resolve-table-widths
+              #'omit-row-insets #'mutation-table-probe)
    (audit-state-mutations)
    (audit-unrelated-layout-mutations)
    (audit-one "layout/omit-gap" 'lui::position-elements (corrupt-position :gap) #'mutation-layout-probe)

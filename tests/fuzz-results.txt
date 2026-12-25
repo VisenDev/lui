@@ -716,3 +716,18 @@ text-width calls measured 1.753 us versus 2.494 us. This confirms the release
 build removes the measured validation overhead; these are local SBCL timings,
 not whole-application FPS or browser/other-OS performance claims. Reproduction
 scripts and raw samples are in build/assertion-benchmark/feature-* locally.
+
+Padded tables (2026-12-24, Linux/SBCL)
+  make test-ui-fuzz FUZZ_SEED=0 FUZZ_CASES=1000: PASS, 200 frames per seed.
+  Each seed also solves one generated table at fit, half natural track space
+  and expanded width. Singleton cells establish known natural widths. Other
+  rows span tracks with independently generated cell and row padding.
+  UI_FUZZ_PIXELS=1 make test-ui-fuzz FUZZ_SEED=0 FUZZ_CASES=3: PASS,
+  2,260 full RGBA comparisons including directed probes.
+  make test-ui-mutations: 29 reached faults killed. Generic layout checks
+  missed both isolated omissions of row padding. The table oracle detected
+  each and clean controls passed before and after injection.
+  Replacing MEASURE-TABLE-COLUMNS and RESOLVE-TABLE-WIDTHS in a fresh test
+  process with their definitions from 350d341^ reproduced the original bug:
+  PROBE-TABLE-WIDTHS seed 0 passed generic checks but failed the fit check
+  (expected 161, measured 145). No historical sources were changed.

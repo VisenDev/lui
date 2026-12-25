@@ -56,6 +56,8 @@
     (1 (coerce children 'list))
     (t (if (= 1 (length children)) (aref children 0) children))))
 
+(declaim (ftype function random-table-rows))
+
 (defun generate-node (depth &optional force-depth)
   "Bound total controls while ensuring at least one deep branch per case."
   (decf *remaining-nodes*)
@@ -134,11 +136,7 @@
                        'vector)))
         (setf (lui.retained:children node)
               (if (eq kind :table)
-                  (vector (lui.retained:make-table-row
-                           :children (map 'vector
-                                          (lambda (child)
-                                            (lui.retained:make-table-cell
-                                             :column-span (1+ (pick 4)) :children child)) children)))
+                  (random-table-rows children)
                   (children-data children)))))
     node))
 
@@ -371,6 +369,7 @@
       (frame (event-make :kind :release :id (id :button) :x 10 :y 40 :button :primary))
       (when strict (check-value-equal 1 clicks)))))
 
+(load "tests/ui-table-fuzz.lisp")
 (load "tests/ui-tree-mutations.lisp")
 
 (defun run-case (seed)
@@ -409,6 +408,7 @@
                      (*renderer* (funcall (find-symbol "%PAINT-FRAME" :lui) *renderer* context)))))
       (handler-case
           (progn
+            (probe-table-widths seed)
             (frame #())
             (check-semantic-input context #'frame)
             (dotimes (step *frames*)
