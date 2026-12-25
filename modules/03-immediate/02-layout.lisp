@@ -234,8 +234,15 @@ This changes the solved dimension, not the sizing policy."
   (* (element-gap node)
      (max 0 (1- (count-if #'flow-element-p (element-children node))))))
 
+(fn (table-row-insets real) ((table element))
+  "Reserve both sides of the most padded row so every row can fit the shared tracks."
+  (loop :with inset := 0
+        :for row :across (element-children table)
+        :do (setf inset (max inset (element-padding row)))
+        :finally (return (* 2 inset))))
+
 (fn (measure-table-columns real) ((table element))
-  "Store shared column widths on TABLE and return their total width, including gaps.
+  "Store shared column widths on TABLE and return their width with gaps and row padding.
 Measure single-column cells first, then spread spanning cells' deficits equally."
   ;; Track widths start with single-column cells. Spanning cells then add
   ;; any missing width equally to the columns they cover.
@@ -275,7 +282,7 @@ Measure single-column cells first, then spread spanning cells' deficits equally.
                 (loop :for i :from start :below end
                       :do (incf (aref tracks i) extra)))))
       (setf (element-tracks table) tracks)
-      (+ (reduce #'+ tracks :initial-value 0) (* gap (max 0 (1- count)))))))
+      (+ (table-row-insets table) (reduce #'+ tracks :initial-value 0) (* gap (max 0 (1- count)))))))
 
 (fn (measure-leaf-size real) ((node element) (axis symbol))
   "Measure a leaf on AXIS, validating both dimensions returned by its callback."
@@ -407,7 +414,7 @@ working vector and may be compacted."
          (count (length tracks))
          (gap (element-column-gap node))
          (width (max 0 (content-size node :x)))
-         (space (max 0 (- width (* gap (max 0 (1- count))))))
+         (space (max 0 (- width (table-row-insets node) (* gap (max 0 (1- count))))))
          (natural (reduce #'+ tracks :initial-value 0))
          (scale (if (plusp natural) (min 1 (/ space natural)) 1))
          (extra (/ (max 0 (- space natural)) (max 1 count))))

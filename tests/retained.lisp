@@ -923,6 +923,29 @@
       (frame context tree)
       (check "Child" 0 nil))))
 
+(defun test-padded-table ()
+  "Row and table padding must both fit around the shared tracks."
+  (let ((context (%lui.tests.support:make-test-context)))
+    (dolist (width '(nil 40))
+      (frame context
+             (luir:build
+               (:table (:width width :padding 3 :column-gap 1)
+                 (:table-row (:padding 2)
+                   (:table-cell () (:label "Username"))
+                   (:table-cell () (:label "Field")))
+                 (:table-row (:padding 1)
+                   (:table-cell (:column-span 2) (:label "Submit"))))))
+      (flet ((child (node index) (aref (lui:element-children node) index)))
+        (let* ((table (child (lui:context-root context) 0))
+               (row (child table 0))
+               (last-cell (lui:element-box (child row 1)))
+               (span (lui:element-box (child (child table 1) 0))))
+          (assert (= (or width 24) (lui.protocols:box-width (lui:element-box table))))
+          (assert (= 5 (- (lui.protocols:box-right (lui:element-box table))
+                          (lui.protocols:box-right last-cell))))
+          ;; The spanning cell includes the gap between tracks.
+          (assert (= (- (or width 24) 10) (lui.protocols:box-width span))))))))
+
 (defun test-build ()
   (let* ((context (%lui.tests.support:make-test-context))
          (existing (luir:make-label "Existing"))
@@ -946,6 +969,7 @@
 
 (defun run-tests ()
   (test-subtree-defaults)
+  (test-padded-table)
   (test-build)
   (test-malformed-child-lists)
   (test-boolean-predicates)
