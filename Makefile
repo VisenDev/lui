@@ -427,3 +427,19 @@ $(DEBUG_TEST_TARGETS): ASDF_OUTPUT_TRANSLATIONS = (:output-translations (t ("$(C
 .PHONY: test-debug-feature
 test-debug-feature:
 	SBCL="$(SBCL)" $(PYTHON) tests/debug-feature.py
+
+.PHONY: segment-designer
+segment-designer: build/bin/segment-designer-$(PLATFORM)$(SUFFIX)
+	$(RUNNER) "$<" $(RUN_ARGS)
+
+build/bin/segment-designer-$(PLATFORM)$(SUFFIX): $(SOURCES) | check-platform
+	@case '$(PLATFORM)' in x11|wayland|cocoa|win32) ;; *) echo 'segment-designer needs a graphical native PLATFORM' >&2; exit 2;; esac
+	@mkdir -p build/bin
+	LUI_DEMO=segment-designer LUI_OUTPUT="$@" $(SBCL) $(SBCL_FLAGS) --load scripts/build.lisp
+
+.PHONY: test-segment-designer
+test-segment-designer:
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp \
+	  --eval '(asdf:load-system "lui/segment-designer")' \
+	  --load tests/support.lisp --load tests/segment-designer.lisp \
+	  --eval '(%lui.tests.segment-designer:run-tests)'

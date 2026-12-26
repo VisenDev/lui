@@ -551,7 +551,7 @@
 (fn (debugger (or null element)) ((state debugger-state) (width real))
   "Declare the debugger overlay, tree, resize controls, and optional details."
   (when (activated-p (id :close-details)) (close-details state))
-  (panel (:id (id :debugger) :interactive-p t
+  (panel (:id (id :debugger) :interactive-p t :scroll-p nil
               :keyboard-focus-p nil :position :absolute :offset-y (context-page-top *context*)
               :offset-x (- (context-width *context*) width)
               :width (fixed width)

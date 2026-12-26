@@ -917,7 +917,7 @@
              (frame (&rest events)
                (with-frame (context 100 60 :events events)
                  (panel (:id :parent-menu :width 30 :height 10
-                             :clip-p clip :clickable-p t
+                             :clip-p clip :scroll-p nil :clickable-p t
                              :context-menu (lambda () (menu-item "Parent action")))
                    (label "Inside" :width (grow) :height (grow)
                           :context-menu #'child-menu)

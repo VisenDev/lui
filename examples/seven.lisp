@@ -312,7 +312,7 @@
 
 (defun draw (state)
   (lui:with-toolkit ((state-toolkit state))
-    (lui:panel (:id :seven-window :width (lui:grow) :height (lui:grow)
+    (lui:panel (:id :seven-window :scroll-p nil :width (lui:grow) :height (lui:grow)
                     :background
                     (let ((colors (lui:toolkit-palette)))
                       (getf colors :window-background (getf colors :background)))

@@ -252,3 +252,8 @@
     :depends-on ("lui/backend")
     :serial t
     :components ((:file "examples/tetris-model") (:file "examples/tetris-demo")))
+
+(defsystem "lui/segment-designer"
+    :description "Interactive four-segment path and digit-pattern designer"
+    :depends-on ("lui/graphics")
+    :components ((:file "examples/segment-designer")))

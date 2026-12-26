@@ -350,7 +350,7 @@
   (%lui.example.seven:modal-p (gallery-seven g)))
 
 (defun draw-gallery (g)
-  (lui:panel (:id :window :width (lui:grow) :height (lui:grow)
+  (lui:panel (:id :window :scroll-p nil :width (lui:grow) :height (lui:grow)
                   :background (let ((colors (lui:toolkit-palette)))
                                 (getf colors :window-background (getf colors :background)))
                   :opacity 1 :radius 0 :frost 0

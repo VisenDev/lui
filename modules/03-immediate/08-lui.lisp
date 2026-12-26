@@ -205,6 +205,8 @@ use a distinct :ID or WITH-KEY scope for each repeated instance."
   "Draw a styled container and attach widgets declared in BODY as children.
 Graphical padding defaults to the toolkit's :panel-options (2 for built-ins),
 keeping child backgrounds inside the border. Explicit :padding overrides it.
+Panels scroll overflowing content by default; :scroll-p NIL opts out.
+Use :height (grow) for a panel bounded by the available window height.
 The call site supplies a stable ID, including for scrolling panels.
 Use a distinct :ID or WITH-KEY scope for each repeated instance."
   (let ((settings (gensym "PANEL-OPTIONS")))
@@ -565,7 +567,7 @@ and duplicate local names signal CONFIGURATION-ERROR during macroexpansion."
      (alternate-label (or null string)))
   "Build a bounded dialog with scrolling text and visible actions."
   (let ((answer nil))
-    (panel (:id (list id :pane)
+    (panel (:id (list id :pane) :scroll-p nil
                 :width (fixed (min (context-width *context*) (resolve-units (units 50))))
                 :height (fit 0 (context-viewport-height *context*))
                 :padding (units 1) :gap (units 1) :opacity 1
@@ -1297,7 +1299,7 @@ and return values match FLOATING-EXPANDER; hover opening defaults to true."
          (defaults (toolkit-defaults %*toolkit* :menu-bar))
          (border (getf defaults :border-p))
          (appearance (%without-option :border-p defaults))
-         (layout (append (list :id id :direction :row)
+         (layout (append (list :id id :direction :row :scroll-p nil)
                          (widget-options options)
                          (when border appearance)
                          (list :width (grow) :padding 0 :gap 0)))
@@ -1763,7 +1765,7 @@ or NIL when cleared. An incomplete or invalid draft preserves the model value."
     (column (:id id :options
                  (picker-options options
                                  '(:width :height :padding :position :offset-x :offset-y :context-menu)))
-      (panel (:id (list id :field) :interactive-p t :keyboard-focus-p nil
+      (panel (:id (list id :field) :interactive-p t :keyboard-focus-p nil :scroll-p nil
                   :width (grow) :height (grow)
                   :options (append
                             (picker-options options

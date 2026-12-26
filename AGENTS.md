@@ -236,8 +236,10 @@ the change and report material limitations instead of claiming untested support.
 - `cell` is selectable text; general tables use `table`, `table-row`, and
   `table-cell` for arbitrary contents. Columns share widths across rows; column
   spanning is supported, row spanning is not.
-- All layout containers share scrolling behavior and show a vertical scrollbar
-  when overflowing unless `:scrollbar-p nil` is supplied.
+- Panels enable scrolling by default; `:scroll-p nil` opts out. Rows, columns
+  and tables opt in with `:scroll-p t`. All scrolling containers show a vertical
+  scrollbar when overflowing unless `:scrollbar-p nil` is supplied. Use
+  `:height (lui:grow)` to bound a top-level panel to the available window height.
 - Searchable comboboxes accept arbitrary strings and show autocomplete choices
   in overlays without reshuffling layout. Date pickers are date-only, open from
   the whole field, accept MM/DD/YYYY, and return YYYY-MM-DD or NIL.
@@ -1009,3 +1011,15 @@ Lisp and a test-only C library. Do not treat simulated input or silent playback
 as evidence of hardware MIDI support or audible device output.
 `make test-native` also checks the production Win32 key translator without
 loading Windows DLLs; the same assertions run in native Windows tests.
+
+### Four-segment display designer
+
+`make segment-designer PLATFORM=x11` (or wayland/cocoa/win32) opens the separate
+`lui/segment-designer` application. Select segment A–D, click to append vertices,
+drag white handles, draw a replacement freehand line, or move the whole path.
+Each segment is one continuous open polyline. The ten digit rows have independent
+A/B/C/D on/off checkboxes and live previews with preserved aspect ratio. Initial
+patterns are editable examples, not a claim of conventional numeral shapes.
+Edits are held in memory for the current session. `make test-segment-designer`
+checks pointer capture, cancellation, path editing and pattern isolation without
+a window server. The designer requires a graphical backend.

@@ -731,6 +731,7 @@ KIND is :CHECKBOX, :RADIO, :SLIDER, or :TEXT-FIELD; OPTIONS is a widget keyword 
     (let ((node (apply #'make-element
                        :accessible-name (getf appearance :accessible-name)
                        :content (apply #'make-widget :kind :panel :style style appearance)
+                       :scroll-p (getf options :scroll-p t)
                        :scrollbar-p (getf options :scrollbar-p t)
                        :scrollbar-width
                        (getf options :scrollbar-width (if (context-text-mode-p *context*) 1 12))
