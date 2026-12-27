@@ -315,6 +315,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | ECL browser | `make web-ecl-build` / `make web-ecl-demo`; see ECL/WebAssembly setup below for the matching host and wasm toolchain |
 | Backend isolation | `make test-modules test-backend-modules test-backend-web` |
 | Browser tests | `make test PLATFORM=web-ecl` or, after building, `python3 tests/web-ecl.py`; requires Playwright and Chromium |
+| WebAssembly GC roots | `make test-web-gc-roots`; Node and wasm-opt exercise ten local/operand-stack root cases using the production linker passes, with unprotected and spill-only controls. `WASM_OPT` selects another optimizer. |
 | Segment browser GC regression | `make test-segment-web-gc`; forces GC every 257 cons allocations after startup while dragging, adding points, drawing freehand, saving, and resizing. Produces a separate `build/segment-gc-stress.html`; the test hook is absent from published builds. Set `WEB_BROWSER` to a browser executable to test Brave or another Chromium browser. |
 | Docs | `make docs-pages`; `make test-docs` checks extraction, examples, and offline browser behavior; `make test-pages` checks the published app links |
 | Custom GLFW demo | `make glfw-demo`; requires Shinmera's `glfw` ASDF system, loads graphics/UI but no built-in backend module |
@@ -828,10 +829,13 @@ The setup script builds the ECL runtime and collector with `-O3 -g0`, overriding
 upstream's appended `-O0` through `EMCC_CFLAGS`. Rerun `make web-ecl-toolchain`
 to upgrade an older local runtime; changed flags trigger a clean target build.
 Explicit `EMCC_CFLAGS` overrides remain supported. Application C and final
-WebAssembly also use `-O3 -g0`; Lisp uses speed 3, safety 2. Generated C for the
-browser font cache, DAW model/audio and segment designer is compiled with `-O0`:
-temporary cache keys and numeric objects can be lost under GC at `-O3`, even with pointer spilling.
-Keep the allocation-boundary regression when changing this workaround. Externally supplied
+WebAssembly also use `-O3 -g0`; Lisp uses speed 3, safety 2. Every Lisp source uses
+the same C optimization settings. The final passes in `scripts/ecl-web-passes.txt`
+flatten operand values into locals before pointer spilling, then optimize the
+explicit root stores. The pinned Binaryen spill pass tracks locals but misses
+pointers held on the WebAssembly operand stack across nested calls; the collector
+only scans linear memory. Run both `make test-web-gc-roots` and
+`make test-segment-web-gc` when changing these passes or upgrading the SDK. Externally supplied
 ECL/GMP/GC libraries retain their toolchain settings. The pinned ECL compiler
 needs the build script's checked structure-reader expansion for both `LUI` and
 its implementation packages; browser fixtures verify wrong-type rejection.
@@ -846,6 +850,16 @@ without JavaScript generation or Lisp text parsing. Set
 `lui:run`. `make web-ecl-demo` serves the standalone output on localhost.
 
 ### Additional performance workflows
+
+- `tests/benchmark-web-gc.py --manifest builds.json --output results.json` compares
+  supplied production builds for continuous segment dragging, changing-width gallery
+  text reflow, and full-song WAV export. The manifest maps variant names to `segment`,
+  `gallery`, and `daw` HTML paths. Defaults are three rotated-order rounds, 30 warmup
+  and 180 measured redraws, and one warmup plus three measured exports per round.
+  Frame timings include a DOM layout flush and exclude idle pacing; export latency
+  runs from pointer release to download preparation. Forced-GC builds are rejected.
+  Results retain raw samples, browser/host details, linear-memory sizes and WAV hashes.
+  See `tests/web-gc-results.md` and its raw data for the measured root-fix comparison.
 
 - Default benchmark dimensions: native/GL 720×520, web 900×700, core/terminal
   100×40 cells. The native/core 240-frame/30-warmup default spans 65 cases; require

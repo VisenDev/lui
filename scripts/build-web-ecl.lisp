@@ -104,28 +104,13 @@
 (defparameter *target-info* (c::read-target-info *target*))
 (pushnew :lui-ecl-web (cdr (assoc '*features* *target-info*)))
 (when *daw-p* (pushnew :lui-web (cdr (assoc '*features* *target-info*))))
-;; Override the target's conservative default for application code. The final
-;; link still runs spill-pointers so ECL's collector can find live references.
+;; Optimize every source equally. The final link exposes operand-stack roots
+;; before spilling live pointers for ECL's conservative collector.
 (setf (cdr (assoc 'c:*cc-optimize* *target-info*)) "-O3"
       (cdr (assoc 'c::*cc-flags* *target-info*))
       (concatenate 'string (cdr (assoc 'c::*cc-flags* *target-info*))
                    " -O3 -g0"))
 (proclaim '(optimize (speed 3) (debug 0) (space 0) (safety 2)))
-(defun source-target-info (source)
-  "Keep allocating Lisp locals visible to the wasm conservative GC."
-  (if (member source '("modules/04-backend/11-backend-web-font.lisp"
-                       "examples/daw/daw-model.lisp"
-                       "examples/daw/daw-audio.lisp"
-                       "examples/segment-designer.lisp") :test #'equal)
-      (let ((target (copy-tree *target-info*)))
-        ;; At -O3, font cache keys, full-song rendering and segment stroke arithmetic
-        ;; can lose live Lisp objects during GC even with spill-pointers. The browser
-        ;; regression forces collection at cons allocation, not just between frames.
-        (setf (cdr (assoc 'c:*cc-optimize* target)) "-O0"
-              (cdr (assoc 'c::*cc-flags* target))
-              (concatenate 'string (cdr (assoc 'c::*cc-flags* target)) " -O0"))
-        target)
-      *target-info*))
 
 (defun inline-structure-readers ()
   "Use ECL's checked slot expansion for standard LUI structure readers."
@@ -205,7 +190,7 @@
           (inline-structure-readers)))
       (multiple-value-bind (output warnings failure)
           (compile-file prepared :output-file object :system-p t
-                        :target (source-target-info source))
+                        :target *target-info*)
         (declare (ignore warnings))
         (when (or failure (null output))
           (error "ECL compilation failed: ~A" source))

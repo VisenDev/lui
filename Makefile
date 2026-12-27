@@ -197,7 +197,7 @@ $(DOC_DATA): scripts/docs-data.lisp scripts/setup.lisp $(DOC_SOURCES)
 	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --load scripts/docs-data.lisp
 
 build/docs.html: $(DOC_DATA) $(DOC_SOURCES) scripts/start-docs-web.lisp \
-		scripts/build-web-ecl.sh scripts/build-web-ecl.lisp \
+		scripts/build-web-ecl.sh scripts/build-web-ecl.lisp scripts/ecl-web-passes.txt \
 		scripts/ecl-web-reader.lisp scripts/package-web-ecl.py \
 		modules/04-backend/10-backend-ecl-emscripten.lisp scripts/ecl-web.c scripts/ecl-web.js \
 		examples/web-ecl.html
@@ -376,6 +376,7 @@ test-modular-demos:
 daw-web-build: build/daw.html
 
 build/daw.html: $(DOC_SOURCES) scripts/build-web-ecl.sh scripts/build-web-ecl.lisp \
+        scripts/ecl-web-passes.txt \
         scripts/start-daw-web.lisp scripts/daw-web.c scripts/daw-web.js \
         scripts/files-web.c scripts/files-web.js \
         scripts/ecl-web.c scripts/ecl-web.js scripts/ecl-web-reader.lisp \
@@ -466,6 +467,7 @@ test-segment-designer-native:
 segment-web-build: build/segment.html
 
 build/segment.html: $(DOC_SOURCES) scripts/build-web-ecl.sh scripts/build-web-ecl.lisp \
+        scripts/ecl-web-passes.txt \
         scripts/start-segment-web.lisp scripts/files-web.c scripts/files-web.js \
         scripts/ecl-web.c scripts/ecl-web.js scripts/ecl-web-reader.lisp \
         scripts/package-web-ecl.py examples/web-ecl.html
@@ -475,8 +477,11 @@ build/segment.html: $(DOC_SOURCES) scripts/build-web-ecl.sh scripts/build-web-ec
 test-segment-web: build/segment.html
 	$(PYTHON) tests/segment-web.py
 
-.PHONY: test-segment-web-gc
-test-segment-web-gc:
+.PHONY: test-web-gc-roots test-segment-web-gc
+test-web-gc-roots:
+	node tests/web-gc-roots.js
+
+test-segment-web-gc: test-web-gc-roots
 	WEB_GC_STRESS=1 ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" PYTHON="$(PYTHON)" \
 		bash scripts/build-web-ecl.sh segment
 	WEB_GC_STRESS=1 SEGMENT_WEB_HTML=build/segment-gc-stress.html $(PYTHON) tests/segment-web.py \
