@@ -21,6 +21,7 @@
   (anchor (cons 0 0) :type cons)
   (original (make-array 0 :element-type 'cons) :type lui.protocols:contour)
   (size nil :type list)
+  (assignment-press nil :type (or null cons))
   (samples "2026 1234 8059" :type string)
   (filename "segment-design.lisp" :type string)
   (status "Choose a project path, then Save. Load restores a saved design." :type string)
@@ -88,6 +89,17 @@
             (setf (designer-undo state) (cdr history)
                   (designer-redo state) (cons current (designer-redo state))))
         (setf (designer-status state) (if redo "Edit restored." "Edit undone.")))))
+  (values))
+
+(defun toggle-assignment (state digit segment)
+  "Toggle a digit segment without adding history or discarding pending redo edits.
+Rebase existing history on this assignment so later shape undo cannot revert it."
+  (declare (values))
+  (let ((mask (logxor (aref (designer-patterns state) digit) (ash 1 segment))))
+    (setf (aref (designer-patterns state) digit) mask)
+    (dolist (snapshot (append (designer-undo state) (designer-redo state)
+                             (list (designer-gesture-before state) (designer-thickness-before state))))
+      (when snapshot (setf (nth digit (getf snapshot :patterns)) mask))))
   (values))
 
 (defun valid-samples-p (text)

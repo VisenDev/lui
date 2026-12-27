@@ -66,7 +66,7 @@
               (setf previous point)))
   (values))
 
-(defun paint-segments (state renderer box mask &optional editing)
+(defun paint-segments (state renderer box mask &optional editing assigning)
   "Render shared segment geometry independently of its surface or preview margins."
   (declare (values))
   (dotimes (segment 4)
@@ -76,12 +76,12 @@
                          ;; else
                          (aref #("#30586c" "#6a5137" "#514366" "#345d50") segment))
                      ;; else
-                     (if (logbitp segment mask) "#6fdb9c" "#24333d")))
+                     (if (logbitp segment mask) "#6fdb9c" (if assigning "#53657a" "#24333d"))))
           (width (if editing (designer-thickness state) (* (/ (canvas-scale box) 236) (designer-thickness state)))))
       (paint-path renderer (aref (designer-paths state) segment) box width color)))
   (values))
 
-(defun paint-display (state renderer box mask &optional editing)
+(defun paint-display (state renderer box mask &optional editing assigning)
   "Render shared geometry in either the editing surface or a digit preview."
   (declare (values))
   (lui.protocols:renderer-surface renderer box 6 "#101923" 1)
@@ -92,7 +92,7 @@
                            (point-at (cons position 1) box) 1 "#233244")
               (stroke-edge renderer (point-at (cons 0 position) box)
                            (point-at (cons 1 position) box) 1 "#233244")))
-  (paint-segments state renderer box mask editing)
+  (paint-segments state renderer box mask editing assigning)
   (when editing
     (loop :for point :across (selected-path state)
           :do (disk renderer (point-at point box) 6 "#ffffff")
@@ -249,32 +249,86 @@
   (lui.protocols:renderer-surface renderer (lui:element-box node) 10 "#182432" 1)
   (values))
 
+(defun edge-distance-squared (point a b)
+  "Measure pointer distance to a finite edge, including zero-length edges."
+  (let* ((dx (- (car b) (car a)))
+         (dy (- (cdr b) (cdr a)))
+         (length-squared (+ (* dx dx) (* dy dy)))
+         (fraction (if (zerop length-squared) 0
+                       ;; else
+                       (max 0 (min 1 (/ (+ (* (- (car point) (car a)) dx)
+                                            (* (- (cdr point) (cdr a)) dy)) length-squared))))))
+    (+ (expt (- (car point) (+ (car a) (* fraction dx))) 2)
+       (expt (- (cdr point) (+ (cdr a) (* fraction dy))) 2))))
+
+(defun assignment-hit (state event box)
+  "Find the nearest visible segment within a six-pixel minimum click tolerance."
+  (when (and box
+             (<= (lui:box-x box) (lui:event-x event) (+ (lui:box-x box) (lui:box-width box)))
+             (<= (lui:box-y box) (lui:event-y event) (+ (lui:box-y box) (lui:box-height box))))
+    (let ((point (cons (lui:event-x event) (lui:event-y event)))
+          (best (expt (max 6 (+ 3 (* 0.5 (/ (canvas-scale box) 236) (designer-thickness state)))) 2))
+          (hit nil))
+      (dotimes (segment 4)
+        (let ((previous nil))
+          (loop :for vertex :across (aref (designer-paths state) segment)
+                :for at := (point-at vertex box)
+                :for distance := (edge-distance-squared point (or previous at) at)
+                :do (when (and (<= distance best) (or (null hit) (< distance best)))
+                      (setf best distance hit segment))
+                    (setf previous at))))
+      hit)))
+
+(defun assignment-input (state digit id box)
+  "Toggle on primary release over the pressed segment; A-D also toggle focused previews."
+  (declare (values))
+  (loop :for event :across (lui:events-for id)
+        :do (case (lui:event-kind event)
+              (:cancel (setf (designer-assignment-press state) nil))
+              (:press
+               (when (eq (lui:event-button event) :primary)
+                 (lui:focus-widget id)
+                 (let ((hit (assignment-hit state event box)))
+                   (setf (designer-assignment-press state) (when hit (cons digit hit))))))
+              (:release
+               (when (eq (lui:event-button event) :primary)
+                 (let ((pressed (designer-assignment-press state)))
+                   (when (and pressed (= digit (car pressed))
+                              (eql (cdr pressed) (assignment-hit state event box)))
+                     (toggle-assignment state digit (cdr pressed))))
+                 (setf (designer-assignment-press state) nil)))
+              (:key
+               (loop :for key :across #(lui.key:a lui.key:b lui.key:c lui.key:d)
+                     :for segment :from 0
+                     :when (lui:event-shortcut-p event key)
+                     :do (toggle-assignment state digit segment)))))
+  (values))
+
 (defun digit-card (state digit)
-  "Show one digit and record each segment switch as a separate edit."
+  "Assign segments directly on the digit preview, with keyboard access for overlapping paths."
   (declare (values))
   (lui:panel (:id digit :width (lui:grow) :gap 6 :padding 10
                   :scroll-p nil :radius 8 :background "#182432" :painter #'paint-card)
     (lui:label (format nil "~D" digit) :font-size 20 :font-weight :bold)
-    (lui:canvas nil :width (lui:grow) :height 90
-                :accessible-name (format nil "Digit ~D preview" digit)
-                :painter (lambda (renderer node)
-                           (paint-display state renderer (lui:element-box node)
-                                          (aref (designer-patterns state) digit))))
-    (lui:row (:gap 2)
-      (dotimes (segment 4)
-        (let* ((mask (aref (designer-patterns state) digit))
-               (on (lui:checkbox (string (char "ABCD" segment)) :id segment
-                                 :value (logbitp segment mask)))
-               (next (if on (logior mask (ash 1 segment)) (logandc2 mask (ash 1 segment)))))
-          (unless (= mask next)
-            (edit-project state (lambda () (setf (aref (designer-patterns state) digit) next))))))))
+    (let ((key (list :digit-preview digit)))
+      (lui:canvas nil :id key :width (lui:grow) :height 120
+                  :accessible-name (format nil "Digit ~D: click segments or press A, B, C, D to toggle" digit)
+                  :painter (lambda (renderer node)
+                             (paint-display state renderer (lui:element-box node)
+                                            (aref (designer-patterns state) digit) nil t)))
+      (assignment-input state digit (lui:widget-id key) (lui:previous-box key)))
+    (lui:label (format nil "On: ~A"
+                       (coerce (loop :for segment :below 4
+                                     :when (logbitp segment (aref (designer-patterns state) digit))
+                                     :collect (char "ABCD" segment)) 'string))
+               :foreground "#9baec2"))
   (values))
 
 (defun pattern-grid (state)
   "Show responsive digit cards with a live display and four independent segment switches."
   (declare (values))
   (lui:label "02 / DIGIT PATTERNS" :font-size 18 :font-weight :bold)
-  (lui:label "Switch A-D on or off for each digit. All previews share your segment shapes."
+  (lui:label "Click a segment to toggle it. Gray paths are off. With a preview focused, A-D toggle any segment."
              :width (lui:grow) :foreground "#9baec2")
   (let ((columns (max 1 (min 5 (floor (- (lui:frame-width) 48) 185)))))
     (dotimes (group (ceiling 10 columns))
@@ -381,7 +435,9 @@
   "Build a dark studio workspace that stacks its editing and sample panels on narrow windows."
   (declare (values))
   (let ((size (list (lui:frame-width) (lui:frame-height))))
-    (unless (equal size (designer-size state)) (cancel-drag state))
+    (unless (equal size (designer-size state))
+      (cancel-drag state)
+      (setf (designer-assignment-press state) nil))
     (setf (designer-size state) size))
   (let ((shortcut (project-shortcut)))
     (lui:with-toolkit (lui.toolkit:qt)

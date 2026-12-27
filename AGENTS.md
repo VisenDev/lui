@@ -1017,8 +1017,9 @@ loading Windows DLLs; the same assertions run in native Windows tests.
 `make segment-designer PLATFORM=x11` (or wayland/cocoa/win32) opens the separate
 `lui/segment-designer` application. Select segment A–D, click to append vertices,
 drag white handles, draw a replacement freehand line, or move the whole path.
-Each segment is one continuous open polyline. The ten digit rows have independent
-A/B/C/D on/off checkboxes and live previews with preserved aspect ratio. Initial
+Each segment is one continuous open polyline. Click paths in each digit preview
+to toggle its segments; gray paths remain clickable when off. A-D keys toggle
+segments in the focused preview, including overlapping or empty paths. Initial
 patterns are editable examples, not a claim of conventional numeral shapes.
 Segment Studio uses a dark, responsive workspace with a drawing grid and a live
 readability lab. Enter a project path (default `segment-design.lisp`) and use
@@ -1027,7 +1028,10 @@ Files are versioned plain Lisp data, read with evaluation and reader dispatch
 disabled and validated before replacing the current design. Saving writes a sibling
 temporary file before replacing the destination. File errors appear in the toolbar.
 Undo/Redo retain up to 100 edits during the session; a full pointer or stroke-width
-gesture is one edit, and loading is undoable. Ctrl/Command+S saves; outside text
+gesture is one edit, and loading is undoable. Segment assignments do not add undo
+steps or clear redo; assignment changes are preserved across existing undo/redo
+history, while still participating in saving and unsaved-change detection.
+Ctrl/Command+S saves; outside text
 fields, Ctrl/Command+Z undoes and Shift+Z or Ctrl/Command+Y redoes. History is not
 stored in the project. Numeric sample text accepts up to 32 digits and spaces,
 decimal points, colons or minus signs. Export print sheet writes a standalone
