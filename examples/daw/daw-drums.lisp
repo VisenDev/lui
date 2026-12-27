@@ -78,7 +78,7 @@
                  (note (hit-at (current-track session) pitch beat))
                  (active (and (playing-p session)
                               (<= beat (session-playhead session) (+ beat 1/4)))))
-            (when (lui:button (if note "●" "·") :id (list :drum pitch step)
+            (when (lui:tab (write-to-string (1+ step)) :selected-p (not (null note)) :id (list :drum pitch step)
                               :width (lui:grow) :font-size 12
                               :accessible-name
                               (format nil "~A step ~D: ~A" caption (1+ step) (if note "on" "off"))
@@ -94,14 +94,14 @@
   "Apply release activations before displaying the resulting editor position."
   (declare (values))
   (lui:row (:gap (lui:units 0.5f0) :cross-align :center)
-    (when (lui:button "<" :id :previous-bar :accessible-name "Previous bar"
+    (when (lui:button "Previous" :id :previous-bar :accessible-name "Previous bar"
                       :disabled-p (zerop (session-page session)))
       (decf (session-page session)))
-    (when (lui:button ">" :id :next-bar :accessible-name "Next bar" :disabled-p
+    (when (lui:button "Next" :id :next-bar :accessible-name "Next bar" :disabled-p
                       (>= (* 4 (1+ (session-page session)))
                           (song-beats (session-song session))))
       (incf (session-page session)))
-    ;; Keep both arrow targets stationary when the bar gains a digit.
+    ;; Keep both navigation targets stationary when the bar gains a digit.
     (lui:label (format nil "~A ~D" caption (1+ (session-page session)))
                :id :bar-position))
   (values))

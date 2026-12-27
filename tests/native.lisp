@@ -1398,7 +1398,7 @@
               :background "#81456d"
               :foreground "#ffffff"))))
       (%paint-frame renderer context)
-      (dolist (color (list "#335d91" "#81456d" (if (eq palette :dark) "#424954" "#ffffff")))
+      (dolist (color (list "#335d91" "#81456d" (if (eq palette :dark) "#343d49" "#ffffff")))
         (assert (member color fills :test #'equal)))
       (assert (member '("Preview" "#ffffff") texts :test #'equal)))))
 

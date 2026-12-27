@@ -4,9 +4,29 @@
 (defvar *backend-options* nil "Options captured by a newly created backend state.")
 (defvar *active-backend* nil "Backend state active during drawing and close guards.")
 
+(defstruct native-menu-item
+  "Backend-neutral native menu declaration; a submenu owns a typed child vector."
+  (id nil :type object-id)
+  (text "" :type string)
+  (disabled-p nil :type boolean)
+  (kind :action :type (member :action :submenu :separator))
+  (children #() :type (vector native-menu-item)))
+
+(defstruct native-menu-host
+  "Optional host-owned menu service; actions are consumed by the next frame."
+  (pending nil :type object-id))
+
+(defgeneric backend-install-menu (host items)
+  (:documentation "Publish a completed vector of NATIVE-MENU-ITEM declarations.
+An empty vector removes the application's menu. Providers own native resources."))
+(defmethod backend-install-menu ((host native-menu-host) items)
+  (declare (ignore items))
+  (values))
+
 (defstruct (backend (:constructor backend-make) (:copier backend-copy))
   "Shared surface, pacing and close state. UI contexts extend this structure."
   (renderer nil :type t)
+  (menu-host nil :type (or null native-menu-host))
   (width 0 :type real)
   (height 0 :type real)
   (input-events #() :type (vector event))

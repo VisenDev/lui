@@ -513,7 +513,11 @@ Horizontal table layout uses the shared column widths measured earlier."
     ;; Resolve individual rules before distributing the remaining space.
     (loop :for child :across children
           :do (resolve-flow-size child axis available along))
-    (when (and along (not (element-scroll-p node)))
+    ;; Scrollers may fill spare space, but must preserve overflowing content.
+    (when (and along
+               (or (not (element-scroll-p node))
+                   (> available (loop :for child :across children
+                                      :sum (element-size-on-axis child axis)))))
       (distribute-child-space children axis available))
 
     ;; Manual children do not consume flow space, but still need solved sizes.

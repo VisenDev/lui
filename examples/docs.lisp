@@ -188,7 +188,7 @@
     ("CHECKBOX" . :checkbox) ("SLIDER" . :slider)
     ("TEXT-FIELD" . :text-field) ("CELL" . :cell)
     ("LIST-ITEM" . :list-item) ("GAUGE" . :gauge) ("CANVAS" . :canvas)
-    ("PANEL" . :panel) ("ROW" . :row) ("COLUMN" . :column)
+    ("PANEL" . :panel) ("ROW" . :row) ("TOOLBAR" . :toolbar) ("COLUMN" . :column)
     ("SPACER" . :spacer) ("HR" . :hr) ("VR" . :vr)
     ("SPINNER" . :spinner) ("MENU" . :menu) ("MENU-BAR" . :menu)
     ("POPUP" . :popup) ("CONFIRM" . :confirm)
@@ -286,6 +286,11 @@
        (lui:request-frame)))
     (:spinner
      (lui:row () (lui:spinner) (lui:label "Loading")))
+    (:toolbar
+     (lui:toolbar (:collapse-width (lui:units 40))
+       (lui:button "Play")
+       (lui:button "Stop")
+       (lui:label "Controls share spacing and alignment")))
     (:menu
      (lui:menu-bar ()
        (lui:menu "File" ()

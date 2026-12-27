@@ -247,10 +247,15 @@
          (progn
            (lui:with-frame (context 1200 1400)
              (%lui.example.daw-demo:draw session))
+           (dolist (key '(:track-menu :add-menu))
+             (lui:with-frame
+                 (context 1200 1400 :events
+                          (list (lui.protocols:event-make :kind :activate :id (%lui.tests.daw::find-key context key))))
+               (%lui.example.daw-demo:draw session)))
            (lui:with-frame
                (context 1200 1400 :events
                         (list (lui.protocols:event-make
-                               :kind :activate :id (lui:widget-id :add-drums context))))
+                               :kind :activate :id (%lui.tests.daw::find-key context :add-drums))))
              (%lui.example.daw-demo:draw session))
            (assert (%lui.example.daw-drums:drum-track-p session))
            (lui:with-frame
@@ -274,7 +279,7 @@
                       ;; A forced width smaller than the padded glyph makes
                       ;; centered painting clamp to the left text inset.
                       (assert (>= (lui.protocols:box-width area)
-                                  (lui.protocols:font-text-width font "×")))
+                                  (lui.protocols:font-text-width font "Close editor")))
                       (assert (= (+ (lui.protocols:box-x area) (/ (lui.protocols:box-width area) 2))
                                  (+ (lui.protocols:box-x box)
                                     (/ (lui.protocols:box-width box) 2))))))

@@ -288,6 +288,119 @@
            :format-arguments (list name)))
   (values))
 
+(defstruct (cocoa-menu-host (:include native-menu-host))
+  "AppKit menu resources and the stable identities behind native item tags."
+  (original nil :type (or null sb-sys:system-area-pointer))
+  (items #() :type (vector native-menu-item))
+  (ids (make-array 0 :element-type t :adjustable t :fill-pointer 0) :type (vector object-id)))
+
+(fn (cocoa-select-menu (values))
+    ((target sb-sys:system-area-pointer) (selector sb-sys:system-area-pointer) (sender sb-sys:system-area-pointer))
+  "Queue a menu identity and defer callback errors to the window loop."
+  (declare (ignore target selector))
+  (when (and *cocoa-app* (cocoa-app-context *cocoa-app*))
+    (handler-case
+        (let* ((context (cocoa-app-context *cocoa-app*))
+               (host (backend-menu-host context))
+               (tag (cocoa-message sb-alien:long sender "tag")))
+          (when (and (cocoa-menu-host-p host) (<= 0 tag) (< tag (length (cocoa-menu-host-ids host))))
+            (setf (native-menu-host-pending host) (aref (cocoa-menu-host-ids host) tag))
+            (backend-request-frame context)))
+      (error (condition) (setf (cocoa-app-error *cocoa-app*) condition))))
+  (values))
+
+(sb-alien:define-alien-callable cocoa-menu-selected sb-alien:void
+    ((target cocoa-object) (selector cocoa-object) (sender cocoa-object))
+  (cocoa-with-cocoa-float-mode (cocoa-select-menu target selector sender)))
+
+(fn (cocoa-build-menu sb-sys:system-area-pointer)
+    ((host cocoa-menu-host) (items (vector native-menu-item)))
+  "Build an autoreleased menu tree; native targets only enqueue an identity."
+  (let ((menu (cocoa-message cocoa-object
+                             (cocoa-message cocoa-object (cocoa-objc-class "NSMenu") "alloc") "init")))
+    (cocoa-message cocoa-object menu "autorelease")
+    (cocoa-message sb-alien:void menu "setAutoenablesItems:" cocoa-objc-bool 0)
+    (loop :for entry :across items :do
+      (let ((item (if (eq (native-menu-item-kind entry) :separator)
+                      (cocoa-message cocoa-object (cocoa-objc-class "NSMenuItem") "separatorItem")
+                      ;; else
+                      (cocoa-message cocoa-object
+                                     (cocoa-message cocoa-object (cocoa-objc-class "NSMenuItem") "alloc")
+                                     "initWithTitle:action:keyEquivalent:"
+                                     cocoa-object (cocoa-ns-string (native-menu-item-text entry))
+                                     cocoa-object (sb-sys:int-sap 0) cocoa-object (cocoa-ns-string "")))))
+        (unless (eq (native-menu-item-kind entry) :separator)
+          (cocoa-message cocoa-object item "autorelease")
+          (cocoa-message sb-alien:void item "setEnabled:" cocoa-objc-bool
+                         (if (native-menu-item-disabled-p entry) 0 1))
+          (cond
+            ((eq (native-menu-item-kind entry) :submenu)
+             (cocoa-message sb-alien:void item "setSubmenu:" cocoa-object
+                            (cocoa-build-menu host (native-menu-item-children entry))))
+            (t
+                (cocoa-message sb-alien:void item "setTag:" sb-alien:long
+                               (vector-push-extend (native-menu-item-id entry) (cocoa-menu-host-ids host)))
+                (cocoa-message sb-alien:void item "setTarget:" cocoa-object (cocoa-app-view *cocoa-app*))
+                (cocoa-message sb-alien:void item "setAction:" cocoa-object
+                               (cocoa-selector "luiMenuSelected:")))))
+        (cocoa-message sb-alien:void menu "addItem:" cocoa-object item)))
+    menu))
+
+(fn (cocoa-application-menu sb-sys:system-area-pointer) ((original sb-sys:system-area-pointer))
+  "Preserve the application's first menu, or supply a guarded Quit action."
+  (when (plusp (cocoa-message sb-alien:long original "numberOfItems"))
+    (return-from cocoa-application-menu
+      (cocoa-message cocoa-object
+                     (cocoa-message cocoa-object original "itemAtIndex:" sb-alien:long 0) "copy")))
+  (let ((item (cocoa-message cocoa-object
+                             (cocoa-message cocoa-object (cocoa-objc-class "NSMenuItem") "alloc") "init"))
+        (menu (cocoa-message cocoa-object
+                             (cocoa-message cocoa-object (cocoa-objc-class "NSMenu") "alloc") "init"))
+        (quit (cocoa-message cocoa-object
+                             (cocoa-message cocoa-object (cocoa-objc-class "NSMenuItem") "alloc")
+                             "initWithTitle:action:keyEquivalent:"
+                             cocoa-object (cocoa-ns-string "Quit")
+                             cocoa-object (cocoa-selector "performClose:")
+                             cocoa-object (cocoa-ns-string "q"))))
+    (cocoa-message sb-alien:void quit "setTarget:" cocoa-object (cocoa-app-window *cocoa-app*))
+    (cocoa-message sb-alien:void menu "addItem:" cocoa-object quit)
+    (cocoa-message sb-alien:void item "setSubmenu:" cocoa-object menu)
+    (cocoa-message sb-alien:void quit "release")
+    (cocoa-message sb-alien:void menu "release")
+    item))
+
+(defmethod backend-install-menu ((host cocoa-menu-host) items)
+  (cocoa-with-cocoa-float-mode
+    (unless (equalp items (cocoa-menu-host-items host))
+      (let ((application (cocoa-message cocoa-object (cocoa-objc-class "NSApplication") "sharedApplication")))
+        ;; Preserve the host application's original menu for opt-out and cleanup.
+        (unless (cocoa-menu-host-original host)
+          (setf (cocoa-menu-host-original host)
+                (cocoa-message cocoa-object
+                               (cocoa-message cocoa-object application "mainMenu") "retain")))
+        (setf (fill-pointer (cocoa-menu-host-ids host)) 0)
+        (let ((menu (if (plusp (length items)) (cocoa-build-menu host items)
+                        (cocoa-menu-host-original host))))
+          ;; Keep the existing application menu (About, Services, Quit) first.
+          (when (plusp (length items))
+            (let ((app-item (cocoa-application-menu (cocoa-menu-host-original host))))
+              (cocoa-message sb-alien:void menu "insertItem:atIndex:" cocoa-object app-item sb-alien:long 0)
+              (cocoa-message sb-alien:void app-item "release")))
+          (cocoa-message sb-alien:void application "setMainMenu:" cocoa-object menu))
+        (setf (cocoa-menu-host-items host) items))))
+  (values))
+
+(fn (cocoa-close-menu (values)) ((context (or null backend)))
+  "Restore the application menu and release its retained original on every exit."
+  (when context
+    (let ((host (backend-menu-host context)))
+      (when (cocoa-menu-host-p host)
+        (backend-install-menu host #())
+        (when (cocoa-menu-host-original host)
+          (cocoa-message sb-alien:void (cocoa-menu-host-original host) "release")
+          (setf (cocoa-menu-host-original host) nil)))))
+  (values))
+
 (fn (cocoa-view-class sb-sys:system-area-pointer) (&optional accelerated)
   "Find or create the LUI view class for AppKit or accelerated OpenGL drawing."
   (let* ((name (if accelerated "LuiOpenGLView" "LuiDrawingView"))
@@ -306,6 +419,7 @@
             (bool-signature (if (member :arm64 *features*) "B@:" "c@:")))
         (unwind-protect
              (progn
+               (cocoa-install-method class "luiMenuSelected:" 'cocoa-menu-selected "v@:@")
                (cocoa-install-method class "isFlipped" 'flipped bool-signature)
                (cocoa-install-method class "acceptsFirstResponder" 'flipped bool-signature)
                (cocoa-install-method class "windowShouldClose:" 'window-should-close
@@ -501,6 +615,14 @@
                             (cocoa-pointer-buttons type (cocoa-app-buttons *cocoa-app*)))
                       :x x :y y)))))
 
+(fn (cocoa-menu-shortcut-p boolean)
+    ((application sb-sys:system-area-pointer) (event sb-sys:system-area-pointer))
+  "Let AppKit consume native menu shortcuts before translating application input."
+  (and (= 10 (cocoa-message sb-alien:unsigned-long event "type"))
+       (not (zerop (cocoa-message cocoa-objc-bool
+                                  (cocoa-message cocoa-object application "mainMenu")
+                                  "performKeyEquivalent:" cocoa-object event)))))
+
 (fn (cocoa-poll-cocoa-events (vector event)) (application view)
   "Drain native events, dispatch AppKit messages, and collect translated LUI input."
   (let ((events nil))
@@ -513,12 +635,13 @@
                          (sb-alien:extern-alien "NSDefaultRunLoopMode" cocoa-object)
                          cocoa-objc-bool 1)
           :until (cocoa-null-object-p event)
-          :do (let ((input (cocoa-event event view)))
-                (when input (push input events))
-                ;; Preserve unhandled application shortcuts and native chrome.
-                (unless (and input
-                             (= 10 (cocoa-message sb-alien:unsigned-long event "type")))
-                  (cocoa-message sb-alien:void application "sendEvent:" cocoa-object event))))
+          :do (unless (cocoa-menu-shortcut-p application event)
+                (let ((input (cocoa-event event view)))
+                  (when input (push input events))
+                  ;; Preserve unhandled application shortcuts and native chrome.
+                  (unless (and input
+                               (= 10 (cocoa-message sb-alien:unsigned-long event "type")))
+                    (cocoa-message sb-alien:void application "sendEvent:" cocoa-object event)))))
     ;; Sample physical state only after draining historical drag events.
     (when (and (logbitp 0 (cocoa-app-buttons *cocoa-app*))
                (not (logbitp 0 (cocoa-message sb-alien:unsigned-long
@@ -827,7 +950,8 @@
                                               "sharedApplication")
                    font (font-open)
                    renderer (cocoa-make-cocoa-renderer :font font)
-                   context (backend-create *backend-kind* renderer :copy #'cocoa-copy-text :paste #'cocoa-paste-text)
+                   context (backend-create *backend-kind* renderer :menu-host (make-cocoa-menu-host)
+                                           :copy #'cocoa-copy-text :paste #'cocoa-paste-text)
                    (cocoa-app-renderer *cocoa-app*) renderer
                    (cocoa-app-context *cocoa-app*) context)
              (cocoa-message cocoa-objc-bool application "setActivationPolicy:" sb-alien:long 0)
@@ -852,7 +976,8 @@
              (cocoa-run-cocoa-frames draw application context gl gpu interactive))
 
         ;; Release every owned native resource on both normal and error exits.
-        (cocoa-close-cocoa-window pool format gl gpu font)))))
+        (unwind-protect (cocoa-close-menu context)
+          (cocoa-close-cocoa-window pool format gl gpu font))))))
 
 (defmethod backend-run ((name (eql :cocoa)) draw
                         &key title width height (interactive t))

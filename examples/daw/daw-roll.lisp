@@ -3,7 +3,7 @@
   (:import-from #:%lui.example.daw-model #:note #:add-note #:note-at #:note-pitch #:note-start #:note-duration #:note-velocity #:track-notes #:song-beats #:clone-note #:clone-song)
   (:import-from #:%lui.example.daw-state #:session-song #:session-selected #:session-selection #:session-page #:session-octave #:session-view-bars #:session-snap #:session-tool #:session-duration #:session-velocity #:session-playhead #:session-gesture #:session-cycle-p #:session-cycle-start #:session-cycle-end #:session-status #:current-track #:editable-p #:playing-p #:select-notes #:clear-selection #:delete-selected #:copy-selected #:paste-notes #:duplicate-selected #:quantize-selected #:move-selected #:undo-edit #:redo-edit #:snap-beat #:edit-note #:make-gesture #:gesture-kind #:gesture-beat #:gesture-pitch #:gesture-end-beat #:gesture-end-pitch #:gesture-originals #:gesture-notes #:gesture-changed-p #:commit-gesture #:cancel-gesture #:gesture-frame-width #:gesture-frame-height)
   (:export #:draw #:pitch-name #:roll-point #:note-bounds #:handle-event
-           #:draw-lane #:track-active-p #:navigate-lane))
+           #:draw-lane #:draw-lane-space #:track-active-p #:navigate-lane))
 (in-package #:%lui.example.daw-roll)
 
 (defconstant +keyboard-width+ 58)
@@ -63,6 +63,24 @@
                          (if audible color "#637080")))
     (rectangle renderer (+ x (* (session-playhead session) scale)) y
                2 height "#f2d58b"))
+  (values))
+
+(defun draw-lane-space (session)
+  "Continue the arrangement grid through unused workspace beneath the tracks."
+  (declare (values))
+  (lui:row (:id :arrangement-space :width (lui:grow) :height (lui:grow) :gap 0)
+    (lui:spacer :width (lui:units 26))
+    (lui:canvas nil :id :empty-timeline :width (lui:grow) :height (lui:grow)
+                :painter
+                (lambda (renderer node)
+                  (let* ((box (lui:element-box node))
+                         (x (lui:box-x box))
+                         (y (lui:box-y box))
+                         (height (lui:box-height box))
+                         (scale (/ (lui:box-width box) (song-beats (session-song session)))))
+                    (rectangle renderer x y (lui:box-width box) height "#19222d")
+                    (loop :for beat :from 0 :below (song-beats (session-song session)) :by 4
+                          :do (rectangle renderer (+ x (* beat scale)) y 1 height "#2d3947"))))))
   (values))
 
 (defun draw-lane (session track index)

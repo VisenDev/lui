@@ -41,6 +41,9 @@ PASTE receives a one-argument text receiver and may complete asynchronously.
 INPUT-HANDLER returns an unconsumed event or NIL. POSTED-EVENTS run after
 the current input event, or next frame when posted outside input routing."
   (root nil :type (or null element))
+  (native-menus #() :type (vector native-menu-item))
+  (native-menu-action nil :type object-id)
+  (native-menu-ids (make-hash-table :test 'equal) :type hash-table)
   (text-mode-p nil :type boolean)
   popups
   (modal nil :type (or null element))
@@ -151,7 +154,8 @@ the current input event, or next frame when posted outside input routing."
   "Combine identity components, rejecting repeated declarations before state changes."
   (let* ((key (getf options :id site))
          (id (make-scoped-widget-id site key)))
-    (when (gethash id (context-ids *context*))
+    (when (or (gethash id (context-ids *context*))
+              (gethash id (context-native-menu-ids *context*)))
       (error 'configuration-error
              :operation :declare-widget :setting :id :value key
              :format-control
@@ -947,10 +951,17 @@ Same-context reentry signals FRAME-STATE-ERROR, including from input callbacks."
       (unwind-protect
            (progn
              (setf (context-frame-active-p context) t)
+             (clrhash (context-native-menu-ids context))
              (begin-frame context width height events)
+             (setf (context-native-menus context) #()
+                   (context-native-menu-action context)
+                   (when (backend-menu-host context)
+                     (shiftf (native-menu-host-pending (backend-menu-host context)) nil)))
              (let ((*parent* (context-root context)))
                (funcall draw)
                (end-frame context))
+             (when (backend-menu-host context)
+               (backend-install-menu (backend-menu-host context) (context-native-menus context)))
              #+lui-debug (assert (and (context-root context) (backend-ready-p context)
                           (not (context-building-p context))) ()
                      'frame-state-error :operation :call-with-frame
@@ -959,6 +970,8 @@ Same-context reentry signals FRAME-STATE-ERROR, including from input callbacks."
              (context-root context))
         (setf (context-frame-active-p context) nil)
         (unless complete
+          (when (backend-menu-host context)
+            (backend-install-menu (backend-menu-host context) #()))
           (setf (backend-ready-p context) nil
                 (context-root context) nil
                 (context-memo context) #()

@@ -36,10 +36,26 @@ class DawWebTests(unittest.TestCase):
     def click(self, name):
         self.page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
         button = self.page.get_by_role('button', name=name, exact=True)
+        routes = {
+            'New': ['File'], 'Open…': ['File'], 'Save': ['File'], 'Save As…': ['File'],
+            'Export WAV…': ['File', 'Export'],
+            'Instrument track': ['Track', 'Add track'], 'Drum track': ['Track', 'Add track'],
+            'Undo': ['Edit'], 'Redo': ['Edit'],
+        }
+        if not button.is_visible():
+            for menu in routes.get(name, []):
+                if not self.page.get_by_role('button', name=menu, exact=True).get_attribute('aria-expanded') == 'true':
+                    self.click(menu)
         expect(button).to_be_visible()
         # Accessibility mirrors sit underneath the canvas; click physical geometry.
         box = button.bounding_box()
-        self.page.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+        x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+        if button.get_attribute('aria-haspopup') == 'menu':
+            self.page.mouse.move(x, y)
+            self.page.evaluate('() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+            if button.get_attribute('aria-expanded') == 'true':
+                return
+        self.page.mouse.click(x, y)
 
     def upload(self, content, filename='browser.lisp'):
         with self.page.expect_file_chooser() as choice:
@@ -95,20 +111,29 @@ class DawWebTests(unittest.TestCase):
                 return queue(id, samples);
             };
         }""")
-        # Fixed viewport: the roll spans y=264..594, with 24 pitch rows below its ruler.
-        # Place C4 at beat 2, then move its body up two rows to D4.
-        self.page.mouse.click(25, 435)  # Left-hand C4 key: audition only.
+        # Resolve canvas geometry so menu/toolbar spacing can evolve independently.
+        toolbar = self.page.get_by_role('button', name='Draw', exact=True).bounding_box()
+        surface = self.page.locator('canvas').bounding_box()
+        # The custom-painted roll has no DOM control: its fixed 330px canvas follows the toolbar.
+        box = {'x': surface['x'] + 8, 'y': toolbar['y'] + toolbar['height'] + 4,
+               'width': surface['width'] - 16, 'height': 330}
+        row = (box['height'] - 26) / 24
+        x = box['x'] + 58 + (box['width'] - 58) * 2 / 8
+        y = box['y'] + 26 + 11.5 * row
+        self.page.mouse.click(box['x'] + 20, y)  # C4 key: audition only.
         self.page.wait_for_function('Object.keys(auditions).length === 1')
         self.page.wait_for_function('DawWeb.snapshot().players === 0')
+        self.click('Edit')
         expect(self.page.get_by_role('button', name='Undo', exact=True)).to_be_disabled()
-        self.page.mouse.click(410, 435)
+        self.page.keyboard.press('Escape')
+        self.page.mouse.click(x, y)
         self.page.wait_for_function('Object.keys(auditions).length === 2')
         self.page.wait_for_function('DawWeb.snapshot().players === 0')
-        self.page.mouse.move(410, 435)
+        self.page.mouse.move(x, y)
         self.page.mouse.down()
-        self.page.mouse.move(410, 410)
+        self.page.mouse.move(x, y - 2 * row)
         self.page.wait_for_function('Object.keys(auditions).length === 3')
-        self.page.mouse.move(420, 410)
+        self.page.mouse.move(x + 10, y - 2 * row)
         self.page.mouse.up()
         self.page.wait_for_function('DawWeb.snapshot().players === 0')
         sounds = self.page.evaluate('Object.values(auditions)')
@@ -149,10 +174,13 @@ class DawWebTests(unittest.TestCase):
     def test_edit_undo_and_mobile_layout(self):
         self.upload(PROJECT)
         expect(self.page.get_by_role('button', name='Browser tone', exact=True)).to_be_visible()
-        self.click('+ Track')
+        self.click('Instrument track')
+        self.click('Edit')
         expect(self.page.get_by_role('button', name='Undo', exact=True)).to_be_enabled()
         self.click('Undo')
+        self.click('Edit')
         expect(self.page.get_by_role('button', name='Redo', exact=True)).to_be_enabled()
+        self.page.keyboard.press('Escape')
         self.page.set_viewport_size({'width': 390, 'height': 844})
         expect(self.page.get_by_role('button', name='Play', exact=True)).to_be_visible()
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 390)

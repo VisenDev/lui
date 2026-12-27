@@ -86,10 +86,12 @@ class DocsWebTests(unittest.TestCase):
             browser = pw.chromium.launch(
                 executable_path=shutil.which("chromium-browser") or shutil.which("chromium"),
                 args=["--no-sandbox"])
-            page = browser.new_page(viewport={"width": 1050, "height": 760})
+            page = browser.new_page(viewport={"width": 1050, "height": 1200})
             try:
                 page.goto((ROOT / "build/docs.html").as_uri())
                 ui = DocsUI(page)
+                # Leave room below the longer native-menu documentation so the
+                # popup opens downward and actually occludes the baseline probe.
                 ui.search("menu-bar")
                 ui.click_widget("lui:MENU-BAR")
                 label_text = "Actions: 0"

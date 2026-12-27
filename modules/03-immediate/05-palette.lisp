@@ -48,14 +48,14 @@
 (defconstant +palette-dark+
   (if (boundp '+palette-dark+) (symbol-value '+palette-dark+)
       ;; else
-      (make-palette :control-background "#424954" :background "#292d35"
+      (make-palette :control-background "#343d49" :background "#252b34"
                     :foreground "#eeeeee" :accent "#79b8ff"
-                    :disabled "#89919d" :disabled-accent "#626c7a"
+                    :disabled "#89919d" :disabled-accent "#4a5666"
                     :disabled-surface "#343a44"
-                    :disabled-bevel-light "#424954" :disabled-bevel-dark "#242830"
-                    :window-background "#1d2026" :selection "#34465e" :border "#78818f"
-                    :outline "#aab4c3" :light "#424954" :shadow "#111318"
-                    :bevel-light "#505866" :bevel-dark "#171a20" :track "#626c7a"
+                    :disabled-bevel-light "#343d49" :disabled-bevel-dark "#242830"
+                    :window-background "#1d2026" :selection "#34465e" :border "#46515f"
+                    :outline "#aab4c3" :light "#343d49" :shadow "#111318"
+                    :bevel-light "#3d4755" :bevel-dark "#252b34" :track "#4a5666"
                     :cell-background "#23272e" :cell-foreground "#eeeeee"
                     :on-accent "#101820"))
   "Built-in immutable palette for WITH-PALETTE.")

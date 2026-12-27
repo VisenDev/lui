@@ -1,6 +1,9 @@
 (defpackage #:lui.protocols
   (:use #:cl)
   (:export #:backend-check-rates #:backend-begin-frame #:backend-run #:*backend-names* #:min-fps #:max-fps #:on-close
+           #:backend-menu-host #:backend-install-menu #:native-menu-host #:native-menu-host-pending
+           #:native-menu-item #:make-native-menu-item #:native-menu-item-id #:native-menu-item-text
+           #:native-menu-item-disabled-p #:native-menu-item-kind #:native-menu-item-children
            #:%*default-backend-function* #:%rectangle-path #:%trapezoids
            #:%typed-vector #:*active-backend* #:*backend* #:*backend-kind*
            #:*backend-options* #:*event-modifiers* #:*unit*

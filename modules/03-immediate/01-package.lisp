@@ -61,7 +61,7 @@
            #:list-item #:local-today #:lui-error #:make-context #:make-debugger-state
            #:make-edit-state #:make-element #:make-frame-statistics #:make-geometry
            #:make-palette #:make-terminal-context #:make-widget #:measure-label
-           #:memoized #:menu #:menu-bar #:menu-item #:month-days #:motif-button
+           #:memoized #:menu #:menu-bar #:menu-item #:toolbar #:month-days #:motif-button
            #:motif-checkbox #:motif-label #:motif-panel #:motif-slider
            #:motif-text-field #:object-id #:own-node-p #:page-scroll-p
            #:page-scroll-position #:paint-widget #:palette #:palette-accent

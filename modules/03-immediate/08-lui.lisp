@@ -1,5 +1,8 @@
 (in-package #:lui)
 
+(defvar *native-menu-items* nil)
+(defvar *native-menu-disabled-p* nil)
+
 (fn (run t)
     ((draw function)
      &key ((backend symbol) *backend*) ((title string) "LUI")
@@ -190,6 +193,28 @@ use a distinct :ID or WITH-KEY scope for each repeated instance."
                           ,@body
                           (container-result *parent*)))
 
+(define-widget-options toolbar (&body) (placement flow focus activation) (gap collapse-width)
+  "Group controls without a panel border, with consistent spacing and centered alignment.
+Defaults to a full-width row with half a text unit between controls. When the
+frame is narrower than :collapse-width (coordinates or UNITS), stack vertically.
+IDs remain stable across this change. Explicit layout options override defaults."
+  (let ((settings (gensym "TOOLBAR-OPTIONS"))
+        (stacked (gensym "STACKED")))
+    `(let* ((,settings ,options)
+            (,stacked (and (getf ,settings :collapse-width)
+                           (< (frame-width) (resolve-units (getf ,settings :collapse-width)))))
+            (*parent*
+             (emit-container
+              (apply #'make-element
+                     (container-options
+                      ',(gensym "TOOLBAR")
+                      (append (%without-option :collapse-width ,settings)
+                              (list :direction (if ,stacked :column :row)
+                                    :width (grow) :gap (units 0.5f0)
+                                    :cross-align (if ,stacked :start :center))))) %*toolkit*)))
+       ,@body
+       (container-result *parent*))))
+
 (define-widget-options column (&body) (placement flow focus activation) (gap)
                        "Lay out BODY vertically. Child identities are scoped to this container;
 use a distinct :ID or WITH-KEY scope for each repeated instance."
@@ -316,6 +341,9 @@ The default size is zero. For padding around children, use ROW or COLUMN."
 (define-control hr (id) ()
   "Draw a noninteractive horizontal rule, growing in width and one coordinate thick.
 :height sets thickness; :width controls length. :foreground sets its color."
+  (when *native-menu-items*
+    (vector-push-extend (make-native-menu-item :kind :separator) *native-menu-items*)
+    (return-from %hr nil))
   (apply #'declare-widget :hr style id ""
          (append options (list :width (grow) :height (fixed 1)
                                :foreground (palette-color palette :border))
@@ -1218,9 +1246,25 @@ Callbacks use ordinary MENU and MENU-ITEM controls and run on each open frame."
         ;; else
         (%button id caption appearance))))
 
+(fn (collect-native-menu (values boolean boolean object-id))
+    ((site symbol) (text string) (options list) (draw function))
+  "Evaluate menu declarations once, preserving lexical action code and scoped identities."
+  (let ((id (call-site-id site options))
+        (parent *native-menu-items*)
+        (*native-menu-items* (make-array 0 :element-type 'native-menu-item :adjustable t :fill-pointer 0))
+        (*native-menu-disabled-p* (or *native-menu-disabled-p* (not (null (getf options :disabled-p))))))
+    (setf (gethash id (context-native-menu-ids *context*)) t)
+    (call-with-key id draw)
+    (vector-push-extend
+     (make-native-menu-item :id id :text text :kind :submenu
+                            :disabled-p *native-menu-disabled-p* :children *native-menu-items*) parent)
+    (values nil nil id)))
+
 (fn (invoke-floating (values boolean boolean object-id))
     ((site symbol) (text string) (options list) (draw function) (menu boolean))
   "Resolve an expander's state, declare its trigger, and conditionally draw its body."
+  (when (and menu *native-menu-items*)
+    (return-from invoke-floating (collect-native-menu site text options draw)))
   (when (and *floating-parent*
              (not (floating-open-p *context* *floating-parent*)))
     (return-from invoke-floating (values nil nil nil)))
@@ -1294,13 +1338,22 @@ and return values match FLOATING-EXPANDER; hover opening defaults to true."
 
 (fn (invoke-menu-bar (values)) ((site symbol) (options list) (draw function))
   "Group root menus with toolkit-defined framing and keyboard cycling."
+  (when (and (getf options :native-p) (backend-menu-host *context*))
+    (let ((id (call-site-id site options))
+          (*native-menu-disabled-p* (not (null (context-modal *context*))))
+          (*native-menu-items* (make-array 0 :element-type 'native-menu-item :adjustable t :fill-pointer 0)))
+      (setf (gethash id (context-native-menu-ids *context*)) t)
+      (call-with-key id draw)
+      (setf (context-native-menus *context*)
+            (concatenate '(vector native-menu-item) (context-native-menus *context*) *native-menu-items*)))
+    (return-from invoke-menu-bar (values)))
   (let* ((id (call-site-id site options))
          (*menu-bar* id)
          (defaults (toolkit-defaults %*toolkit* :menu-bar))
          (border (getf defaults :border-p))
          (appearance (%without-option :border-p defaults))
          (layout (append (list :id id :direction :row :scroll-p nil)
-                         (widget-options options)
+                         (widget-options (%without-option :native-p options))
                          (when border appearance)
                          (list :width (grow) :padding 0 :gap 0)))
          (*parent* (if border
@@ -1311,14 +1364,27 @@ and return values match FLOATING-EXPANDER; hover opening defaults to true."
   (values))
 
 (define-widget-options menu-bar (&body) (placement flow focus appearance)
-  (gap)
+  (gap native-p)
   "Lay out root menus in a row with toolkit-defined framing (beveled in Motif).
 Accept ROW options. Direct MENU-ITEM children act as compact action buttons.
-Left/Right cycle enabled menus in this bar."
+Left/Right cycle enabled menus in this bar. :native-p T hoists the bar to a
+host-provided native menu (currently Cocoa), otherwise retaining the in-window bar.
+Native bodies are evaluated each frame, including closed submenus: use MENU,
+MENU-ITEM and HR declarations, and perform actions only when MENU-ITEM returns true.
+Disabled ancestors suppress actions. Removing the bar removes its native entries."
   `(invoke-menu-bar ',(gensym "MENU-BAR") ,options (lambda () ,@body)))
 
 (fn (%menu-item boolean) ((id object-id) (text string) &optional ((options list) nil))
   "Declare a menu action in a bar or floating pane and dismiss on activation."
+  (when *native-menu-items*
+    (setf (gethash id (context-native-menu-ids *context*)) t)
+    (let ((disabled (or *native-menu-disabled-p* (not (null (getf options :disabled-p))))))
+      (vector-push-extend (make-native-menu-item :id id :text text :disabled-p disabled) *native-menu-items*)
+      (return-from %menu-item
+        (when (and (not disabled) (null (context-modal *context*))
+                   (equal id (context-native-menu-action *context*)))
+          (setf (context-native-menu-action *context*) nil)
+          t))))
   (unless (or *floating-parent* *menu-bar*)
     (error 'configuration-error :operation :menu-item :setting :parent :value nil
            :format-control "MENU-ITEM requires a MENU-BAR, MENU, or FLOATING-EXPANDER."))

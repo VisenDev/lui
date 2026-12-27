@@ -469,13 +469,13 @@
                   (assert (>= (lui.protocols:box-x box) 0))
                   (assert (<= (+ (lui.protocols:box-x box) (lui.protocols:box-width box))
                               (+ width 0.01))))))
-             ;; A short window must still expose file actions by scrolling.
+             ;; A short window must keep its status reachable by scrolling.
              (lui:with-frame (context width 360)
                (lui:scroll-to :daw-page 0 100000)
                (%lui.example.daw-demo:draw session))
              (lui:with-frame (context width 360)
                (%lui.example.daw-demo:draw session))
-             (assert (%lui.tests.support:visible-text-p context "Export MP3"))
+             (assert (%lui.tests.support:visible-text-p context (session-status session)))
              (lui:with-frame (context width 360)
                (lui:scroll-to :daw-page 0 0)
                (%lui.example.daw-demo:draw session)))
