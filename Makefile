@@ -475,6 +475,13 @@ build/segment.html: $(DOC_SOURCES) scripts/build-web-ecl.sh scripts/build-web-ec
 test-segment-web: build/segment.html
 	$(PYTHON) tests/segment-web.py
 
+.PHONY: test-segment-web-gc
+test-segment-web-gc:
+	WEB_GC_STRESS=1 ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" PYTHON="$(PYTHON)" \
+		bash scripts/build-web-ecl.sh segment
+	WEB_GC_STRESS=1 SEGMENT_WEB_HTML=build/segment-gc-stress.html $(PYTHON) tests/segment-web.py \
+		SegmentWebTests.test_drag_add_points_and_freehand SegmentWebTests.test_mobile_layout
+
 .PHONY: test-files
 test-files:
 	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --eval '(asdf:test-system "lui/files")' \

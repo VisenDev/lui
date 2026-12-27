@@ -10,6 +10,11 @@ case ${1:-gallery} in
     *) echo 'Usage: build-web-ecl.sh [gallery|docs|backend|daw|segment]' >&2; exit 2 ;;
 esac
 export ECL_WEB_KIND=${1:-gallery}
+javascript=$build_directory/lui.js
+if [[ ${WEB_GC_STRESS:-0} == 1 ]]; then
+    javascript=$build_directory/lui-gc-stress.js
+    html=${html%.html}-gc-stress.html
+fi
 : "${ECL:=ecl}"
 : "${EMCC:=emcc}"
 : "${ECL_WASM:=$PWD/build/deps/ecl-wasm}"
@@ -62,13 +67,16 @@ fi
 if [[ $ECL_WEB_KIND == daw ]]; then
     extra_sources+=(scripts/daw-web.c --pre-js scripts/daw-web.js)
 fi
+if [[ ${WEB_GC_STRESS:-0} == 1 ]]; then
+    extra_sources+=(tests/web-gc-stress.c -Wl,--wrap=ecl_cons)
+fi
 "$EMCC" -O3 -g0 -I"$include" scripts/ecl-web.c "${extra_sources[@]}" \
     "$build_directory/liblui-web.a" "$libraries"/libecl.a \
     "$libraries"/libeclgc.a "$libraries"/libeclgmp.a \
     -lm -sSTACK_SIZE=4194304 -sALLOW_MEMORY_GROWTH=1 \
     -sBINARYEN_EXTRA_PASSES=--spill-pointers -sEXIT_RUNTIME=0 -sSINGLE_FILE=1 \
     -sEXPORTED_FUNCTIONS='["_main","_lui_callback","_lui_release","_malloc","_free"]' \
-    --pre-js scripts/ecl-web.js -o "$build_directory/lui.js"
+    --pre-js scripts/ecl-web.js -o "$javascript"
 rm -f "$build_directory/lui.wasm"
 "${PYTHON:-python3}" scripts/package-web-ecl.py \
-    --javascript "$build_directory/lui.js" --output "$html" --title "$title"
+    --javascript "$javascript" --output "$html" --title "$title"

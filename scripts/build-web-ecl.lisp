@@ -112,13 +112,15 @@
                    " -O3 -g0"))
 (proclaim '(optimize (speed 3) (debug 0) (space 0) (safety 2)))
 (defun source-target-info (source)
-  "Keep allocating DAW synthesis locals visible to the wasm conservative GC."
-  (if (and *daw-p*
-           (member source '("examples/daw/daw-model.lisp"
-                            "examples/daw/daw-audio.lisp") :test #'equal))
+  "Keep allocating Lisp locals visible to the wasm conservative GC."
+  (if (member source '("modules/04-backend/11-backend-web-font.lisp"
+                       "examples/daw/daw-model.lisp"
+                       "examples/daw/daw-audio.lisp"
+                       "examples/segment-designer.lisp") :test #'equal)
       (let ((target (copy-tree *target-info*)))
-        ;; At -O3, collecting during a full-song render can lose a live Lisp
-        ;; object even with spill-pointers. Keep this workaround demo-local.
+        ;; At -O3, font cache keys, full-song rendering and segment stroke arithmetic
+        ;; can lose live Lisp objects during GC even with spill-pointers. The browser
+        ;; regression forces collection at cons allocation, not just between frames.
         (setf (cdr (assoc 'c:*cc-optimize* target)) "-O0"
               (cdr (assoc 'c::*cc-flags* target))
               (concatenate 'string (cdr (assoc 'c::*cc-flags* target)) " -O0"))

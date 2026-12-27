@@ -315,6 +315,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | ECL browser | `make web-ecl-build` / `make web-ecl-demo`; see ECL/WebAssembly setup below for the matching host and wasm toolchain |
 | Backend isolation | `make test-modules test-backend-modules test-backend-web` |
 | Browser tests | `make test PLATFORM=web-ecl` or, after building, `python3 tests/web-ecl.py`; requires Playwright and Chromium |
+| Segment browser GC regression | `make test-segment-web-gc`; forces GC every 257 cons allocations after startup while dragging, adding points, drawing freehand, saving, and resizing. Produces a separate `build/segment-gc-stress.html`; the test hook is absent from published builds. Set `WEB_BROWSER` to a browser executable to test Brave or another Chromium browser. |
 | Docs | `make docs-pages`; `make test-docs` checks extraction, examples, and offline browser behavior; `make test-pages` checks the published app links |
 | Custom GLFW demo | `make glfw-demo`; requires Shinmera's `glfw` ASDF system, loads graphics/UI but no built-in backend module |
 | Raw Tetris demo | `make tetris-demo PLATFORM=...`; loads host backends, no immediate or retained UI; arrows move, Up/X/Z rotate, Space drops, P pauses, R restarts, Q quits |
@@ -827,7 +828,10 @@ The setup script builds the ECL runtime and collector with `-O3 -g0`, overriding
 upstream's appended `-O0` through `EMCC_CFLAGS`. Rerun `make web-ecl-toolchain`
 to upgrade an older local runtime; changed flags trigger a clean target build.
 Explicit `EMCC_CFLAGS` overrides remain supported. Application C and final
-WebAssembly also use `-O3 -g0`; Lisp uses speed 3, safety 2. Externally supplied
+WebAssembly also use `-O3 -g0`; Lisp uses speed 3, safety 2. Generated C for the
+browser font cache, DAW model/audio and segment designer is compiled with `-O0`:
+temporary cache keys and numeric objects can be lost under GC at `-O3`, even with pointer spilling.
+Keep the allocation-boundary regression when changing this workaround. Externally supplied
 ECL/GMP/GC libraries retain their toolchain settings. The pinned ECL compiler
 needs the build script's checked structure-reader expansion for both `LUI` and
 its implementation packages; browser fixtures verify wrong-type rejection.
