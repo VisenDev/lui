@@ -6,216 +6,6 @@
 (defvar *entries* nil
   "Generated public API entries, loaded before constructing the browser.")
 
-(defparameter *guides*
-  '((:start "Getting started"
-     "LUI supports immediate-mode interfaces and an optional data-driven retained UI layer on top of the same core. Its layout and widgets run on native windows, the browser, and a terminal. Load lui to register the backends for your host, then pass a drawing function to lui:run."
-     "(asdf:load-system \"lui\")
-(lui:run
- (lambda ()
-   (let ((name (lui:text-field :default-value \"Common Lisp\")))
-     (when (lui:button \"Say hello\")
-       (format t \"Hello ~A!~%\" name)))))"
-     "Load lui/core (or lui/immediate) for portable layout and widgets. Load lui/graphics for graphical measurement and painters, or lui/terminal-ui for terminal widgets. These adapters are independent of host windows. Shared backend, font and renderer generic functions live in lui.protocols; built-in implementations live in lui.backend. The aggregate lui system combines adapters with available host backends. Browser builds use ECL/Emscripten; JSCL is unsupported by the generic protocols."
-     "Backend availability depends on which systems are loaded; an explicit :backend argument selects one.")
-    (:engine "Embedding in an engine"
-     "Load lui/graphics and extend the lui.protocols:font and lui.protocols:renderer structures. Implement font-text-width, font-line-height, font-baseline and font-face, plus renderer-polygons, renderer-clip and renderer-text as methods. A backend-run method owns your loop: create backend state with backend-create :immediate, deliver dimensions and events with backend-update, prepare the surface, call backend-draw, and present. The shared backend state owns deadlines and guarded close requests."
-     "Load lui/backend to use host windows or terminal output without UI. backend-open selects raw drawing by default; loading UI does not change that choice. The draw callback reads lui.protocols:*active-backend* for its renderer, input vector and surface dimensions. For direct PDF or browser hosting with UI, pass :kind :immediate to render-pdf or web-mount. lui:run selects the immediate adapter automatically.")
-    (:enums "Symbol enumerations"
-     "lui.protocols:defenum defines self-valued symbol constants and a MEMBER type from one list. Use (:members name ... (name documentation)) and optional (:documentation text) and (:member-documentation format-string) clauses. Each constant evaluates to itself; keyword symbols are not enum declarations. The default member documentation is generated from its name."
-     "(lui.protocols:defenum status
-  (:documentation \"A local application status.\")
-  (:members ready (finished \"Work is complete.\")))"
-     "Without :package, definitions belong to the current package and exports are unchanged. Type and member symbols are name designators: their symbol names are used regardless of the input package or value. For example, a foreign-qualified member is defined as a new local constant, not included as a foreign value. Inherited or imported target names are rejected; explicitly shadow them first when local identities are intended. With (:package name defpackage-option ...), DEFENUM creates or updates the package, shadows enum names, and exports the type and constants alongside explicit extra exports. Use uninterned names to avoid reader/package collisions. Place this top-level declaration in 01-package.lisp, before IN-PACKAGE or qualified references to its exports."
-     "(lui.protocols:defenum #:state
-  (:package #:example.state (:use #:cl))
-  (:documentation \"Application states.\")
-  (:member-documentation \"State ~A.\")
-  (:members #:ready #:finished))"
-     "Identical recompilation and reload preserve the symbols. Removing enum members requires a fresh image to discard old exports, just as with ordinary package declarations. Invalid enum clauses and inherited/imported target collisions signal lui:configuration-error. Keyboard identities use this facility; lui.toolkit:builtin-toolkit covers only the five built-in identities. Toolkit registration still accepts custom symbols.")
-    (:shortcuts "Shortcuts and window close"
-     "Custom controls can inspect lui:event-modifiers (bits 0=Shift, 1=Control, 2=Alt, 3=Super/Command) and match exact chords with (lui:event-shortcut-p event lui.key:z :primary t). PRIMARY accepts Control or Super/Command; add :shift t for redo. Explicit :control, :alt and :super are also supported. Extra modifiers do not match. Existing text fields keep their editor commands; custom controls receive printable modified keys as :KEY events. Native clipboard commands match C/V in the helper. Terminal protocols may not distinguish every modifier combination, and Control-C/Control-Q remain terminal quit requests."
-     "Pass a zero-argument :on-close function to lui:run (or browser MOUNT). Returning NIL vetoes a close request; any other value allows it. Native guards run after queued input with the window context active. A guard can set application state to show a lui:confirm dialog on the next frame, return NIL, and later call lui:request-close after saving or discarding changes. CONFIRM accepts :alternate-label for a third action and returns :ALTERNATE when it is chosen. Keep returning NIL until the application is ready to close."
-     "REQUEST-CLOSE runs through the same guard and is intended for use during DRAW or a close callback, not from another thread. Forced process termination, terminal EOF and one-frame snapshots bypass confirmation. Browser tab close uses beforeunload: the browser controls the prompt, requires prior user interaction, and may omit it on some platforms. Explicit REQUEST-CLOSE disposes the mounted app; UNMOUNT remains unconditional cleanup. No callback can guarantee protection against operating-system termination.")
-    (:context-menus "Widget context menus"
-     "Every immediate widget and container accepts :context-menu. Supply a zero-argument function that declares ordinary lui:menu-item and lui:menu controls. It is evaluated on each open frame, so labels and disabled states can follow application data. Menu-item returns true on activation and dismisses the menu before your action runs. For example: (lui:button \"Track\" :context-menu (lambda () (when (lui:menu-item \"Duplicate\") (duplicate-track track))))."
-     "The default :context-menu :default searches for the closest explicitly configured widget or ancestor menu, then uses the widget's standard menu when available. :context-menu nil suppresses both the widget menu and ancestor fallback. Disabled targets do not open menus. Menus respect clipping and modal boundaries and close when their owner disappears, is disabled, or suppresses its menu. Right-click opens at the pointer; Menu or Shift+F10 opens at the focused widget. Escape, outside click, scrolling and resizing dismiss pointer menus."
-     "Native text Copy/Paste menus are default providers in this same system. Call lui:default-context-menu from a custom text menu to include those standard actions before adding your own. Text selection, password masking and asynchronous paste destination checks remain intact. Browser widgets with custom providers use LUI menus; unconfigured browser widgets retain the normal browser menu and native text-selection actions."
-     "Retained constructors accept the same :context-menu callback. For example: (lui.retained:make-button \"Track\" :context-menu (lambda () (when (lui:menu-item \"Duplicate\") (duplicate-track track)))). Change or suppress it with (setf (lui.retained:node-context-menu node) callback). Menu callbacks run after the application has declared its tree.")
-    (:retained "Retained UI"
-     "Load lui/retained alongside your backend to describe an interface as mutable structures. Call lui.retained:draw inside the callback passed to lui:run. A tree can be declared once with DEFPARAMETER and edited through typed slot accessors. LUI still solves layout and routes input each frame."
-     "(asdf:load-system \"lui\")
-(asdf:load-system \"lui/retained\")
-
-(defparameter *greeting*
-  (lui.retained:make-label \"Hello!\"))
-(defun say-hello ()
-  (setf (lui.retained:label-text *greeting*)
-        \"Hello from retained data!\"))
-
-(defparameter *ui*
-  (lui.retained:make-column :gap (lui:units 1)
-   :children
-   (cl:vector
-    *greeting*
-    (lui.retained:make-button \"Say hello\"
-                       :on-activate 'say-hello))))
-
-(lui:run (lambda () (lui.retained:draw *ui*)))"
-     "Each widget has its own standard DEFSTRUCT and constructor: MAKE-LABEL, MAKE-BUTTON, MAKE-TEXT-FIELD, MAKE-SLIDER, MAKE-COLUMN and so on. Constructors take the same required arguments in the same order as immediate controls: (make-label text &key ...), (make-radio choice text &key ...), (make-searchable-combobox choices &key ...), (make-gauge fraction &key ...) and (make-canvas commands &key ...). Remaining options are keywords. SLIME can show the arguments specific to that widget. Use SETF with LABEL-TEXT, BUTTON-ON-ACTIVATE, TEXT-FIELD-VALUE, SLIDER-MINIMUM or COLUMN-CHILDREN. Unrelated slots are absent: a button has no children or slider limits. Shared placement and appearance slots remain available through each widget's accessors. NODE is only the common base type, with no constructor or kind slot. The package nickname LUIR is available. Containers accept a single child node, a vector of nodes or a list of nodes, for example (luir:make-column :children (luir:make-label \"Hello\")); use CL:VECTOR or LIST for multiple children, and #() or NIL for no children. DRAW accepts a single root, a vector or a list of roots; NIL draws no roots. The generic NODE constructor and list-based node descriptions are retired."
-     "LUIR:BUILD expands keyword declarations into the same constructors. Containers take an option list and child forms. Leaves take ordinary constructor arguments. Use :bind to capture a widget for callbacks. A child expression can return an existing node, or :children can supply a computed collection in place of a body."
-     "(luir:build
-  (:column (:defaults (lui:make-defaults :padding (lui:units 1)))
-    (:label \"Ready\" :bind status)
-    (:button \"Hide\" :on-activate (lambda () (setf (luir:visible-p status) nil)))))"
-     "Every retained container accepts :defaults independently of BUILD. Its rules apply while drawing descendants, including later replacements, leaving their local slots unchanged. Use (setf (luir:defaults panel) settings) to change the scope or NIL to remove it."
-     "All nodes accept :visible-p, defaulting to T. Create a spinner with (luir:make-spinner :visible-p nil), then use (setf (luir:visible-p spinner) t) to show it. Hidden subtrees occupy no layout space, receive no input and schedule no animation. Their stored objects remain intact, but focus, capture and scoped LUI-owned state are cleaned up as when controls are removed. Use (setf (luir:children status) spinner) to replace any container's children, or (setf (luir:children status) (vector)) to clear it. CHILDREN applies to containers, not leaves; existing per-container accessors also remain available."
-     "Unkeyed nodes preserve their object identity when reordered within the same parent. Reconstructing an unkeyed node creates a new widget. Use :id to share identity between reconstructed nodes, and keep those keys unique among siblings. A node cannot appear twice in the same parent. Containers scope identities, so moving a node to another parent starts new state. Supply distinct DRAW :id values for separate trees in the same scope."
-     "Value slots update automatically to the current control result before any callbacks run, even without ON-CHANGE. Retained value slots have sensible defaults even before the first DRAW: text fields and searchable comboboxes use the empty string, sliders use 0, checkboxes use NIL (unchecked), radio controls use NIL (initial selection), and date pickers use NIL (no date). A submit callback can read current values directly. Omitting :value uses scoped LUI-owned state initialized by DEFAULT-VALUE. Supplying :value or assigning the value slot supplies an application value, including NIL and assignments equal to the current value. Use luir:use-owned-value to return to scoped LUI-owned state without resetting it. Automatic write-back preserves ownership, including NIL results. A node shared across scopes exposes its last drawn value. Explicit boolean settings override inherited defaults, even when NIL. Visibility, scrollbar display, keyboard focus eligibility and table-cell clipping default to T; other flags default to NIL. Predicate accessors never return an inheritance marker. Other optional slots use NIL to restore defaults. Removing a control for a completed frame releases its owned state. lui:units returns a typed deferred amount, so (lui:units 1) works in padding and other dimensions even when the tree is built at load time. The active backend resolves it during declaration without changing the stored value. Width and height accept numbers, units, or sizing policies such as (lui:grow) and (lui:fixed (lui:units 4)). FIT and GROW bounds also accept units. Plain numbers remain backend coordinates; use lui:resolve-units explicitly when numeric arithmetic is needed."
-     ":on-activate takes a zero-argument function; :on-change receives the new value. Either may be a symbol: SYMBOL-FUNCTION is looked up at dispatch, so redefinitions affect existing nodes. DRAW queues callbacks during traversal, then invokes them in order after successful traversal and requests another frame. Callbacks may update slots or replace children; changes appear next frame. Traversal errors discard queued callbacks, and callback errors stop dispatch without undoing earlier edits."
-     "The module has no additional core dependencies. Browser application builds must explicitly include it. Structures avoid decoding list nodes during drawing; this is not a cross-backend performance guarantee.")
-    (:debug "Debugger"
-     "Show debugger opens this window's layout debugger. Close dismisses it. Each window owns its debugger state."
-     "The tree shows the previous completed application frame. Click a row for details; - / + collapses or expands containers. Tree and details scroll independently. Debugger controls are excluded from their own tree."
-     "Hover a tree row to outline bounds in orange and clipping in cyan. Highlights pass input through. Offscreen and clipped badges describe visibility, rather than errors."
-     "Selecting a tree row gives its properties more height. Drag the top edge of the properties pane up or down to resize it. Drag it to the bottom, click ×, or click the selected row again to close the pane. With the divider focused, Up and Down adjust its height, Home enlarges it, and End closes it. Read the property names on the left and their current values on the right. Compare Bounds with Clip to see how much of a widget is visible, or compare Width and Height with Bounds to see the result of its sizing rules."
-     "Drag the left edge to resize the debugger. From the keyboard, Tab to its rail and use Left/Right to adjust the width or Home/End to choose its minimum or maximum."
-     "(asdf:load-system \"lui/debug\")
-;; Inside an ordinary draw callback:
-(when (lui:button \"Show debugger\" :id :debug)
-  (lui:set-debugger-enabled t))"
-     "Call lui:set-debugger-enabled on an action. lui:debugger-enabled-p reads the current context; both APIs also accept an explicit context. Stable IDs preserve inspection across frames; anonymous nodes use position-based identity, and vanished selections are cleared.")
-    (:frames "Frames and state"
-     "Widget values are retained by default. Use :default-value to initialize a field, checkbox, slider, combobox, or date picker once. Use :value when your application model owns the value instead. A drawing function still declares the interface every frame; layout nodes remain frame-local."
-     "(defun make-counter ()
-  (let ((count 0))
-    (lambda ()
-      (lui:label (format nil \"Count: ~D\" count))
-      (when (lui:button \"Increment\" :id :increment)
-        (incf count)))))"
-     "Widget macros, including containers and labels, generate stable call-site IDs. In loops use :id with a stable item key (numbers are valid), or WITH-KEY around a reusable group. Default IDs are scoped to the enclosing container and WITH-KEY group. Index keys follow positions; stable item keys follow reordered items. Duplicate resolved IDs are errors. Removing a widget for a completed frame releases its state; recompiling its call site creates a fresh identity."
-     "lui:frame-time returns this frame's clock snapshot. lui:request-frame schedules another redraw, optionally after a delay in seconds. Prefer requesting a deadline for timers over a busy loop; idle windows redraw at :min-fps (default 1). Set :max-fps (default 240) on lui:run to cap active rendering. Input wakes the window and explicit deadlines support animations.")
-    (:positioning "Manual positioning"
-     "Automatic widgets participate in row or column layout. Manual widgets do not change sibling positions or FIT container sizes. Their content is still measured, so a button can fit its text without automatic placement."
-     "Use :position :absolute with :offset-x and :offset-y for coordinates relative to the immediate parent's padded content origin. This form moves with ancestor scrolling. Use :position :fixed with the same offsets for fixed logical client-surface coordinates. Both forms obey ancestor clipping; parent-scroll-position exposes the current parent's scroll offsets for explicit compensation."
-     "To reserve space, give an ordinary automatic container a size and put manual widgets inside it. Moving a manual child does not change that reserved space."
-     "(lui:column (:height (lui:fixed (lui:units 8)))
-  (lui:button \"Manual inside a reserved region\"
-    :position :absolute
-    :offset-x (lui:units 2) :offset-y (lui:units 1)))
-(lui:label \"I follow the reserved region\")")
-    (:widgets "Controls and options"
-     "Buttons return true when activated. Value controls return their value and a changed flag; their resolved ID is the third value. With :value, assign the returned value back to your model. With :default-value or no value option, LUI retains it. Tabs, cells, and list items accept :selected-p for visible selection. Panels contain other declarations."
-     "(lui:panel (:padding (lui:units 1))
-  (setf enabled (lui:checkbox \"Enabled\" :id :enabled :value enabled))
-  (setf volume
-        (lui:slider :id :volume :value volume :minimum 0 :maximum 1))
-  (lui:button \"Save\" :id :save :disabled-p (not enabled)))"
-     "Wrap declarations in (lui:with-defaults settings ...) to share typed options across nested widgets or retained draws. For example, (lui:with-defaults (lui:make-defaults :gap 4 :padding 2) (lui:column () (lui:label \"Name\") (lui:text-field :padding 0))). Only widgets accepting an option consume it. The scope adds no layout element."
-     "Pass styling and layout keywords directly to controls, or group them before a container body. Use :options for a computed property list. Explicit keywords take precedence. An omitted option inherits the nearest applicable subtree setting, then the toolkit default; an explicit NIL remains an explicit value. Common settings include :width, :height, :padding, :foreground, :background, :font-size, and :disabled-p."
-     "Canvas commands provide shared drawing primitives. A custom :painter takes the same renderer and layout element on the desktop and in the browser.")
-    (:menus "Menus and floating content"
-     "MENU-BAR groups root menus and direct MENU-ITEM actions. Direct actions use compact menu styling with hover feedback and activate like buttons. MENU opens on click or hover and may contain MENU-ITEM actions, separators, or nested menus. Selecting an action closes the chain. Disabled items are skipped by keyboard navigation."
-     "(lui:menu-bar ()
-  (lui:menu \"File\" ()
-    (when (lui:menu-item \"New\") (new-document))
-    (lui:menu \"Export\" ()
-      (when (lui:menu-item \"PDF\") (export-pdf))))
-  (when (lui:menu-item \"Customers\") (show-customers)))"
-     "Up/Down and Home/End move among enabled items. Right opens a submenu; Left returns to its parent or changes the root menu. Escape closes one level. Tab leaves the menu, and clicking outside dismisses it."
-     "FLOATING-EXPANDER accepts arbitrary content, including value controls that stay open while edited. Nest expanders to open child panes beside their parent. Set :open-on-hover-p to enable hover opening; :popup-width and :popup-height constrain the pane. The body is evaluated only while open, with its IDs scoped to the trigger. Menus and expanders return open state, changed flag, and resolved ID."
-     "SPINNER is a noninteractive loading indicator. Declare it while work is pending; it schedules its own animation frames. :disabled-p pauses it, and removing it stops its redraw requests. Use :foreground, :width, and :height to customize it.")
-    (:dialogs "Messages and confirmations"
-     "POPUP queues a message once and redraws it until OK or Escape. Call it in response to an error on the UI thread, inside the target window's frame context. Messages are queued in order and capture the current toolkit and palette."
-     "(lui:popup \"Could not save the file.\" :title \"Save failed\")"
-     "CONFIRM is immediate mode: declare it every frame while awaiting the user's decision. It returns NIL while waiting, :CONFIRM when accepted, or :CANCEL on Cancel or Escape. Stop declaring it after a decision. Declare at most one confirmation per frame; queued messages wait behind it."
-     "(when deleting-p
-  (case (lui:confirm \"Delete this order?\" :confirm-label \"Delete\")
-    (:confirm (setf deleting-p nil) (delete-order order))
-    (:cancel (setf deleting-p nil))))"
-     "Both are modal overlays inside the current window. Outside clicks do nothing, Tab cycles inside the dialog, and previous focus is restored on close. Confirmations initially focus Cancel. Omission closes a confirmation without generating an answer. Long messages scroll independently of the title and action buttons. Dialog text remains selectable for copying error details.")
-    (:layout "Layout and scrolling"
-     "Rows arrange children horizontally; columns arrange them vertically. A fixed size uses backend coordinates, grow distributes available space, and fit measures content. Use lui:units for spacing that adapts to terminal cells and graphical pixels."
-     "(lui:row (:width (lui:grow)
-           :height (lui:grow) :gap (lui:units 1))
-  (lui:panel (:id :navigation
-              :width (lui:fixed (lui:units 24))
-              :height (lui:grow)
-              :scroll-p t :scrollbar-p t)
-    (lui:label \"Navigation\"))
-  (lui:panel (:width (lui:grow) :height (lui:grow))
-    (lui:label \"Content\")))"
-     "All layout containers (row, column, panel, table, table-row and table-cell) accept :clickable-p, :disabled-p and :accessible-name. Browser actions use :accessible-name, falling back to the declared ID. Disabled descendants block ancestor clicks while their enabled children remain interactive. Every container returns two values: activation and its resolved ID; BODY values are discarded. Clickable containers activate on primary-button release over the captured target, or Enter/Space after Tab focus. Their hit area includes padding, gaps and passive descendants, clipped to visible bounds. The deepest interactive child wins; activation never bubbles. :disabled-p disables only the container and blocks clicks through to clickable ancestors; children remain independently enabled. Clicks preserve keyboard focus by default. Keyboard focus gets an outline graphically and underlining in the terminal."
-     "(lui:table (:column-gap 12)
-  (when (lui:table-row (:id customer-id :clickable-p t)
-          (lui:table-cell () (lui:label customer-name))
-          (lui:table-cell () (lui:label customer-email)))
-    (open-customer customer-id)))"
-     "Retained containers share this behavior: :on-activate implies clickability; :clickable-p t enables it without a callback. Callbacks take no arguments and run after successful DRAW traversal, so edits appear next frame. Each container exposes mutable CLICKABLE-P, DISABLED-P and ON-ACTIVATE accessors."
-     "(luir:make-table-row
- :id customer-id
- :on-activate (lambda () (open-customer customer-id))
- :children
- (vector
-  (luir:make-table-cell :children (luir:make-label customer-name))
-  (luir:make-table-cell :children (luir:make-label customer-email))))"
-     "In a table, :gap separates rows and :column-gap separates columns. Cell :padding insets the widgets inside that cell."
-     "(lui:table (:gap 8 :column-gap 12)
-  (lui:table-row ()
-    (lui:table-cell (:padding 4)
-      (lui:label \"Name\"))
-    (lui:table-cell (:padding 4)
-      (lui:label \"Status\"))))"
-     "lui:spacer reserves empty space without painting. Use (lui:spacer :width (lui:grow)) in a row, or :height (lui:grow) in a column, to push siblings apart. Use fixed sizes for explicit spacing. (lui:hr) and (lui:vr) draw horizontal and vertical rules; their long axis grows, their thickness defaults to one backend coordinate, and :foreground overrides the palette border color. Container :padding reserves an inner content area. Built-in graphical panels default to 2 units of padding so child backgrounds do not cover their borders. Explicit :padding takes precedence, including zero for edge-to-edge contents. Custom toolkits can set :panel-options, for example (:padding 3), without changing ordinary controls or terminal layout. :gap separates children; :align controls the main axis and :cross-align controls the other axis. :clip-p clips children to the padded content area. Panels scroll by default; :scroll-p NIL disables it. Other containers opt in with :scroll-p T, using the same clipping rules."
-     "All scrolling layout containers show a vertical scrollbar by default when their contents overflow. :scrollbar-p NIL hides it; :scrollbar-width customizes the reserved track width in backend coordinates. The default is 12 graphical pixels or one terminal cell. Drag the thumb to move continuously, or click the track above/below it to page by a viewport. Wheel scrolling supports momentum; nested scrollers pass unused motion to an ancestor."
-     "A scrolling viewport needs a bounded size. Use :height (lui:grow) on a top-level panel to fit the available window height and scroll excess content. A panel can scroll with its default call-site ID. Nested scrollers pass wheel input to an ancestor when they cannot scroll further. lui:previous-box exposes completed geometry; lui:scroll-position and scroll-to support application-controlled navigation. Virtualize very large lists instead of declaring every row.")
-    (:toolkits "Toolkits"
-     "The module packages are lui.protocols, lui.key, lui.toolkit, lui.font, lui, lui.backend and lui.retained. Application controls, layout, palettes, toolkit registration, widget drawing, debugger and terminal UI helpers live in lui. Generic font, renderer and backend operations live in lui.protocols, with all protocol operations named by their protocol prefix. Platform implementations, browser hosting and PDF output live in lui.backend. Load optional graphical, terminal, debugger or platform systems before calling their APIs. Built-in defaults such as lui:*qt-defaults* remain independent of palette selection. Choose a toolkit below the heading to try its widgets independently of the page style."
-     "(lui:with-toolkit (lui.toolkit:motif)
-  (lui:button \"OK\" :id :ok))
-(lui:with-toolkit (lui.toolkit:garnet)
-  (lui:label \"A different toolkit\"))"
-     "lui:with-toolkit chooses defaults and control implementations for a lexical drawing scope. Nested scopes restore the previous toolkit. Built-in toolkit identities are self-valued constants: lui.toolkit:glass, lui.toolkit:motif, lui.toolkit:garnet, lui.toolkit:macos and lui.toolkit:qt. Use lui:with-palette with lui:+palette-ocean+ to apply a built-in color theme without changing geometry. The :palette widget option accepts the same palette objects and preset names as lui:with-palette (raw role plists stay inside toolkit configuration); panel palettes also scope their children. Explicit widget colors take precedence. lui:available-palettes lists the presets. lui:current-toolkit returns the current identity; lui:toolkit-defaults exposes its inherited options."
-     "The lui.toolkit package isolates self-valued toolkit identities, just as lui.key isolates keyboard identities. Toolkit registration and palette objects remain in lui. Palette constants hold immutable palette objects, and keyword palette names remain supported. Custom toolkits register defaults, a parent, control overrides, and shared geometry and painting callbacks. Use lui:register-toolkit for registration or lui:define-toolkit for explicit control aliases, for example (lui:define-toolkit :custom *defaults* (lui:button custom-button) (lui:panel custom-panel)). Alias order has no meaning; malformed mappings and duplicate local names are rejected. Backend implementations may approximate optical effects differently: X11 and Wayland share the OpenGL renderer through GLX/EGL, while Cocoa uses whole-window material.")
-    (:input "Input and inspection"
-     "Tab and Shift-Tab move keyboard focus. Enter and Space activate a focused button, checkbox, or tab; Space inserts a space in an editor. Pointer clicks do not display a keyboard focus ring. Arrow keys navigate tabs."
-     "When implementing a draggable control, handle :cancel by clearing its drag state. event-buttons reports the physical buttons on pointer motion when the backend knows them. Zero means all buttons are up, bit 0 means primary, bit 1 means secondary, and NIL means unknown."
-     "Keycodes are self-valued constants in lui.key: use (lui:key-pressed-p lui.key:enter), rather than keyword keycodes. Enter remains observable while activating a focused control. Key polling is independent of focus and event consumption. lui.key:key is the key type; lui.key:char->key and lui.key:key->char provide US-layout character conversions. Always qualify key constants with lui.key:."
-     "Native labels and editors support double-click word selection and triple-click paragraph selection (paragraphs end at newlines). Dragging after a repeated click extends by that unit. A label drag may start in nearby empty space inside its containing layout, including below the text. Right-click opens Copy/Paste using the same toolkit menus as application menus; Paste is disabled for labels and Copy requires a selection. Escape or an outside click dismisses the menu. Pass :context-menu-p nil to lui:run to disable LUI context menus for that window. Ctrl-C/V (Command-C/V on macOS) use the system clipboard; Ctrl-Y remains the editor kill-buffer command."
-     "Text editing uses Readline shortcuts: Ctrl-A/E move to the beginning/end, Ctrl-B/F move by character, Alt-B/F move by word, Ctrl-D deletes, Ctrl-H backspaces, Ctrl-K/U/W kill text, and Ctrl-Y yanks it. Ctrl-Shift-A or Command-A selects all where supported. Ctrl-D does not quit."
-     "Load the optional lui/debug system and call (lui:set-debugger-enabled t) on a toggle action in your drawing function to attach a debugger to the current context. It displays the completed application tree, bounds, clipping, sizing, style, and text. Call (lui:set-debugger-enabled nil) to close it. Debugger nodes are excluded from its own tree."
-     "Clipboard and IME completeness vary by backend; full text shaping is not implemented. Native Wayland, X11, Windows, Cocoa, browser canvas, and raw terminal input use their own platform facilities. Check the project's current test matrix before assuming an untested platform configuration is verified.")
-    (:fonts "Loading native fonts"
-     "Load lui/native or a native backend to install native font methods. For example, load lui/x11 or lui/wayland on Linux. Font configuration and generic methods belong to lui.protocols, which is already available with lui/core. Loading core alone does not install a native font provider or window backend."
-     "On Linux, start with the ordinary run call after loading the backend; font discovery is automatic. The native system loads font-discovery on Linux only. Fontconfig must be available for its system matching fallback; configured file and directory lookup still works when that matching is unavailable."
-     "(lui:run (lambda () (lui:label \"Hello world\")) :backend :x11)"
-     "Load lui/font for native font discovery, TrueType parsing, metrics and outlines without host backends or UI. Native backends load it automatically. Font configuration belongs to lui.font; backend-neutral font contracts remain in lui.protocols. Native font lookup first checks specific filenames directly in configured directories, then searches their subdirectories. On Linux it also searches /usr/share/fonts/, /usr/share/Fonts/, /usr/local/share/fonts/, ~/.fonts/, and $XDG_DATA_HOME/fonts/ (default ~/.local/share/fonts/). Fonts under TTF/ are found automatically, including /usr/share/Fonts/TTF/. No font setup is needed when a supported font is installed there. For fonts elsewhere, add a search root before calling lui:run. Linux paths are case-sensitive; use the actual path casing."
-     "(pushnew #p\"/usr/share/Fonts/TTF/\"
-         lui.font:*font-directories* :test #'equal)
-(lui:run (lambda () (lui:label \"Hello world\")) :backend :x11)"
-     "Use the directory that actually exists on your machine. The default candidate names include DejaVuSans.ttf, DejaVuSans-Bold.ttf, DejaVuSansMono.ttf, and DejaVuSansMono-Bold.ttf, as well as Liberation and Arial/Courier alternatives. Inspect lui.font:*font-names* for the complete mapping. If filename search finds nothing, Linux uses the font-discovery library and Fontconfig to match installed fonts by family and weight, accepting only standalone TrueType files readable by LUI. Set lui.font:*font-discovery-p* to NIL to disable this step. LUI does not load or call font-discovery on macOS, where its CoreText backend can crash; directory search and explicit overrides remain available there. Windows also keeps directory search. For other filenames on those platforms, set *font-names* or provide explicit file overrides below. You can instead set the LUI_FONT_DIR environment variable before starting Lisp to add one search directory."
-     "Lookup order: *font-path* then LUI_FONT override the base face. Otherwise each family/weight checks *font-paths*, direct candidate filenames, recursive directory candidates, then Linux system discovery. Explicit paths are authoritative: a missing override is an error, not a request to substitute a different font. The directory example above is optional for standard Linux locations."
-     "To select a specific base TrueType file, bind lui.font:*font-path* around the entire lui:run call, or SETF it before opening the window. Check the file with PROBE-FILE first; NIL means that path was not found. LUI_FONT is the equivalent environment variable, used when *font-path* is NIL."
-     "(probe-file #p\"/usr/share/Fonts/TTF/DejaVuSans.ttf\")
-(let ((lui.font:*font-path*
-        #p\"/usr/share/Fonts/TTF/DejaVuSans.ttf\"))
-  (lui:run (lambda () (lui:label \"Hello world\")) :backend :x11))"
-     "The base override covers normal sans-serif text only. Bold and monospace faces are resolved separately when requested, so configure their directory too, or supply explicit family/weight overrides in lui.font:*font-paths*. This is an association list whose keys are (family weight) lists and whose values are file pathnames or strings. For example, after loading the backend:"
-     "(setf lui.font:*font-paths*
-      '(((:sans-serif :normal) .
-         #p\"/usr/share/Fonts/TTF/DejaVuSans.ttf\")
-        ((:sans-serif :bold) .
-         #p\"/usr/share/Fonts/TTF/DejaVuSans-Bold.ttf\")
-        ((:monospace :normal) .
-         #p\"/usr/share/Fonts/TTF/DejaVuSansMono.ttf\")
-        ((:monospace :bold) .
-         #p\"/usr/share/Fonts/TTF/DejaVuSansMono-Bold.ttf\")))"
-     "Replace these paths with existing TrueType files. A No TrueType font for (:SANS-SERIF :NORMAL) error means the base search found no candidate; the same error for another family/weight identifies the additional face to configure. Configure fonts before opening a window and reopen it after changes: faces are cached for the window lifetime. lui:run manages opening and closing its fonts; applications normally do not need to call font-open themselves. Browser fonts use browser font families, and terminal fonts are chosen by the terminal emulator; these native file settings do not change either.")
-    (:backends "Backends and running"
-     "Native: load lui/wayland or lui/x11 on Linux, lui/win32 on Windows, or lui/cocoa on macOS. X11 uses GLX and Wayland uses EGL with the shared OpenGL renderer; Windows and macOS use native drawing/compositing APIs. Font lookup searches lui.font:*font-directories* using the family/weight filenames in lui.font:*font-names*. LUI_FONT_DIR adds a preferred search directory. After direct matches, lookup searches subdirectories and the standard Linux system/user font roots, then uses font-discovery/Fontconfig on Linux if needed. Pass a TrueType path to font-open or set lui.font:*font-path* (or LUI_FONT) to override the base face, and set lui.font:*font-paths* for additional family/weight faces. The offscreen OpenGL system also supports rendering tests."
-     "Browser: compile applications with ECL/Emscripten for static web hosting. JSCL is unsupported by the structure-specialized generic protocols. The web backend uses a high-DPI canvas for widgets and selectable HTML text for visible labels. Use make docs for the native docs browser, make docs-html for a standalone ECL/WebAssembly build/docs.html, and make docs-pages to publish a landing page with separate demo/, docs/, and daw/ links for hosting."
-     "Terminal: load lui/terminal for the backend and lui/terminal-ui for widgets. Uncursed handles terminal cells, Unicode widths, colors, input decoding, and incremental output; LUI maps widgets and events onto it. UI snapshots use lui:render-terminal and require lui/terminal-ui. Terminal coordinates are cells; graphical coordinates are pixels."
-     "Build commands use GNU Make, Bash, and SBCL. Python is used by the existing integration tests and local web server. make test PLATFORM=core runs portable checks; native, gl, and platform-specific targets cover additional paths. See AGENTS.md for configuration, source registry setup, and platform validation guidance.")))
-
 (defstruct browser
   (demo (%lui.example.demo:make-demo) :type function)
   (demo-p nil :type boolean)
@@ -226,12 +16,10 @@
   (text "Edit this example" :type string) (value 0.4 :type real)
   (tab :one :type symbol) (item :one :type symbol)
   (circles '((4 4)) :type list)
-  (sample lui.toolkit:qt :type symbol)
   (toolkit lui.toolkit:qt :type symbol)
   (palette :default :type symbol)
   (entries #() :type vector)
   (packages nil :type list)
-  (guide :start :type (or null symbol))
   (symbols-p nil :type boolean)
   (package nil :type (or null string))
   (query "" :type string)
@@ -323,37 +111,6 @@
                   :height (lui:grow) :scroll-p (not (lui:page-scroll-p))
                   :padding (lui:units 1)
                   :gap (lui:units 0.5) :opacity 1 :frost 0)
-    (lui:label "Guides")
-    (dolist (guide *guides*)
-      (when
-          (lui:list-item
-           (if (< (lui:frame-width) (lui:resolve-units (lui:units 105)))
-               (case (first guide)
-                 (:start "Start") (:retained "Retained UI") (:debug "Debugger")
-                 (:frames "Frames") (:positioning "Positioning")
-                 (:widgets "Controls") (:layout "Layout")
-                 (:menus "Menus") (:dialogs "Dialogs")
-                 (:toolkits "Toolkits") (:input "Input")
-                 (:backends "Backends")
-                 (otherwise (second guide)))
-
-               ;; else
-               (second guide))
-           :id (list :docs-guide (first guide))
-           :width (lui:grow)
-           :selected-p (eq (browser-guide state) (first guide)))
-        (setf (browser-guide state) (first guide)
-              (browser-symbols-p state) nil)
-        (lui:scroll-to :docs-detail 0 0)))
-    (when
-        (lui:list-item
-         "Live widgets"
-         :id '(:docs-guide :previews)
-         :width (lui:grow)
-         :selected-p (eq (browser-guide state) :previews))
-      (setf (browser-guide state) :previews
-            (browser-symbols-p state) nil)
-      (lui:scroll-to :docs-detail 0 0))
     (lui:label "API reference")
     (dolist (package (cons nil (browser-packages state)))
       (when
@@ -362,9 +119,8 @@
            :id (list :docs-package package)
            :width (lui:grow)
            :selected-p
-           (and (null (browser-guide state))
-                (equal package (browser-package state))))
-        (setf (browser-guide state) nil (browser-package state) package
+           (equal package (browser-package state)))
+        (setf (browser-package state) package
               (browser-symbols-p state) t)
         (update-matches state)))))
 
@@ -376,7 +132,6 @@
                    (integerp (second id)) (null (cddr id))
                    (member (second id) (browser-matches state)))
           (setf (browser-selected state) (second id)
-                (browser-guide state) nil
                 (browser-symbols-p state) nil)
           (lui:scroll-to :docs-detail 0 0)
           (when (lui:page-scroll-p)
@@ -422,8 +177,7 @@
              :width (lui:grow)
              :height (lui:fixed height)
              :font-family :monospace :selected-p
-             (and (null (browser-guide state))
-                  (= index (browser-selected state)))))
+             (eql index (browser-selected state))))
       (lui:spacer :height (lui:fixed (- total (if (plusp end)
                                                   (+ (third (aref rows (1- end)))
                                                      (fourth (aref rows (1- end))))
@@ -592,26 +346,6 @@
           (lui:label "Second child")
           (lui:label "Third child")))))
 
-(defparameter *toolkits*
-  '(lui.toolkit:glass lui.toolkit:motif lui.toolkit:garnet lui.toolkit:macos lui.toolkit:qt))
-
-(defun toolkit-sample (state toolkit)
-  (lui:with-toolkit (toolkit)
-    (lui:panel (:width (lui:grow) :padding (lui:units 1) :gap
-                       (lui:units 1)
-                       :opacity 1)
-      (lui:label (case toolkit
-                   (lui.toolkit:macos "macOS")
-                   (lui.toolkit:qt "Qt")
-                   (otherwise (string-capitalize toolkit))))
-      (when (lui:button "Try this button" :id :docs-sample-button)
-        (incf (browser-clicks state)))
-      (setf (browser-checked-p state)
-            (lui:checkbox
-             "Enable the example"
-             :id :docs-sample-check :value (browser-checked-p state)))
-      (lui:label (format nil "Button clicks: ~D" (browser-clicks state))))))
-
 (defun entry-preview-kind (entry)
   (when (string= (getf entry :package) "lui")
     (cdr (assoc (getf entry :name) *preview-kinds* :test #'string-equal))))
@@ -620,63 +354,28 @@
   (lui:panel (:id :docs-detail :width (lui:grow) :height (lui:grow)
                   :scroll-p (not (lui:page-scroll-p)) :padding (lui:units 1) :gap (lui:units 1)
                   :opacity 1 :frost 0)
-    (cond
-      ((eq (browser-guide state) :previews)
-       (lui:label "Interactive widgets and containers"
-                  :width (lui:grow) :font-weight :bold)
-       ;; Related API entries share one example in the combined gallery.
-       (dolist (kind (remove-duplicates (mapcar #'cdr *preview-kinds*) :from-end t))
-         (preview state kind)))
-      ((browser-guide state)
-       (let ((guide (assoc (browser-guide state) *guides*)))
-         (lui:label (second guide)
-                    :width (lui:grow) :font-weight :bold)
-         (when (eq (browser-guide state) :toolkits)
-           (lui:row (:width (lui:grow) :gap (lui:units 0.5))
-             (dolist (name *toolkits*)
-               (when (lui:tab
-                      (case name
-                        (lui.toolkit:macos "macOS")
-                        (lui.toolkit:qt "Qt")
-                        (otherwise (string-capitalize name)))
-                      :id (list :docs-sample name)
-                      :selected-p (eq name (browser-sample state)))
-                 (setf (browser-sample state) name))))
-           (toolkit-sample state (browser-sample state)))
-         (when (eq (browser-guide state) :debug)
-           (when
-               (lui:button
-                "Open debugger"
-                :id :docs-open-debug :disabled-p (lui:debugger-enabled-p))
-             (lui:set-debugger-enabled t)))
-         (dolist (paragraph (cddr guide))
-           (lui:label paragraph
-                      :id paragraph :width (lui:grow)
-                      :font-family
-                      (if (and (plusp (length paragraph))
-                               (char= (char paragraph 0) #\())
-                          :monospace :sans-serif)))))
-      (t
-       (let ((index (browser-selected state)))
-         (if index
-             (let ((entry (aref (browser-entries state) index)))
-               (lui:label (entry-title entry)
-                          :width (lui:grow) :font-weight :bold)
-               (lui:label (string-downcase (symbol-name (getf entry :kind :function))))
-               (lui:label (or (getf entry :signature) "")
-                          :width (lui:grow) :font-family :monospace)
-               (lui:label (or (getf entry :documentation)
-                              "No docstring is available for this entry.")
-                          :width (lui:grow))
-               (let ((kind (entry-preview-kind entry)))
-                 (when kind (preview state kind))))
-             (lui:label "Choose an API entry from the list.")))))))
+    (let ((index (browser-selected state)))
+      (if index
+          (let ((entry (aref (browser-entries state) index)))
+            (lui:label (entry-title entry)
+                       :width (lui:grow) :font-weight :bold)
+            (lui:label (string-downcase (symbol-name (getf entry :kind :function))))
+            (lui:label (or (getf entry :signature) "")
+                       :width (lui:grow) :font-family :monospace)
+            (lui:label (or (getf entry :documentation)
+                           "No docstring is available for this entry.")
+                       :width (lui:grow))
+            (let ((kind (entry-preview-kind entry)))
+              (when kind (preview state kind))))
+
+          ;; else
+          (lui:label "Choose an API entry from the list.")))))
 
 (defun search-reference (state)
   (lui:label "Search API")
   (let ((query (lui:text-field :id :docs-search :value (browser-query state) :width (lui:grow))))
     (unless (equal query (browser-query state))
-      (setf (browser-query state) query (browser-guide state) nil
+      (setf (browser-query state) query
             (browser-symbols-p state) t)
       (update-matches state)))
   (lui:label (format nil "~D API entries" (length (browser-matches state)))))
@@ -698,7 +397,7 @@
                          :opacity 1 :frost 0 :radius 0
                          :padding (lui:units 1) :gap (lui:units 1))
         (lui:row (:width (lui:grow) :gap (lui:units 1) :cross-align :center)
-          (lui:label "LUI documentation"
+          (lui:label "LUI API reference"
                      :font-weight :bold :width (lui:grow))
           (when (lui:button "View Full Demo" :id :docs-demo)
             (setf (browser-demo-p state) t))
