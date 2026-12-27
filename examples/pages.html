@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LUI — Common Lisp user interfaces</title>
+  <style>
+    :root { color-scheme: light dark; font: 17px/1.6 system-ui, sans-serif; }
+    body { margin: 0; background: #f5f6f8; color: #202731; }
+    main { max-width: 960px; margin: auto; padding: 12vh 24px 48px; }
+    h1 { font-size: clamp(3rem, 8vw, 5rem); line-height: 1; margin: 0 0 24px; }
+    .intro { max-width: 620px; font-size: 1.2rem; color: #526071; }
+    nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+          gap: 20px; margin: 48px 0; }
+    nav a { display: block; padding: 24px; border: 1px solid #d4dae2;
+            border-radius: 12px; background: white; color: inherit; text-decoration: none; }
+    nav a:hover { border-color: #2965ac; }
+    a:focus-visible { outline: 3px solid #2965ac; outline-offset: 5px; }
+    h2 { margin: 0 0 12px; font-size: 1.35rem; color: #235c9c; }
+    nav p { margin: 0; }
+    footer a { color: #235c9c; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #181d25; color: #e7ebf1; }
+      .intro { color: #b2bdcd; }
+      nav a { background: #222a36; border-color: #414e61; }
+      h2, footer a { color: #9bc9ff; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>LUI</h1>
+    <p class="intro">Common Lisp user interfaces for native windows, the browser,
+      and the terminal. Explore the widgets, read the API, or try a complete application.</p>
+    <nav aria-label="Explore LUI">
+      <a href="demo/">
+        <h2>Widget demo →</h2>
+        <p>Explore the interactive gallery and switch between toolkits and palettes.</p>
+      </a>
+      <a href="docs/">
+        <h2>Documentation →</h2>
+        <p>Browse the API reference with runnable examples and live previews.</p>
+      </a>
+      <a href="daw/">
+        <h2>Pocket Studio →</h2>
+        <p>Try the music editor with a piano roll, drum patterns, and audio playback.</p>
+      </a>
+    </nav>
+    <footer><a href="https://github.com/visendev/lui">Source on GitHub</a></footer>
+  </main>
+</body>
+</html>

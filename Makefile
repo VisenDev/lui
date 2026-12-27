@@ -45,7 +45,7 @@ DOC_BIN := build/bin/docs-$(PLATFORM)$(SUFFIX)
 help:
 	@echo 'make docs                 Build and open the native documentation browser'
 	@echo 'make docs-html            Build standalone build/docs.html with ECL/wasm'
-	@echo 'make docs-pages           Refresh docs/index.html from the standalone page'
+	@echo 'make docs-pages           Build the Pages landing page, docs, demo, and DAW'
 	@echo 'make demo                 Build and run the tabbed demo executable'
 	@echo 'make retained-demo        Run the retained data playground'
 	@echo 'make daw-demo             Run the piano-roll DAW (optional MIDI, MP3)'
@@ -178,10 +178,16 @@ test-docs: build/docs.html
 
 docs-html: build/docs.html
 
-docs-pages: build/docs.html build/daw.html
-	@mkdir -p docs
-	@cmp -s "$<" docs/index.html || cp "$<" docs/index.html
-	@cmp -s build/daw.html docs/daw.html || cp build/daw.html docs/daw.html
+.PHONY: test-pages
+test-pages: docs-pages
+	$(PYTHON) tests/pages-web.py
+
+docs-pages: build/docs.html build/daw.html web-ecl-build
+	@mkdir -p docs/docs docs/demo docs/daw
+	@cmp -s examples/pages.html docs/index.html || cp examples/pages.html docs/index.html
+	@cmp -s build/docs.html docs/docs/index.html || cp build/docs.html docs/docs/index.html
+	@cmp -s build/web-ecl/index.html docs/demo/index.html || cp build/web-ecl/index.html docs/demo/index.html
+	@cmp -s build/daw.html docs/daw/index.html || cp build/daw.html docs/daw/index.html
 
 $(DOC_DATA): scripts/docs-data.lisp scripts/setup.lisp $(DOC_SOURCES)
 	@mkdir -p build

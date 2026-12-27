@@ -315,7 +315,7 @@ benchmark targets. Scripts discover optional dependency checkouts under
 | ECL browser | `make web-ecl-build` / `make web-ecl-demo`; see ECL/WebAssembly setup below for the matching host and wasm toolchain |
 | Backend isolation | `make test-modules test-backend-modules test-backend-web` |
 | Browser tests | `make test PLATFORM=web-ecl` or, after building, `python3 tests/web-ecl.py`; requires Playwright and Chromium |
-| Docs | `make docs-pages`; `make test-docs` checks extraction, examples, and offline browser behavior |
+| Docs | `make docs-pages`; `make test-docs` checks extraction, examples, and offline browser behavior; `make test-pages` checks the published app links |
 | Custom GLFW demo | `make glfw-demo`; requires Shinmera's `glfw` ASDF system, loads graphics/UI but no built-in backend module |
 | Raw Tetris demo | `make tetris-demo PLATFORM=...`; loads host backends, no immediate or retained UI; arrows move, Up/X/Z rotate, Space drops, P pauses, R restarts, Q quits |
 | Modularity demo tests | `make test-modular-demos`; fresh-process isolation, game rules, raw drawing and GLFW input/font checks; no display required |
@@ -339,7 +339,12 @@ The docs reference is generated from signatures/docstrings and an explicit
 public-symbol allowlist in `scripts/docs-data.lisp`. Internal exports used
 between modules are not automatically public documentation. Reexports belong
 under their application-facing package. `build/docs.html` uses ECL/Emscripten
-and embeds the WebAssembly runtime and app for offline use; `docs/index.html` is its committed Pages copy.
+and embeds the WebAssembly runtime and app for offline use;
+`docs/docs/index.html` is its committed Pages copy. `make docs-pages` also
+publishes the gallery at `docs/demo/index.html` and Pocket Studio at
+`docs/daw/index.html`. The lightweight root `docs/index.html` comes from
+`examples/pages.html` and links to all three, giving each application its own
+GitHub Pages URL (`docs/`, `demo/`, and `daw/` below the project URL).
 
 Core tests and the portable source runner include 100 deterministic fuzz cases.
 `make test-fuzz` runs 1,000 cases by default; `FUZZ_SEED` (unsigned 32-bit) and
@@ -976,7 +981,7 @@ beat preset. Project format 2 stores master gain and effects and reads format 1
 with neutral defaults.
 
 `make daw-web-build` creates standalone `build/daw.html`; `make docs-pages`
-ships it as `docs/daw.html`, linked from the library documentation. The browser
+ships it as `docs/daw/index.html`, linked from the Pages landing page. The browser
 build shares the editor, model and mixer, with demo-owned ECL/C/JavaScript
 adapters in `daw-web.lisp`, `scripts/daw-web.c`, and `scripts/daw-web.js`.
 It uses no internal LUI APIs and introduces no core dependencies. The wasm

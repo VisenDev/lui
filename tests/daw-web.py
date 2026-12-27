@@ -53,16 +53,6 @@ class DawWebTests(unittest.TestCase):
         self.assertIsNone(download.failure())
         return Path(download.path()).read_bytes()
 
-    def test_documentation_navigation(self):
-        self.page.goto((ROOT / 'docs/index.html').as_uri())
-        link = self.page.get_by_role('link', name='Open Pocket Studio demo')
-        expect(link).to_have_attribute('href', 'daw.html')
-        expect(self.page.get_by_role('button', name='DAW example', exact=True)).to_have_count(0)
-        link.click()
-        expect(self.page.get_by_role('button', name='Play', exact=True)).to_be_visible(timeout=30000)
-        self.page.get_by_role('link', name='LUI documentation').click()
-        expect(self.page.get_by_text('Search API', exact=True)).to_be_visible(timeout=30000)
-
     def test_default_playback_pause_and_resume(self):
         expect(self.page.get_by_role('button', name='Record MIDI', exact=True)).to_be_disabled()
         expect(self.page.get_by_role('button', name='Export MP3…', exact=True)).to_have_count(0)
