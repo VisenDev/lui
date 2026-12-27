@@ -1020,6 +1020,20 @@ drag white handles, draw a replacement freehand line, or move the whole path.
 Each segment is one continuous open polyline. The ten digit rows have independent
 A/B/C/D on/off checkboxes and live previews with preserved aspect ratio. Initial
 patterns are editable examples, not a claim of conventional numeral shapes.
-Edits are held in memory for the current session. `make test-segment-designer`
-checks pointer capture, cancellation, path editing and pattern isolation without
-a window server. The designer requires a graphical backend.
+Segment Studio uses a dark, responsive workspace with a drawing grid and a live
+readability lab. Enter a project path (default `segment-design.lisp`) and use
+Save/Load to keep shapes, digit masks, stroke width and sample text across sessions.
+Files are versioned plain Lisp data, read with evaluation and reader dispatch
+disabled and validated before replacing the current design. Saving writes a sibling
+temporary file before replacing the destination. File errors appear in the toolbar.
+Undo/Redo retain up to 100 edits during the session; a full pointer or stroke-width
+gesture is one edit, and loading is undoable. Ctrl/Command+S saves; outside text
+fields, Ctrl/Command+Z undoes and Shift+Z or Ctrl/Command+Y redoes. History is not
+stored in the project. Numeric sample text accepts up to 32 digits and spaces,
+decimal points, colons or minus signs. Export print sheet writes a standalone
+`<project-name>-test-sheet.svg` beside the project, with three labeled number
+samples on white paper. Open it in a browser to print; export does not mark the
+project saved. `make test-segment-designer` covers file round trips, rejected input,
+failed-write preservation, toolbar actions, history and real pointer routing.
+`make test-segment-designer-native` checks real-font layouts at 320–1600 pixels.
+The designer requires a graphical backend; visual validation was performed on X11.

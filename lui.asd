@@ -256,4 +256,5 @@
 (defsystem "lui/segment-designer"
     :description "Interactive four-segment path and digit-pattern designer"
     :depends-on ("lui/graphics")
-    :components ((:file "examples/segment-designer")))
+    :serial t
+    :components ((:file "examples/segment-project") (:file "examples/segment-designer")))

@@ -1,26 +1,4 @@
-(defpackage #:%lui.example.segment-designer
-  (:use #:cl)
-  (:export #:main #:make-designer))
 (in-package #:%lui.example.segment-designer)
-
-(defstruct (designer (:constructor make-designer-state))
-  "Four normalized continuous paths and ten independent four-bit digit masks."
-  (paths (make-array 4 :element-type 'lui.protocols:contour
-                      :initial-contents
-                      (loop :for x :in '(0.2 0.4 0.6 0.8)
-                            :collect (make-array 2 :element-type 'cons
-                                                   :initial-contents (list (cons x 0.2) (cons x 0.8)))))
-   :type (vector lui.protocols:contour))
-  (patterns (make-array 10 :element-type '(unsigned-byte 4)
-                          :initial-contents '(15 2 3 7 6 5 13 11 14 9))
-   :type (vector (unsigned-byte 4)))
-  (selected 0 :type (integer 0 3))
-  (mode :points :type keyword)
-  (thickness 8 :type real)
-  (drag nil :type (or null integer keyword))
-  (anchor (cons 0 0) :type cons)
-  (original (make-array 0 :element-type 'cons) :type lui.protocols:contour)
-  (size nil :type list))
 
 (defun selected-path (state)
   "Return the current segment's normalized vertices."
@@ -29,8 +7,9 @@
 (defun append-point (state point)
   "Append a vertex while keeping one continuous path per segment."
   (declare (values))
-  (setf (aref (designer-paths state) (designer-selected state))
-        (concatenate 'lui.protocols:contour (selected-path state) (list point)))
+  (when (< (length (selected-path state)) 4096)
+    (setf (aref (designer-paths state) (designer-selected state))
+          (concatenate 'lui.protocols:contour (selected-path state) (list point))))
   (values))
 
 (defun canvas-scale (box)
@@ -87,17 +66,33 @@
               (setf previous point)))
   (values))
 
-(defun paint-display (state renderer box mask &optional editing)
-  "Render shared geometry in either the editing surface or a digit preview."
+(defun paint-segments (state renderer box mask &optional editing)
+  "Render shared segment geometry independently of its surface or preview margins."
   (declare (values))
-  (lui.protocols:renderer-surface renderer box 6 "#101923" 1)
   (dotimes (segment 4)
     (let ((color (if editing
-                     (aref #("#57c8ef" "#ffb454" "#ce91ff" "#6fdb9c") segment)
+                     (if (= segment (designer-selected state))
+                         (aref #("#57c8ef" "#ffb454" "#ce91ff" "#6fdb9c") segment)
+                         ;; else
+                         (aref #("#30586c" "#6a5137" "#514366" "#345d50") segment))
                      ;; else
                      (if (logbitp segment mask) "#6fdb9c" "#24333d")))
           (width (if editing (designer-thickness state) (* (/ (canvas-scale box) 236) (designer-thickness state)))))
       (paint-path renderer (aref (designer-paths state) segment) box width color)))
+  (values))
+
+(defun paint-display (state renderer box mask &optional editing)
+  "Render shared geometry in either the editing surface or a digit preview."
+  (declare (values))
+  (lui.protocols:renderer-surface renderer box 6 "#101923" 1)
+  (when editing
+    (loop :for step :from 0 :to 10
+          :for position := (/ step 10)
+          :do (stroke-edge renderer (point-at (cons position 0) box)
+                           (point-at (cons position 1) box) 1 "#233244")
+              (stroke-edge renderer (point-at (cons 0 position) box)
+                           (point-at (cons 1 position) box) 1 "#233244")))
+  (paint-segments state renderer box mask editing)
   (when editing
     (loop :for point :across (selected-path state)
           :do (disk renderer (point-at point box) 6 "#ffffff")
@@ -117,7 +112,8 @@
   (declare (values))
   (let ((point (event-point event box))
         (hit (nearest-point state event box)))
-    (setf (designer-original state) (copy-seq (selected-path state))
+    (setf (designer-gesture-before state) (project-data state)
+          (designer-original state) (copy-seq (selected-path state))
           (designer-anchor state) point)
     (cond
       ((eq (designer-mode state) :move) (setf (designer-drag state) :move))
@@ -161,7 +157,8 @@
   (declare (values))
   (when (designer-drag state)
     (setf (aref (designer-paths state) (designer-selected state)) (designer-original state)
-          (designer-drag state) nil))
+          (designer-drag state) nil
+          (designer-gesture-before state) nil))
   (values))
 
 (defun editor (state)
@@ -177,81 +174,249 @@
             :do (case (lui:event-kind event)
                   (:cancel (cancel-drag state))
                   (:press (when (eq (lui:event-button event) :primary)
+                            (lui:focus-widget :editor)
                             (begin-drag state event box)))
                   (:move (when (and (designer-drag state) (lui:event-dragging-p event))
                            (update-drag state (event-point event box))))
                   (:release (when (and (designer-drag state) (eq (lui:event-button event) :primary))
                               (update-drag state (event-point event box))
-                              (setf (designer-drag state) nil)))))))
+                              (remember-edit state (designer-gesture-before state))
+                              (setf (designer-drag state) nil
+                                    (designer-gesture-before state) nil)))))))
+  (values))
+
+(defun thickness-control (state)
+  "Group a slider gesture into one undoable thickness change."
+  (declare (values))
+  (let ((before (project-data state)))
+    (multiple-value-bind (value changed id)
+        (lui:slider :id :thickness :value (designer-thickness state)
+                    :minimum 2 :maximum 24 :step 1 :width (lui:grow))
+      (let ((events (lui:events-for id)))
+        (when (find :press events :key #'lui:event-kind)
+          (setf (designer-thickness-before state) before))
+        (setf (designer-thickness state) value)
+        (cond
+          ((find :cancel events :key #'lui:event-kind)
+           (when (designer-thickness-before state)
+             (setf (designer-thickness state) (getf (designer-thickness-before state) :thickness)
+                   (designer-thickness-before state) nil)))
+          ((find :release events :key #'lui:event-kind)
+           (remember-edit state (or (designer-thickness-before state) before))
+           (setf (designer-thickness-before state) nil))
+          ((and changed (null (designer-thickness-before state)))
+           (remember-edit state before))))))
   (values))
 
 (defun controls (state)
-  "Choose a segment and editing mode, and adjust the shared stroke thickness."
+  "Present colored segment selectors, compact tools, and undoable shape controls."
   (declare (values))
-  (lui:row (:gap 6)
+  (lui:row (:gap 6 :width (lui:grow))
     (dotimes (index 4)
-      (when (lui:button (format nil "~:[~;> ~]Segment ~A" (= index (designer-selected state))
-                               (char "ABCD" index)) :id index)
+      (when (lui:button (format nil "~A~:[~;  / selected~]" (char "ABCD" index)
+                               (= index (designer-selected state)))
+                        :id index :width (lui:grow)
+                        :foreground (aref #("#57c8ef" "#ffb454" "#ce91ff" "#6fdb9c") index))
         (cancel-drag state)
         (setf (designer-selected state) index))))
-  (lui:row (:gap 6)
+  (lui:row (:gap 6 :width (lui:grow))
     (loop :for mode :in '(:points :draw :move)
-          :for label :in '("Add / drag points" "Draw new line" "Move whole line")
-          :do (when (lui:button label :id mode :disabled-p (eq mode (designer-mode state)))
+          :for label :in '("Points" "Freehand" "Move line")
+          :do (when (lui:button label :id mode :width (lui:grow)
+                                :disabled-p (eq mode (designer-mode state)))
                 (cancel-drag state)
                 (setf (designer-mode state) mode))))
-  (lui:row (:gap 6)
-    (when (lui:button "Remove last point" :disabled-p (zerop (length (selected-path state))))
-      (setf (aref (designer-paths state) (designer-selected state))
-            (subseq (selected-path state) 0 (1- (length (selected-path state))))))
-    (when (lui:button "Clear segment")
-      (setf (aref (designer-paths state) (designer-selected state)) (make-array 0 :element-type 'cons)))
-    (lui:label "Thickness")
-    (setf (designer-thickness state)
-          (lui:slider :value (designer-thickness state) :minimum 2 :maximum 24 :step 1 :width 140)))
+  (lui:row (:gap 6 :width (lui:grow))
+    (when (lui:button "Remove last" :disabled-p (zerop (length (selected-path state))))
+      (edit-project state
+                    (lambda ()
+                      (setf (aref (designer-paths state) (designer-selected state))
+                            (subseq (selected-path state) 0 (1- (length (selected-path state))))))))
+    (when (lui:button "Clear" :disabled-p (zerop (length (selected-path state))))
+      (edit-project state
+                    (lambda ()
+                      (setf (aref (designer-paths state) (designer-selected state))
+                            (make-array 0 :element-type 'cons)))))
+    (lui:label (format nil "~D points" (length (selected-path state))) :foreground "#9baec2"))
+  (lui:row (:gap 6 :width (lui:grow))
+    (lui:label (format nil "Stroke ~D" (round (designer-thickness state))))
+    (thickness-control state))
+  (values))
+
+(defun paint-card (renderer node)
+  "Draw a quiet rounded surface without the toolkit's raised panel border."
+  (declare (values))
+  (lui.protocols:renderer-surface renderer (lui:element-box node) 10 "#182432" 1)
+  (values))
+
+(defun digit-card (state digit)
+  "Show one digit and record each segment switch as a separate edit."
+  (declare (values))
+  (lui:panel (:id digit :width (lui:grow) :gap 6 :padding 10
+                  :scroll-p nil :radius 8 :background "#182432" :painter #'paint-card)
+    (lui:label (format nil "~D" digit) :font-size 20 :font-weight :bold)
+    (lui:canvas nil :width (lui:grow) :height 90
+                :accessible-name (format nil "Digit ~D preview" digit)
+                :painter (lambda (renderer node)
+                           (paint-display state renderer (lui:element-box node)
+                                          (aref (designer-patterns state) digit))))
+    (lui:row (:gap 2)
+      (dotimes (segment 4)
+        (let* ((mask (aref (designer-patterns state) digit))
+               (on (lui:checkbox (string (char "ABCD" segment)) :id segment
+                                 :value (logbitp segment mask)))
+               (next (if on (logior mask (ash 1 segment)) (logandc2 mask (ash 1 segment)))))
+          (unless (= mask next)
+            (edit-project state (lambda () (setf (aref (designer-patterns state) digit) next))))))))
   (values))
 
 (defun pattern-grid (state)
-  "Edit all ten ABCD masks and preview each with the current segment geometry."
+  "Show responsive digit cards with a live display and four independent segment switches."
   (declare (values))
-  (lui:label "Digit patterns - check A / B / C / D to light a segment")
-  (dotimes (group 2)
-    (lui:row (:id group :gap 8)
-      (dotimes (offset 5)
-        (let ((digit (+ (* group 5) offset)))
-          (lui:column (:id digit :width (lui:grow) :gap 4)
-            (lui:label (format nil "Digit ~D" digit))
-            (lui:row (:gap 2)
-              (dotimes (segment 4)
-                (let* ((mask (aref (designer-patterns state) digit))
-                       (on (lui:checkbox (string (char "ABCD" segment)) :id segment
-                                         :value (logbitp segment mask))))
-                  (setf (aref (designer-patterns state) digit)
-                        (if on (logior mask (ash 1 segment)) (logandc2 mask (ash 1 segment)))))))
-            (lui:canvas nil :width (lui:grow) :height 125
-                        :accessible-name (format nil "Digit ~D preview" digit)
-                        :painter (lambda (renderer node)
-                                   (paint-display state renderer (lui:element-box node)
-                                                  (aref (designer-patterns state) digit)))))))))
+  (lui:label "02 / DIGIT PATTERNS" :font-size 18 :font-weight :bold)
+  (lui:label "Switch A-D on or off for each digit. All previews share your segment shapes."
+             :width (lui:grow) :foreground "#9baec2")
+  (let ((columns (max 1 (min 5 (floor (- (lui:frame-width) 48) 185)))))
+    (dotimes (group (ceiling 10 columns))
+      (lui:row (:id group :gap 10 :width (lui:grow))
+        (dotimes (offset columns)
+          (let ((digit (+ (* group columns) offset)))
+            (when (< digit 10) (digit-card state digit)))))))
+  (values))
+
+(defun paint-sample (state renderer box text)
+  "Render multi-digit samples using the actual masks, preserving spaces and punctuation."
+  (declare (values))
+  (lui.protocols:renderer-surface renderer box 8 "#0c1520" 1)
+  (let* ((count (max 1 (length text)))
+         (cell (min (lui:box-height box) (/ (lui:box-width box) count)))
+         (left (+ (lui:box-x box) (/ (- (lui:box-width box) (* cell count)) 2))))
+    (loop :for char :across text
+          :for index :from 0
+          :for x := (+ left (* index cell))
+          :for digit := (digit-char-p char)
+          :for size := (* cell 0.86)
+          :for tile := (lui:box-make :x (+ x (/ (- cell size) 2) -12)
+                                    :y (+ (lui:box-y box) (/ (- (lui:box-height box) size) 2) -12)
+                                    :width (+ size 24) :height (+ size 24))
+          :do (cond
+                (digit (paint-segments state renderer tile (aref (designer-patterns state) digit)))
+                ((find char ".:")
+                 (disk renderer (point-at (cons 0.5 0.8) tile) 2 "#6fdb9c")
+                 (when (char= char #\:)
+                   (disk renderer (point-at (cons 0.5 0.3) tile) 2 "#6fdb9c")))
+                ((char= char #\-)
+                 (stroke-edge renderer (point-at (cons 0.3 0.5) tile)
+                              (point-at (cons 0.7 0.5) tile) 2 "#6fdb9c")))))
+  (values))
+
+(defun sample-preview (state caption text height)
+  "Declare one labeled readability strip with its ordinary-text reference."
+  (declare (values))
+  (lui:column (:id caption :gap 4 :width (lui:grow))
+    (lui:label (format nil "~A  /  ~A" caption text) :foreground "#9baec2" :width (lui:grow))
+    (lui:canvas nil :width (lui:grow) :height height :accessible-name (format nil "Sample ~A" text)
+                :painter (lambda (renderer node)
+                           (paint-sample state renderer (lui:element-box node) text))))
+  (values))
+
+(defun samples-panel (state)
+  "Offer editable numeric test text and two reference strings at smaller display sizes."
+  (declare (values))
+  (lui:label "READABILITY LAB" :font-size 18 :font-weight :bold)
+  (lui:label "Compare the lit shapes with the reference text. Try repeated or easily confused digits."
+             :foreground "#9baec2" :width (lui:grow))
+  (let ((before (project-data state)))
+    (multiple-value-bind (text changed)
+        (lui:text-field :id :sample-text :value (designer-samples state) :width (lui:grow)
+                        :accessible-name "Sample numbers")
+      (when changed
+        (if (valid-samples-p text)
+            (progn (setf (designer-samples state) text) (remember-edit state before))
+            ;; else
+            (setf (designer-status state) "Sample: up to 32 digits, spaces, decimal points, colons or minus signs.")))))
+  (sample-preview state "YOUR SAMPLE" (designer-samples state) 105)
+  (sample-preview state "ALL DIGITS" "0123456789" 80)
+  (sample-preview state "EVERYDAY NUMBERS" "12:34 98.6 -20" 65)
+  (values))
+
+(defun project-toolbar (state)
+  "Expose project files, history, printable output, and clear save/error feedback."
+  (declare (values))
+  (lui:panel (:direction (if (< (lui:frame-width) 520) :column :row)
+                      :gap 8 :padding 0 :scroll-p nil :width (lui:grow) :background "#101a27"
+                      :painter (lambda (renderer node) (declare (ignore renderer node)) (values)))
+    (lui:label "SEGMENT STUDIO" :font-size 26 :font-weight :bold :width (lui:grow))
+    (lui:row (:gap 8)
+      (when (lui:button "Undo" :id :undo :disabled-p (null (designer-undo state))) (undo-project state))
+      (when (lui:button "Redo" :id :redo :disabled-p (null (designer-redo state))) (undo-project state t))))
+  (lui:label "Four continuous paths. Ten digits. One visual language."
+             :foreground "#9baec2" :width (lui:grow))
+  (lui:row (:gap 6 :width (lui:grow))
+    (setf (designer-filename state)
+          (lui:text-field :id :project-path :value (designer-filename state) :width (lui:grow)
+                          :accessible-name "Project file path"))
+    (when (lui:button "Load" :id :load) (load-project state))
+    (when (lui:button "Save" :id :save) (save-project state)))
+  (lui:row (:gap 8 :width (lui:grow))
+    (when (lui:button "Export print sheet" :id :print-sheet) (export-test-sheet state))
+    (lui:label (if (equalp (designer-saved state) (project-data state)) "Saved" "Unsaved changes")
+               :foreground "#6fdb9c"))
+  (lui:label (designer-status state) :width (lui:grow) :foreground "#9baec2")
+  (values))
+
+(defun project-shortcut ()
+  "Read project shortcuts without taking native text undo away from text fields."
+  (let* ((focus (lui:focused-widget))
+         (text-p (member (lui:widget-key focus) '(:project-path :sample-text))))
+    (loop :for event :across (lui:events-for focus)
+          :do (cond
+                ((lui:event-shortcut-p event lui.key:s :primary t) (return :save))
+                ((and (not text-p) (lui:event-shortcut-p event lui.key:z :primary t :shift t))
+                 (return :redo))
+                ((and (not text-p) (lui:event-shortcut-p event lui.key:y :primary t)) (return :redo))
+                ((and (not text-p) (lui:event-shortcut-p event lui.key:z :primary t)) (return :undo))))))
+
+(defun draw-designer (state)
+  "Build a dark studio workspace that stacks its editing and sample panels on narrow windows."
+  (declare (values))
+  (let ((size (list (lui:frame-width) (lui:frame-height))))
+    (unless (equal size (designer-size state)) (cancel-drag state))
+    (setf (designer-size state) size))
+  (let ((shortcut (project-shortcut)))
+    (lui:with-toolkit (lui.toolkit:qt)
+      (lui:with-palette (lui:+palette-dark+)
+        (lui:panel (:padding 16 :gap 12 :width (lui:grow) :height (lui:grow)
+                            :background "#101a27" :radius 0)
+          (project-toolbar state)
+          (let ((wide (>= (lui:frame-width) 1000)))
+            (lui:panel (:id :workspace :direction (if wide :row :column)
+                            :gap 20 :padding 12 :width (lui:grow) :scroll-p nil
+                            :background "#182432" :radius 8 :painter #'paint-card)
+              (lui:column (:id :shape :width (if wide (lui:fixed 420) (lui:grow)) :gap 8)
+                (lui:label "01 / SHAPE EDITOR" :font-size 18 :font-weight :bold)
+                (controls state)
+                (editor state)
+                (lui:label "Points: click to extend, drag handles to reshape. Freehand replaces the line."
+                           :width (lui:grow) :foreground "#9baec2"))
+              (lui:column (:id :samples :width (lui:grow) :gap 8)
+                (samples-panel state))))
+          (pattern-grid state)
+          (lui:label "Ctrl/Cmd+S saves. Outside text fields: Ctrl/Cmd+Z undoes; Shift+Z redoes."
+                     :width (lui:grow) :foreground "#9baec2"))))
+    (case shortcut
+      (:save (save-project state))
+      (:undo (undo-project state))
+      (:redo (undo-project state t)))
+    (when shortcut (lui:request-frame)))
   (values))
 
 (defun make-designer ()
-  "Return an independent four-segment designer with editable example masks."
+  "Return an independent designer; Save and Load preserve its versioned project files."
   (let ((state (make-designer-state)))
-    (lambda ()
-      (let ((size (list (lui:frame-width) (lui:frame-height))))
-        (unless (equal size (designer-size state)) (cancel-drag state))
-        (setf (designer-size state) size))
-      (lui:with-toolkit (lui.toolkit:qt)
-        (lui:panel (:padding 12 :gap 8 :width (lui:grow) :height (lui:grow))
-          (lui:label "Four-segment display designer" :font-size 24)
-          (lui:label "Select A-D. Click to extend a path; drag white handles to reshape it.")
-          (lui:label "Draw new line replaces the segment. Move whole line drags it. Patterns are editable seeds.")
-          (controls state)
-          (editor state)
-          (pattern-grid state))))))
+    (lambda () (draw-designer state))))
 
 (defun main (&key (interactive t))
-  "Open the graphical designer. Run with make segment-designer PLATFORM=x11 (or wayland/cocoa/win32)."
-  (lui:run (make-designer) :title "Four-segment display designer"
-                         :width 1100 :height 640 :interactive interactive))
+  "Open the graphical studio with make segment-designer PLATFORM=x11 (or wayland/cocoa/win32)."
+  (lui:run (make-designer) :title "Segment Studio"
+                         :width 1180 :height 700 :interactive interactive))

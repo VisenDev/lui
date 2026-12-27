@@ -443,3 +443,11 @@ test-segment-designer:
 	  --eval '(asdf:load-system "lui/segment-designer")' \
 	  --load tests/support.lisp --load tests/segment-designer.lisp \
 	  --eval '(%lui.tests.segment-designer:run-tests)'
+
+.PHONY: test-segment-designer-native
+test-segment-designer-native:
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp \
+	  --eval '(asdf:load-system "lui/native")' \
+	  --eval '(asdf:load-system "lui/segment-designer")' \
+	  --load tests/support.lisp --load tests/segment-designer.lisp \
+	  --eval '(%lui.tests.segment-designer:test-native-layout)'
