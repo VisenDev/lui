@@ -1,13 +1,6 @@
-(defpackage #:%lui.example.daw-files
-  (:use #:cl)
-  (:export #:request-file #:poll-files #:publish-file #:choose-file #:*picker* #:apple-string #:macos-script))
-(in-package #:%lui.example.daw-files)
+(in-package #:lui.files)
 
-(define-condition picker-error (simple-error)
-  ()
-  (:documentation "The native DAW file picker could not complete."))
-
-(defun apple-string (text)
+(fn (apple-string string) ((text string))
   "Quote literal AppleScript text without interpreting paths as code."
   (with-output-to-string (stream)
     (write-char #\" stream)
@@ -16,7 +9,7 @@
           (write-char char stream))
     (write-char #\" stream)))
 
-(defun macos-script (open-p title default type)
+(fn (macos-script string) ((open-p boolean) (title string) (default pathname) (type string))
   "Build a native picker script, handling user cancellation separately."
   (let ((directory (uiop:pathname-directory-pathname default)))
     (format nil
@@ -34,7 +27,7 @@
                 ;; else
                 ""))))
 
-(defun macos-picker (open-p title default type)
+(fn (macos-picker (or null pathname)) ((open-p boolean) (title string) (default pathname) (type string))
   "Run the system picker outside LUI's Cocoa application and event loop."
   (let* ((output (uiop:run-program
                   (list "/usr/bin/osascript" "-e" (macos-script open-p title default type))
@@ -46,7 +39,7 @@
                    output)))
     (unless (zerop (length path)) (uiop:parse-native-namestring path))))
 
-(defun native-picker (open-p title default type)
+(fn (native-picker (or null pathname)) ((open-p boolean) (title string) (default pathname) (type string))
   "Choose a single file using the platform's native dialog provider."
   (if (member :darwin *features*)
       (macos-picker open-p title default type)
@@ -58,9 +51,9 @@
         (when accepted-p (pathname path)))))
 
 (defvar *picker* #'native-picker
-  "File dialog provider, dynamically replaceable for headless DAW tests.")
+  "File dialog provider, dynamically replaceable for headless example tests.")
 
-(defun choose-file (open-p title default type)
+(fn (choose-file (or null pathname)) ((open-p boolean) (title string) (default pathname) (type string))
   "Return a selected pathname or NIL on cancellation; report picker errors."
   (handler-case
       (let ((path (funcall *picker* open-p title default type)))
@@ -68,18 +61,37 @@
           (if (or open-p (pathname-type path)) path
               (make-pathname :type type :defaults path))))
     (error (condition)
-      (error 'picker-error :format-control "File dialog failed: ~A"
+      (error 'file-service-error :operation :request-file :format-control "File dialog failed: ~A"
              :format-arguments (list condition)))))
 
-(defun request-file (open-p title default type receive)
-  "Deliver a selected path, or NIL on cancellation, to RECEIVE."
-  (funcall receive (choose-file open-p title default type)))
+(fn (request-file (values))
+    ((open-p boolean) (title string) (default (or pathname string)) (type string) (receive function))
+  "Select one file and call RECEIVE with its pathname, or NIL on cancellation.
+OPEN-P selects an existing file; NIL selects a save destination. TITLE labels
+the dialog, DEFAULT suggests a pathname, and TYPE is an extension without a dot.
+Native callbacks run before return. Browser callbacks run from POLL-FILES;
+request another frame while it returns true. One browser picker may be pending.
+Browser uploads are limited to 8 MiB and use sanitized filenames in virtual storage.
+Browser saves select a virtual path; write it and call PUBLISH-FILE to download.
+User code owns overwrite/unsaved-change decisions and the actual file contents."
+  (funcall receive (choose-file open-p title (pathname default) type))
+  (values))
 
-(defun poll-files ()
-  "Native file dialogs complete synchronously; no pending work remains."
+(fn (poll-files boolean) ()
+  "Return NIL: native dialogs complete synchronously and have no pending work."
   nil)
 
-(defun publish-file (path)
-  "Native saves already reside at PATH; browser providers offer a download."
+(fn (publish-file (values)) ((path (or pathname string)))
+  "Publish a completed file. Native writes already reside at PATH; this is a no-op.
+Browser providers offer a download. Download handoff does not confirm the user
+kept the file, and browser virtual files do not survive page reloads."
   (declare (ignore path) (values))
+  (values))
+
+(fn (replace-file (values)) ((source (or pathname string)) (target (or pathname string)))
+  "Replace TARGET with completed SOURCE on the same filesystem.
+Native replacement uses the platform rename operation; browser replacement
+uses its virtual filesystem. SOURCE disappears on success."
+  (declare (values))
+  (uiop:rename-file-overwriting-target source target)
   (values))

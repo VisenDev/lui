@@ -124,14 +124,30 @@
     :depends-on ("lui/core")
     :components ((:module "examples" :components ((:file "manual-demo")))))
 
+(defsystem "lui/files"
+    :description "Optional native file dialogs and browser uploads/downloads"
+    :in-order-to ((test-op (test-op "lui/files/tests")))
+    :depends-on ("lui/protocols" (:feature (:not :lui-ecl-web) "file-select"))
+    :serial t
+    :components ((:file "modules/07-files/01-package")
+                 (:file "modules/07-files/02-files")
+                 (:file "modules/07-files/03-native" :if-feature (:not :lui-ecl-web))
+                 (:file "modules/07-files/04-web" :if-feature :lui-ecl-web)))
+
+(defsystem "lui/files/tests"
+    :depends-on ("lui/files")
+    :components ((:file "tests/files"))
+    :perform (test-op (operation component)
+               (declare (ignore operation component))
+               (uiop:symbol-call :%lui.tests.files :run-tests)))
+
 (defsystem "lui/daw-demo"
     :description "Native piano-roll sequencer with optional MIDI and MP3 export"
-    :depends-on ("lui/native" "lui/graphics" "file-select")
+    :depends-on ("lui/native" "lui/graphics" "lui/files")
     :serial t
     :components ((:module "examples/daw" :serial t
                           :components ((:file "daw-model") (:file "daw-audio")
                                        (:file "daw-audio-native") (:file "daw-midi")
-                                       (:file "daw-files")
                                        (:file "daw-state") (:file "daw-drums") (:file "daw-roll")
                                        (:file "daw-demo")))))
 
@@ -255,6 +271,6 @@
 
 (defsystem "lui/segment-designer"
     :description "Interactive four-segment path and digit-pattern designer"
-    :depends-on ("lui/graphics")
+    :depends-on ("lui/graphics" "lui/files")
     :serial t
     :components ((:file "examples/segment-project") (:file "examples/segment-designer")))

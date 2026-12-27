@@ -29,7 +29,7 @@ in `AGENTS.md` and application documentation in docstrings and
   events, layout children, contours, and colors. Configuration plists, control
   alists, Lisp forms, and internal pending-event queues can remain lists.
 - Use one package per module: `lui.protocols`, `lui` (immediate UI),
-  `lui.backend`, `lui.font`, `lui.key`, `lui.toolkit`, and `lui.retained`.
+  `lui.backend`, `lui.font`, `lui.key`, `lui.toolkit`, `lui.retained`, and `lui.files`.
   Each module declares its exports in `01-package.lisp`. Implementation packages may use `:use`.
   Identity packages may use `lui.protocols:defenum` with `:package` there to
   generate their package, self-valued constants, MEMBER type, and exports from
@@ -89,8 +89,8 @@ the change and report material limitations instead of claiming untested support.
 ## Source organization
 
 - Sources live in `modules/01-protocols`, `modules/02-key`,
-  `modules/02-toolkit`, `modules/03-immediate`, `modules/04-backend`, `modules/05-font`, and
-  `modules/06-retained`.
+  `modules/02-toolkit`, `modules/03-immediate`, `modules/04-backend`, `modules/05-font`,
+  `modules/06-retained`, and optional `modules/07-files`.
   `lui/font` owns native font configuration, discovery, parsing and caches; it
   depends on protocols, never UI or host backends. Font contracts remain in
   `lui.protocols`; terminal and browser builds do not load native font parsing.
@@ -346,8 +346,9 @@ and embeds the WebAssembly runtime and app for offline use;
 `docs/docs/index.html` is its committed Pages copy. `make docs-pages` also
 publishes the gallery at `docs/demo/index.html` and Pocket Studio at
 `docs/daw/index.html`. The lightweight root `docs/index.html` comes from
-`examples/pages.html` and links to all three, giving each application its own
-GitHub Pages URL (`docs/`, `demo/`, and `daw/` below the project URL).
+`examples/pages.html` and links to all four applications, each with its own GitHub Pages URL
+(`docs/`, `demo/`, `daw/`, and `segment-designer/` below the project URL).
+The designer build is `build/segment.html`, published as `docs/segment-designer/index.html`.
 
 Core tests and the portable source runner include 100 deterministic fuzz cases.
 `make test-fuzz` runs 1,000 cases by default; `FUZZ_SEED` (unsigned 32-bit) and
@@ -902,9 +903,9 @@ under `examples/daw/`: `daw-model.lisp` owns notes, persistence and synthesis;
 `daw-roll.lisp` paints and handles captured pointer/keyboard gestures through
 public LUI APIs; `daw-demo.lisp` owns the application and transport. Include this
 subdirectory in native executable prerequisites when changing build manifests.
-`file-select` is a dependency of `lui/daw-demo` only, never `lui`, `lui/native`
-or `lui/core`. Install it with `(ql:quickload "file-select")` before building
-the DAW if it is missing. `daw-files.lisp` owns file selection: Windows/Linux
+`lui/files` is an optional dependency of the DAW and segment designer. Its
+native `file-select` dependency is never added to `lui`, `lui/native` or `lui/core`.
+Install it with `(ql:quickload "file-select")` before building either app if missing. `modules/07-files/03-native.lisp` owns file selection: Windows/Linux
 use file-select; macOS uses the system `osascript` native Open/Save panels to
 avoid file-select's application-global Cocoa changes and Save-panel selector
 issues. This adapter does not alter LUI's Cocoa bindings or startup safeguards.
@@ -1032,8 +1033,9 @@ to toggle its segments; gray paths remain clickable when off. A-D keys toggle
 segments in the focused preview, including overlapping or empty paths. Initial
 patterns are editable examples, not a claim of conventional numeral shapes.
 Segment Studio uses a dark, responsive workspace with a drawing grid and a live
-readability lab. Enter a project path (default `segment-design.lisp`) and use
-Save/Load to keep shapes, digit masks, stroke width and sample text across sessions.
+readability lab. Open chooses a project through a file picker. First Save and
+Save As choose a destination (default `segment-design.lisp`); subsequent Save uses that destination.
+Shapes, digit masks, stroke width and sample text persist across sessions.
 Files are versioned plain Lisp data, read with evaluation and reader dispatch
 disabled and validated before replacing the current design. Saving writes a sibling
 temporary file before replacing the destination. File errors appear in the toolbar.
@@ -1044,10 +1046,36 @@ history, while still participating in saving and unsaved-change detection.
 Ctrl/Command+S saves; outside text
 fields, Ctrl/Command+Z undoes and Shift+Z or Ctrl/Command+Y redoes. History is not
 stored in the project. Numeric sample text accepts up to 32 digits and spaces,
-decimal points, colons or minus signs. Export print sheet writes a standalone
-`<project-name>-test-sheet.svg` beside the project, with three labeled number
-samples on white paper. Open it in a browser to print; export does not mark the
-project saved. `make test-segment-designer` covers file round trips, rejected input,
+decimal points, colons or minus signs. Export print sheet chooses a destination
+for a standalone `<project-name>-test-sheet.svg`, with three labeled number
+samples on white paper. Open it in a browser to print; export does not mark
+the project saved. `make test-segment-designer` covers file round trips, rejected input,
 failed-write preservation, toolbar actions, history and real pointer routing.
 `make test-segment-designer-native` checks real-font layouts at 320–1600 pixels.
-The designer requires a graphical backend; visual validation was performed on X11.
+The designer supports graphical native backends and ECL/WebAssembly.
+`make segment-web-build` creates `build/segment.html`; `make docs-pages` publishes
+it at `segment-designer/`. Browser Open uploads validated data; Save, Save As
+and Export download files. Download completion means handoff to the browser,
+not confirmation that the user kept the file. Virtual files do not persist
+across reloads. `make test-segment-web` checks editing, upload rejection and
+cancellation, project/SVG downloads and narrow layout in Chromium. Native
+picker behavior on macOS/Windows still needs platform validation.
+
+### Optional file services
+
+`lui/files` owns public `lui.files:request-file`, `poll-files`, `publish-file`,
+and `replace-file`. It depends on protocols, not on UI or demos. Native builds
+load file-select; explicit ECL browser builds instead load `04-web.lisp` with
+`scripts/files-web.c` and `scripts/files-web.js`. The core portable runner does
+not load this optional module or its native dependency. Applications call
+REQUEST-FILE with an open/save flag, title, default path, extension and callback.
+The callback receives a pathname or NIL on cancellation. Native callbacks are
+synchronous; browser completions are delivered by POLL-FILES on the UI thread.
+Keep scheduling frames while polling reports pending work. Browser providers
+allow one pending picker. Applications retain responsibility for unsaved-change
+and overwrite decisions. PUBLISH-FILE offers a browser download and is a native
+no-op. REPLACE-FILE replaces a completed temporary file in the same filesystem.
+Explicit service errors use `lui.files:file-service-error`. The optional
+`(asdf:test-system "lui/files")` suite checks native provider contracts without
+opening desktop dialogs. `make test-files` also checks browser callback lifetime
+and reentrant retry in a fresh host process; app/browser suites cover UI routing.

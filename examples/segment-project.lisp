@@ -24,8 +24,9 @@
   (assignment-press nil :type (or null cons))
   (editor-pointer nil :type (or null lui.protocols:event))
   (samples "2026 1234 8059" :type string)
-  (filename "segment-design.lisp" :type string)
-  (status "Choose a project path, then Save. Load restores a saved design." :type string)
+  (filename "" :type string)
+  (file-pending-p nil :type boolean)
+  (status "Open a saved design or use Save to choose a project file." :type string)
   (undo nil :type list)
   (redo nil :type list)
   (gesture-before nil :type list)
@@ -160,11 +161,11 @@ Rebase existing history on this assignment so later shape undo cannot revert it.
              (setf created t)
              (funcall writer stream)
              (finish-output stream))
-           (uiop:rename-file-overwriting-target temporary target))
+           (lui.files:replace-file temporary target))
       (when (and created (probe-file temporary)) (delete-file temporary))))
   (values))
 
-(defun save-project (state)
+(defun save-project (state &optional (path (designer-filename state)))
   "Save the complete design and update saved-state tracking only after success."
   (declare (values))
   (handler-case
@@ -172,7 +173,7 @@ Rebase existing history on this assignment so later shape undo cannot revert it.
         (unless (valid-project-p data)
           (error 'project-error :format-control "Use at most 32 digits, spaces or . : - in the sample."))
         (write-atomically
-         (designer-filename state)
+         path
          (lambda (stream)
            (let ((*print-readably* t)
                  (*print-pretty* nil)
@@ -180,19 +181,22 @@ Rebase existing history on this assignment so later shape undo cannot revert it.
                  (*print-radix* nil))
              (write data :stream stream)
              (terpri stream))))
-        (setf (designer-saved state) data
+        (lui.files:publish-file path)
+        (setf (designer-filename state) (namestring (pathname path))
+              (designer-saved state) data
               (designer-status state) (format nil "Saved ~A" (designer-filename state))))
     (error (condition) (setf (designer-status state) (format nil "Save failed: ~A" condition))))
   (values))
 
-(defun load-project (state)
+(defun load-project (state &optional (path (designer-filename state)))
   "Validate before replacing the design; loading is one undoable operation."
   (declare (values))
   (handler-case
-      (let ((data (read-project (designer-filename state))))
+      (let ((data (read-project path)))
         (cancel-drag state)
         (edit-project state (lambda () (restore-project state data)))
-        (setf (designer-saved state) (project-data state)
+        (setf (designer-filename state) (namestring (pathname path))
+              (designer-saved state) (project-data state)
               (designer-status state) "Project loaded. Undo returns to your previous design."))
     (error (condition) (setf (designer-status state) (format nil "Load failed: ~A" condition))))
   (values))
@@ -250,17 +254,65 @@ Rebase existing history on this assignment so later shape undo cannot revert it.
   (format stream "</g></svg>~%")
   (values))
 
-(defun export-test-sheet (state)
-  "Write a printable SVG beside the project, reporting errors without changing its saved state."
+(defun export-test-sheet (state &optional destination)
+  "Write a printable SVG, reporting errors without changing the project destination or saved state."
   (declare (values))
   (handler-case
       (let* ((project (pathname (designer-filename state)))
-             (path (make-pathname :name (concatenate 'string (or (pathname-name project) "segment")
+             (path (or destination (make-pathname :name (concatenate 'string (or (pathname-name project) "segment")
                                                      "-test-sheet")
-                                  :type "svg" :defaults project)))
+                                  :type "svg" :defaults project))))
         (unless (valid-samples-p (designer-samples state))
           (error 'project-error :format-control "The sample supports 32 digits, spaces and . : - only."))
         (write-atomically path (lambda (stream) (write-test-sheet stream state)))
+        (lui.files:publish-file path)
         (setf (designer-status state) (format nil "Print sheet exported: ~A (open in a browser to print)." path)))
     (error (condition) (setf (designer-status state) (format nil "Export failed: ~A" condition))))
+  (values))
+
+(defun request-project-file (state action)
+  "Use native pickers or browser uploads/downloads; canceled choices leave the project intact."
+  (declare (values))
+  (unless (designer-file-pending-p state)
+    (cancel-drag state)
+    (if (and (eq action :save) (plusp (length (designer-filename state))))
+        (save-project state)
+
+        ;; else
+        (let* ((export-p (eq action :export))
+               (type (if export-p "svg" "lisp"))
+               (project (pathname (if (plusp (length (designer-filename state)))
+                                     (designer-filename state) "segment-design.lisp")))
+               (default (if export-p
+                            (make-pathname :name (concatenate 'string (pathname-name project) "-test-sheet")
+                                           :type type :defaults project)
+                            project)))
+          (setf (designer-file-pending-p state) t)
+          (handler-case
+              (lui.files:request-file
+               (eq action :open)
+               (case action (:open "Open segment design") (:export "Export print sheet")
+                     (otherwise "Save segment design"))
+               default type
+               (lambda (path)
+                 (setf (designer-file-pending-p state) nil)
+                 (when path
+                   (case action
+                     (:open (load-project state path))
+                     (:export (export-test-sheet state path))
+                     (otherwise (save-project state path))))
+                 (lui:request-frame)))
+            (error (condition)
+              (setf (designer-file-pending-p state) nil
+                    (designer-status state) (format nil "File dialog failed: ~A" condition)))))))
+  (values))
+
+(defun poll-project-files (state)
+  "Keep asynchronous uploads responsive and report provider errors in the toolbar."
+  (declare (values))
+  (handler-case
+      (when (lui.files:poll-files) (lui:request-frame 0.1))
+    (error (condition)
+      (setf (designer-file-pending-p state) nil
+            (designer-status state) (format nil "File dialog failed: ~A" condition))))
   (values))

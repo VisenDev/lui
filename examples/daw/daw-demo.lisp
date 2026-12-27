@@ -92,7 +92,7 @@
                (namestring (scratch-path session)) "-codec:a" "libmp3lame"
                "-q:a" "2" (namestring path))
          :output nil :error-output :string)))
-  (%lui.example.daw-files:publish-file path)
+  (lui.files:publish-file path)
   (setf (session-status session) (format nil "Exported ~A" path))
   (values))
 
@@ -624,7 +624,7 @@
                        (if (pathname-type current) current
                            (output-path session "lisp"))))))
        (save-song (session-song session) path)
-       (%lui.example.daw-files:publish-file path)
+       (lui.files:publish-file path)
        (setf (session-path session) (namestring path)
              (session-dirty-p session) nil
              (session-status session) "Project saved.")))
@@ -666,7 +666,7 @@
               (progn
                 (setf (session-pending session) :file-picker)
                 (handler-case
-                    (%lui.example.daw-files:request-file
+                    (lui.files:request-file
                      (eq action :load) title (output-path session type) type
                      #'receive)
                   (error (condition) (setf (session-pending session) nil) (error condition))))))))
@@ -842,7 +842,7 @@
   (declare (values))
   (run-action session
               (lambda ()
-                (when (%lui.example.daw-files:poll-files) (lui:request-frame 0.1))))
+                (when (lui.files:poll-files) (lui:request-frame 0.1))))
   (let ((save-p (save-shortcut-p session)))
     (%lui.example.daw-state:update-preview session)
     (run-action session (lambda () (update-transport session)))

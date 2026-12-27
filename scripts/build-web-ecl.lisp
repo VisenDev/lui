@@ -14,16 +14,19 @@
   (or (uiop:getenv "ECL_TARGET_INFO")
       (error "Set ECL_TARGET_INFO to the wasm ECL target-info.lsp file.")))
 (defparameter *docs-p* (equal (uiop:getenv "ECL_WEB_KIND") "docs"))
+(defparameter *segment-p* (equal (uiop:getenv "ECL_WEB_KIND") "segment"))
 (defparameter *daw-p* (equal (uiop:getenv "ECL_WEB_KIND") "daw"))
 (when *daw-p* (pushnew :lui-web *features*))
 (defparameter *raw-p* (equal (uiop:getenv "ECL_WEB_KIND") "backend"))
 (defparameter *output*
-  (cond (*daw-p* #p"build/daw-ecl/")
+  (cond (*segment-p* #p"build/segment-ecl/")
+        (*daw-p* #p"build/daw-ecl/")
         (*docs-p* #p"build/docs-ecl/")
         (*raw-p* #p"build/backend-web-ecl/")
         (t #p"build/web-ecl/")))
 (defparameter *entry*
-  (cond (*daw-p* "scripts/start-daw-web.lisp")
+  (cond (*segment-p* "scripts/start-segment-web.lisp")
+        (*daw-p* "scripts/start-daw-web.lisp")
         (*docs-p* "scripts/start-docs-web.lisp")
         (*raw-p* "tests/backend-web-app.lisp")
         (t (or (uiop:getenv "ECL_WEB_APP") "scripts/start-demo.lisp"))))
@@ -69,13 +72,17 @@
     "modules/03-immediate/24-web-ui.lisp"))
 (setf *sources*
       (append *sources*
+              (when (or *daw-p* *segment-p*)
+                '("modules/07-files/01-package.lisp" "modules/07-files/02-files.lisp"
+                  "modules/07-files/04-web.lisp"))
               (cond
                 (*daw-p*
                   '("examples/daw/daw-model.lisp" "examples/daw/daw-web.lisp"
                     "examples/daw/daw-audio.lisp" "examples/daw/daw-audio-web.lisp"
-                    "examples/daw/daw-midi-web.lisp" "examples/daw/daw-files-web.lisp"
+                    "examples/daw/daw-midi-web.lisp"
                     "examples/daw/daw-state.lisp" "examples/daw/daw-drums.lisp"
                     "examples/daw/daw-roll.lisp" "examples/daw/daw-demo.lisp"))
+                (*segment-p* '("examples/segment-project.lisp" "examples/segment-designer.lisp"))
                 ((not *docs-p*)
                   '("examples/seven-model.lisp" "examples/seven-circles.lisp"
                     "examples/seven-cells.lisp" "examples/seven.lisp"

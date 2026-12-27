@@ -156,7 +156,7 @@ class DawWebTests(unittest.TestCase):
         self.page.set_viewport_size({'width': 390, 'height': 844})
         expect(self.page.get_by_role('button', name='Play', exact=True)).to_be_visible()
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 390)
-        expect(self.page.get_by_role('link', name='LUI documentation')).to_have_attribute('href', 'index.html')
+        expect(self.page.get_by_role('navigation', name='Related pages')).to_have_count(0)
         self.page.screenshot(path=str(ROOT / 'build/daw-mobile.png'), full_page=True)
 
 

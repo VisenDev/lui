@@ -2,7 +2,7 @@
 (load "scripts/setup.lisp")
 (asdf:load-system "lui/protocols")
 (load "tests/enum.lisp")
-(dolist (name '("LUI" "LUI.TOOLKIT" "LUI.BACKEND" "LUI.RETAINED" "LUI.FONT" "ZPB-TTF"))
+(dolist (name '("LUI" "LUI.TOOLKIT" "LUI.BACKEND" "LUI.RETAINED" "LUI.FONT" "LUI.FILES" "ORG.SHIRAKUMO.FILE-SELECT" "ZPB-TTF"))
   (assert (null (find-package name))))
 
 ;; Key symbols remain isolated from CL and are not protocol reexports.

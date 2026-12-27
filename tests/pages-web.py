@@ -31,7 +31,7 @@ class PagesTests(unittest.TestCase):
                     page.on("pageerror", lambda error: errors.append(str(error)))
                     base = f"http://127.0.0.1:{server.server_port}/lui/"
                     for path, title in (("demo", "Widget demo"), ("docs", "Documentation"),
-                                        ("daw", "Pocket Studio")):
+                                        ("daw", "Pocket Studio"), ("segment-designer", "Segment Studio")):
                         page.goto(base)
                         expect(page.locator("canvas")).to_have_count(0)
                         link = page.get_by_role("link", name=title)

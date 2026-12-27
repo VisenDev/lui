@@ -51,6 +51,8 @@ help:
 	@echo 'make daw-demo             Run the piano-roll DAW (optional MIDI, MP3)'
 	@echo 'make daw-web-build        Build the standalone browser DAW'
 	@echo 'make test-daw-web         Check browser audio, files and editor'
+	@echo 'make segment-web-build    Build the browser four-segment designer'
+	@echo 'make test-segment-web     Check browser designer files and editing'
 	@echo 'make manual-demo          Run the explicit-position-only native demo'
 	@echo 'make build                Save the demo executable in build/bin/'
 	@echo 'make pdf                  Build and open build/pdf-demo.pdf'
@@ -182,12 +184,13 @@ docs-html: build/docs.html
 test-pages: docs-pages
 	$(PYTHON) tests/pages-web.py
 
-docs-pages: build/docs.html build/daw.html web-ecl-build
-	@mkdir -p docs/docs docs/demo docs/daw
+docs-pages: build/docs.html build/daw.html build/segment.html web-ecl-build
+	@mkdir -p docs/docs docs/demo docs/daw docs/segment-designer
 	@cmp -s examples/pages.html docs/index.html || cp examples/pages.html docs/index.html
 	@cmp -s build/docs.html docs/docs/index.html || cp build/docs.html docs/docs/index.html
 	@cmp -s build/web-ecl/index.html docs/demo/index.html || cp build/web-ecl/index.html docs/demo/index.html
 	@cmp -s build/daw.html docs/daw/index.html || cp build/daw.html docs/daw/index.html
+	@cmp -s build/segment.html docs/segment-designer/index.html || cp build/segment.html docs/segment-designer/index.html
 
 $(DOC_DATA): scripts/docs-data.lisp scripts/setup.lisp $(DOC_SOURCES)
 	@mkdir -p build
@@ -374,6 +377,7 @@ daw-web-build: build/daw.html
 
 build/daw.html: $(DOC_SOURCES) scripts/build-web-ecl.sh scripts/build-web-ecl.lisp \
         scripts/start-daw-web.lisp scripts/daw-web.c scripts/daw-web.js \
+        scripts/files-web.c scripts/files-web.js \
         scripts/ecl-web.c scripts/ecl-web.js scripts/ecl-web-reader.lisp \
         scripts/package-web-ecl.py examples/web-ecl.html
 	ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" PYTHON="$(PYTHON)" \
@@ -457,3 +461,22 @@ test-segment-designer-native:
 	  --eval '(asdf:load-system "lui/segment-designer")' \
 	  --load tests/support.lisp --load tests/segment-designer.lisp \
 	  --eval '(%lui.tests.segment-designer:test-native-layout)'
+
+.PHONY: segment-web-build test-segment-web
+segment-web-build: build/segment.html
+
+build/segment.html: $(DOC_SOURCES) scripts/build-web-ecl.sh scripts/build-web-ecl.lisp \
+        scripts/start-segment-web.lisp scripts/files-web.c scripts/files-web.js \
+        scripts/ecl-web.c scripts/ecl-web.js scripts/ecl-web-reader.lisp \
+        scripts/package-web-ecl.py examples/web-ecl.html
+	ECL="$(ECL)" EMCC="$(EMCC)" ECL_WASM="$(ECL_WASM)" PYTHON="$(PYTHON)" \
+		bash scripts/build-web-ecl.sh segment
+
+test-segment-web: build/segment.html
+	$(PYTHON) tests/segment-web.py
+
+.PHONY: test-files
+test-files:
+	$(SBCL) $(SBCL_FLAGS) --load scripts/setup.lisp --eval '(asdf:test-system "lui/files")' \
+	  --eval '(assert (null (find-package :lui)))'
+	$(SBCL) --script tests/files-web.lisp

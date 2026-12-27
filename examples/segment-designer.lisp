@@ -427,14 +427,21 @@
       (when (lui:button "Redo" :id :redo :disabled-p (null (designer-redo state))) (undo-project state t))))
   (lui:label "Four continuous paths. Ten digits. One visual language."
              :foreground "#9baec2" :width (lui:grow))
+  (lui:label (if (plusp (length (designer-filename state)))
+                 (file-namestring (designer-filename state)) "Untitled design")
+             :width (lui:grow) :foreground "#9baec2")
   (lui:row (:gap 6 :width (lui:grow))
-    (setf (designer-filename state)
-          (lui:text-field :id :project-path :value (designer-filename state) :width (lui:grow)
-                          :accessible-name "Project file path"))
-    (when (lui:button "Load" :id :load) (load-project state))
-    (when (lui:button "Save" :id :save) (save-project state)))
-  (lui:row (:gap 8 :width (lui:grow))
-    (when (lui:button "Export print sheet" :id :print-sheet) (export-test-sheet state))
+    (when (lui:button "Open…" :id :load :disabled-p (designer-file-pending-p state))
+      (request-project-file state :open))
+    (when (lui:button "Save" :id :save :disabled-p (designer-file-pending-p state))
+      (request-project-file state :save))
+    (when (lui:button "Save As…" :id :save-as :disabled-p (designer-file-pending-p state))
+      (request-project-file state :save-as)))
+  (lui:panel (:direction (if (< (lui:frame-width) 520) :column :row)
+                        :gap 8 :padding 0 :scroll-p nil :width (lui:grow)
+                        :painter (lambda (renderer node) (declare (ignore renderer node)) (values)))
+    (when (lui:button "Export print sheet…" :id :print-sheet :disabled-p (designer-file-pending-p state))
+      (request-project-file state :export))
     (lui:label (if (equalp (designer-saved state) (project-data state)) "Saved" "Unsaved changes")
                :foreground "#6fdb9c"))
   (lui:label (designer-status state) :width (lui:grow) :foreground "#9baec2")
@@ -443,7 +450,7 @@
 (defun project-shortcut ()
   "Read project shortcuts without taking native text undo away from text fields."
   (let* ((focus (lui:focused-widget))
-         (text-p (member (lui:widget-key focus) '(:project-path :sample-text))))
+         (text-p (eq (lui:widget-key focus) :sample-text)))
     (loop :for event :across (lui:events-for focus)
           :do (cond
                 ((lui:event-shortcut-p event lui.key:s :primary t) (return :save))
@@ -455,6 +462,7 @@
 (defun draw-designer (state)
   "Build a dark studio workspace that stacks its editing and sample panels on narrow windows."
   (declare (values))
+  (poll-project-files state)
   (let ((size (list (lui:frame-width) (lui:frame-height))))
     (unless (equal size (designer-size state))
       (cancel-drag state)
@@ -478,11 +486,14 @@
                            :width (lui:grow) :foreground "#9baec2"))
               (lui:column (:id :samples :width (lui:grow) :gap 8)
                 (samples-panel state))))
+          #+lui-ecl-web
+          (lui:label "Open uploads a project. Save and Export download files; keep them before leaving this page."
+                     :width (lui:grow) :foreground "#9baec2")
           (pattern-grid state)
           (lui:label "Ctrl/Cmd+S saves. Outside text fields: Ctrl/Cmd+Z undoes; Shift+Z redoes."
                      :width (lui:grow) :foreground "#9baec2"))))
     (case shortcut
-      (:save (save-project state))
+      (:save (request-project-file state :save))
       (:undo (undo-project state))
       (:redo (undo-project state t)))
     (when shortcut (lui:request-frame)))

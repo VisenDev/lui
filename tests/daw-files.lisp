@@ -2,7 +2,7 @@
   (:use #:cl)
   (:import-from #:%lui.example.daw-state #:session-song #:session-path #:session-dirty-p #:session-pending #:session-pending-path #:session-close-after-save-p #:session-status)
   (:import-from #:%lui.example.daw-demo #:request-file-action #:resolve-file-confirmation #:resolve-close)
-  (:import-from #:%lui.example.daw-files #:*picker*)
+  (:import-from #:lui.files #:*picker*)
   (:import-from #:%lui.tests.daw #:make-editor-session)
   (:export #:run-tests))
 (in-package #:%lui.tests.daw-files)
@@ -120,8 +120,8 @@
                      path)))
     (request-file-action session :save)
     (assert (probe-file (make-pathname :type "lisp" :defaults path))))
-  (assert (string= "\"a\\\"b\\\\c\"" (%lui.example.daw-files:apple-string "a\"b\\c")))
-  (let ((script (%lui.example.daw-files:macos-script
+  (assert (string= "\"a\\\"b\\\\c\"" (lui.files::apple-string "a\"b\\c")))
+  (let ((script (lui.files::macos-script
                  nil "Save" (merge-pathnames "a b.lisp" directory) "lisp")))
     (assert (search "choose file name" script))
     (assert (search "on error number -128" script))))

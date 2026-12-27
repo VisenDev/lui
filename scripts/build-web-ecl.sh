@@ -5,8 +5,9 @@ case ${1:-gallery} in
     gallery) build_directory=build/web-ecl; html=build/web-ecl/index.html; title='LUI — ECL / WebAssembly' ;;
     backend) build_directory=build/backend-web-ecl; html=build/backend-web-ecl/index.html; title='Raw backend test' ;;
     daw) build_directory=build/daw-ecl; html=build/daw.html; title='Pocket Studio — LUI demo' ;;
+    segment) build_directory=build/segment-ecl; html=build/segment.html; title='Segment Studio — LUI demo' ;;
     docs) build_directory=build/docs-ecl; html=build/docs.html; title='LUI documentation' ;;
-    *) echo 'Usage: build-web-ecl.sh [gallery|docs|backend|daw]' >&2; exit 2 ;;
+    *) echo 'Usage: build-web-ecl.sh [gallery|docs|backend|daw|segment]' >&2; exit 2 ;;
 esac
 export ECL_WEB_KIND=${1:-gallery}
 : "${ECL:=ecl}"
@@ -55,8 +56,11 @@ else
 fi
 "$ECL" -norc -shell scripts/build-web-ecl.lisp
 extra_sources=()
+if [[ $ECL_WEB_KIND == daw || $ECL_WEB_KIND == segment ]]; then
+    extra_sources=(scripts/files-web.c --pre-js scripts/files-web.js)
+fi
 if [[ $ECL_WEB_KIND == daw ]]; then
-    extra_sources=(scripts/daw-web.c --pre-js scripts/daw-web.js)
+    extra_sources+=(scripts/daw-web.c --pre-js scripts/daw-web.js)
 fi
 "$EMCC" -O3 -g0 -I"$include" scripts/ecl-web.c "${extra_sources[@]}" \
     "$build_directory/liblui-web.a" "$libraries"/libecl.a \
