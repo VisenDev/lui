@@ -6,7 +6,7 @@
 (asdf:load-system (concatenate 'string "lui/" *platform*))
 (cond ((string= *platform* "terminal") (asdf:load-system "lui/terminal-ui"))
       ((not (string= *platform* "core")) (asdf:load-system "lui/graphics")))
-(asdf:load-system "lui/demo")
+(asdf:load-system "lui/debug")
 (load "examples/docs.lisp")
 (load "build/docs-data.lisp")
 

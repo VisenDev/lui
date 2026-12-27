@@ -7,8 +7,6 @@
   "Generated public API entries, loaded before constructing the browser.")
 
 (defstruct browser
-  (demo (%lui.example.demo:make-demo) :type function)
-  (demo-p nil :type boolean)
   (clicks 0 :type integer) (panel-clicks 0 :type integer)
   (date nil :type (or null string))
   (confirm-p nil :type boolean)
@@ -399,8 +397,6 @@
         (lui:row (:width (lui:grow) :gap (lui:units 1) :cross-align :center)
           (lui:label "LUI API reference"
                      :font-weight :bold :width (lui:grow))
-          (when (lui:button "View Full Demo" :id :docs-demo)
-            (setf (browser-demo-p state) t))
           (when (lui:button "Show Debugger" :id :docs-debug)
             (lui:set-debugger-enabled t)))
         (lui:row (:width (lui:grow) :gap (lui:units 3)
@@ -450,17 +446,6 @@
                     (entry-list state (lui:grow))
                     (detail state)))))))))
 
-(defun draw-docs (state)
-  "Draw the reference or the shared gallery, preserving both models."
-  (if (browser-demo-p state)
-      (lui:column (:width (lui:grow) :height (lui:grow))
-        (when (lui:button "Back to documentation" :id :docs-back)
-          (setf (browser-demo-p state) nil))
-        (funcall (browser-demo state)))
-
-      ;; else
-      (draw-reference state)))
-
 (defun make-docs (&key (toolkit lui.toolkit:qt) (entries *entries*))
   "Return a fresh documentation browser drawing function for ENTRIES."
   (let* ((entries (append (remove-if-not
@@ -478,7 +463,7 @@
     (setf (browser-matches state)
           (loop :for index :below (length entries) :collect index)
           (browser-selected state) (when entries 0))
-    (lambda () (draw-docs state))))
+    (lambda () (draw-reference state))))
 
 (defun main (&key backend width height (interactive t))
   "Open a fresh documentation browser on a loaded backend."

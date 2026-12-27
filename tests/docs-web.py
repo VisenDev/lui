@@ -81,38 +81,6 @@ class DocsWebTests(unittest.TestCase):
             finally:
                 browser.close()
 
-    def test_shared_gallery_offline(self):
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(
-                executable_path=shutil.which("chromium-browser") or shutil.which("chromium"),
-                args=["--no-sandbox"])
-            page = browser.new_page(viewport={"width": 1400, "height": 1000})
-            errors = []
-            page.on("pageerror", lambda error: errors.append(str(error)))
-            try:
-                page.goto((ROOT / "build/docs.html").as_uri())
-                ui = DocsUI(page)
-                ui.click_widget("View Full Demo")
-                ui.widget("LUI feature gallery")
-                # Uncovered space beside the back button follows Qt's palette.
-                pixel = page.locator("main canvas").evaluate("""canvas =>
-                    Array.from(canvas.getContext('2d').getImageData(
-                        canvas.width - 2, 2, 1, 1).data)""")
-                self.assertEqual(pixel, [239, 239, 239, 255])
-                for name in ["Editing", "Layout", "Scroll", "Styles", "Menus", "7GUIs"]:
-                    ui.click_widget(name)
-                    ui.frames()
-                for name in ["Temperature", "Flight", "Timer", "CRUD", "Circles", "Cells", "Counter"]:
-                    ui.click_widget(name)
-                    ui.frames()
-                ui.click_widget("Count")
-                ui.frames()
-                ui.click_widget("Back to documentation")
-                ui.widget("API reference")
-                self.assertEqual(errors, [])
-            finally:
-                browser.close()
-
     def test_menu_hover_keeps_label_baseline(self):
         with sync_playwright() as pw:
             browser = pw.chromium.launch(
@@ -122,9 +90,9 @@ class DocsWebTests(unittest.TestCase):
             try:
                 page.goto((ROOT / "build/docs.html").as_uri())
                 ui = DocsUI(page)
-                ui.click_widget("View Full Demo")
-                ui.click_widget("Menus")
-                label_text = "Choose a menu action"
+                ui.search("menu-bar")
+                ui.click_widget("lui:MENU-BAR")
+                label_text = "Actions: 0"
                 label = page.get_by_text(label_text, exact=True)
                 expect(label).to_be_visible()
                 dom_baseline = label.evaluate("""el => {
@@ -249,6 +217,7 @@ class DocsWebTests(unittest.TestCase):
                 ui.click_widget(text="Show Debugger")
                 ui.widget(text="Layout debugger")
                 ui.click_widget(text="Close")
+                expect(ui.page.get_by_role("button", name="View Full Demo", exact=True)).to_have_count(0)
                 expect(ui.page.get_by_text("Guides", exact=True)).to_have_count(0)
                 expect(ui.page.get_by_text("Getting started", exact=True)).to_have_count(0)
                 ui.search("button")

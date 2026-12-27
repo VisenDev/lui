@@ -336,7 +336,8 @@ does not install a Windows Lisp, Wine, or dependencies. PTY/X11 harnesses launch
 installed SBCL themselves rather than honoring a custom `SBCL` command prefix.
 
 The docs browser opens directly to the API reference, with package filters,
-search, and per-entry live previews; it has no Guides section.
+search, and per-entry live previews; it has no Guides section or embedded
+gallery. The gallery is built and published separately at `demo/`.
 The docs reference is generated from signatures/docstrings and an explicit
 public-symbol allowlist in `scripts/docs-data.lisp`. Internal exports used
 between modules are not automatically public documentation. Reexports belong

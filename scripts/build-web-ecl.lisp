@@ -69,15 +69,17 @@
     "modules/03-immediate/24-web-ui.lisp"))
 (setf *sources*
       (append *sources*
-              (if *daw-p*
+              (cond
+                (*daw-p*
                   '("examples/daw/daw-model.lisp" "examples/daw/daw-web.lisp"
                     "examples/daw/daw-audio.lisp" "examples/daw/daw-audio-web.lisp"
                     "examples/daw/daw-midi-web.lisp" "examples/daw/daw-files-web.lisp"
                     "examples/daw/daw-state.lisp" "examples/daw/daw-drums.lisp"
-                    "examples/daw/daw-roll.lisp" "examples/daw/daw-demo.lisp")
+                    "examples/daw/daw-roll.lisp" "examples/daw/daw-demo.lisp"))
+                ((not *docs-p*)
                   '("examples/seven-model.lisp" "examples/seven-circles.lisp"
                     "examples/seven-cells.lisp" "examples/seven.lisp"
-                    "examples/demo.lisp"))
+                    "examples/demo.lisp")))
               (when *docs-p*
                 '("examples/docs.lisp" "build/docs-data.lisp"))))
 
