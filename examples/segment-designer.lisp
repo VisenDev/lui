@@ -93,10 +93,7 @@
               (stroke-edge renderer (point-at (cons 0 position) box)
                            (point-at (cons 1 position) box) 1 "#233244")))
   (paint-segments state renderer box mask editing assigning)
-  (when editing
-    (loop :for point :across (selected-path state)
-          :do (disk renderer (point-at point box) 6 "#ffffff")
-              (disk renderer (point-at point box) 3 "#101923")))
+  (when editing (paint-point-handles state renderer box))
   (values))
 
 (defun nearest-point (state event box)
@@ -106,6 +103,27 @@
                    (<= (+ (expt (- (car at) (lui:event-x event)) 2)
                           (expt (- (cdr at) (lui:event-y event)) 2)) 100)))
                (selected-path state)))
+
+(defun highlighted-point (state box)
+  "Identify exactly the point a press would drag, or keep the captured point highlighted."
+  (cond
+    ((integerp (designer-drag state)) (designer-drag state))
+    ((and (not (eq (designer-mode state) :move)) (designer-editor-pointer state))
+     (nearest-point state (designer-editor-pointer state) box))))
+
+(defun paint-point-handles (state renderer box)
+  "Paint ordinary handles, then a gold halo over the prospective or active drag target."
+  (declare (values))
+  (loop :for point :across (selected-path state)
+        :do (disk renderer (point-at point box) 6 "#ffffff")
+            (disk renderer (point-at point box) 3 "#101923"))
+  (let ((hit (highlighted-point state box)))
+    (when (and hit (< hit (length (selected-path state))))
+      (let ((at (point-at (aref (selected-path state) hit) box)))
+        (disk renderer at 10 "#ffcc66")
+        (disk renderer at 7 "#101923")
+        (disk renderer at 4 "#ffcc66"))))
+  (values))
 
 (defun begin-drag (state event box)
   "Start a point edit, replacement freehand stroke, or whole-path translation."
@@ -171,8 +189,10 @@
   (let ((box (lui:previous-box :editor)))
     (when box
       (loop :for event :across (lui:events-for :editor)
-            :do (case (lui:event-kind event)
-                  (:cancel (cancel-drag state))
+            :do (when (member (lui:event-kind event) '(:move :press :release))
+                  (setf (designer-editor-pointer state) event))
+                (case (lui:event-kind event)
+                  (:cancel (cancel-drag state) (setf (designer-editor-pointer state) nil))
                   (:press (when (eq (lui:event-button event) :primary)
                             (lui:focus-widget :editor)
                             (begin-drag state event box)))
@@ -183,6 +203,7 @@
                               (remember-edit state (designer-gesture-before state))
                               (setf (designer-drag state) nil
                                     (designer-gesture-before state) nil)))))))
+  (unless (lui:hovered-p :editor) (setf (designer-editor-pointer state) nil))
   (values))
 
 (defun thickness-control (state)
@@ -453,7 +474,7 @@
                 (lui:label "01 / SHAPE EDITOR" :font-size 18 :font-weight :bold)
                 (controls state)
                 (editor state)
-                (lui:label "Points: click to extend, drag handles to reshape. Freehand replaces the line."
+                (lui:label "Gold handle: drag an existing point. Elsewhere, click to extend. Freehand replaces the line."
                            :width (lui:grow) :foreground "#9baec2"))
               (lui:column (:id :samples :width (lui:grow) :gap 8)
                 (samples-panel state))))

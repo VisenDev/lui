@@ -22,6 +22,7 @@
   (original (make-array 0 :element-type 'cons) :type lui.protocols:contour)
   (size nil :type list)
   (assignment-press nil :type (or null cons))
+  (editor-pointer nil :type (or null lui.protocols:event))
   (samples "2026 1234 8059" :type string)
   (filename "segment-design.lisp" :type string)
   (status "Choose a project path, then Save. Load restores a saved design." :type string)

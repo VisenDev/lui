@@ -1017,6 +1017,8 @@ loading Windows DLLs; the same assertions run in native Windows tests.
 `make segment-designer PLATFORM=x11` (or wayland/cocoa/win32) opens the separate
 `lui/segment-designer` application. Select segment A–D, click to append vertices,
 drag white handles, draw a replacement freehand line, or move the whole path.
+A gold halo highlights the point within the editor's ten-pixel drag hit area,
+and stays on that point while dragging. Moving away clears the highlight.
 Each segment is one continuous open polyline. Click paths in each digit preview
 to toggle its segments; gray paths remain clickable when off. A-D keys toggle
 segments in the focused preview, including overlapping or empty paths. Initial
